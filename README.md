@@ -45,4 +45,12 @@ Para el plan de exámenes: en Estudios › Plan, **Pedir el plan a Claude** copi
 
 Si activas «Tipos de ejercicio» en Ajustes, Gemini puede detectar los tipos de un tema con un botón; la guía y las tandas son de Claude.
 
+### 7. Añadir a otra persona (por ejemplo, tu pareja)
+Cada cuenta ve solo sus datos.
+1. Supabase → **Authentication → Users → Add user**: su email y una contraseña, con *Auto Confirm User*. Ella entra con eso y empieza con la app vacía.
+2. Para que también le lleguen los avisos de las 8:00 y las 20:00: copia la **Secret key** de Supabase (Project Settings → API keys) en `SUPABASE_SECRET_KEY`, en `.env` y en Vercel. Sin ella, el cron solo avisa al dueño.
+3. En el iPhone de ella: instalar la PWA y activar las notificaciones en Ajustes.
+
+El conector de Claude (MCP) sigue siendo solo tuyo: a ella no le aparece en Ajustes.
+
 Las convenciones del código y el roadmap están en [CLAUDE.md](CLAUDE.md).

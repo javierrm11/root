@@ -14,6 +14,8 @@ import { setSetting } from "@/features/ajustes/actions";
 import { CopyButton } from "@/components/ui/copy-button";
 import { PushSetup, Toggle } from "@/features/ajustes/components";
 import { getSettings } from "@/features/ajustes/queries";
+import { isOwnerEmail } from "@/lib/supabase/owner";
+import { requireUser } from "@/lib/supabase/server";
 import { MCP_TOOLS } from "@/features/mcp/tools";
 
 export const metadata = { title: "Ajustes" };
@@ -40,11 +42,13 @@ export default function AjustesPage() {
 async function Preferences() {
   "use cache: private";
   cacheLife("pantalla");
-  const settings = await getSettings();
+  const [settings, { email }] = await Promise.all([getSettings(), requireUser()]);
+  // El conector MCP es solo del dueño: a otros usuarios no se les enseña (la URL lleva el secreto).
+  const owner = isOwnerEmail(email);
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const secret = process.env.MCP_SECRET;
-  const mcpUrl = secret ? `${origin}/api/mcp/${secret}` : null;
+  const mcpUrl = owner && secret ? `${origin}/api/mcp/${secret}` : null;
   const mcpReady = Boolean(mcpUrl && process.env.ROOT_EMAIL && process.env.ROOT_PASSWORD);
 
   return (
@@ -60,6 +64,7 @@ async function Preferences() {
         </RowList>
       </Section>
 
+      {owner && (
       <Section title="Claude · conector MCP" aside={<Chip tone={mcpReady ? "gym" : "mut"}>{mcpReady ? "Listo" : "Sin configurar"}</Chip>}>
         <p className="mb-3 text-[13px] text-muted">
           Claude (tu suscripción de claude.ai) lee y escribe tus datos desde el chat o la app del iPhone: planes de estudio, ventanas para publicar, horas, ideas…
@@ -86,6 +91,7 @@ async function Preferences() {
           ))}
         </RowList>
       </Section>
+      )}
 
       <Section title="Notificaciones" aside={<span className="text-[13px] text-muted">A las 8:00 y a las 20:00</span>}>
         <PushSetup publicKey={PUSH_PUBLIC_KEY} />

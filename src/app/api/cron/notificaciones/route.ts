@@ -1,7 +1,7 @@
 import { addDays, daysBetween, formatTime, todayISO, weekdayMonday } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
 import { deliverDue, queueNotifications, type NewNotification } from "@/lib/notify";
-import { runAsOwner, sameSecret } from "@/lib/supabase/owner";
+import { appUserEmails, runAsOwner, runAsUser, sameSecret } from "@/lib/supabase/owner";
 import { requireUser } from "@/lib/supabase/server";
 import { getSettings } from "@/features/ajustes/queries";
 import { getContentToday } from "@/features/contenido/queries";
@@ -12,7 +12,7 @@ import { getToday } from "@/features/hoy/queries";
 const EXAM_MILESTONES = [30, 14, 7, 3, 1];
 
 /**
- * Avisos automáticos. Vercel Cron llama dos veces al día (vercel.json) con
+ * Avisos automáticos, para cada usuario de la app. Vercel Cron llama dos veces al día (vercel.json) con
  * Authorization: Bearer CRON_SECRET:
  * - por la mañana (?momento=manana): resumen del día, plan, cuenta atrás de exámenes y facturas vencidas;
  * - por la tarde (?momento=tarde): racha en peligro, lo que queda del plan y lo de mañana.
@@ -23,15 +23,27 @@ export async function GET(request: Request) {
   if (!sameSecret(token, process.env.CRON_SECRET)) return new Response("Unauthorized", { status: 401 });
   const evening = new URL(request.url).searchParams.get("momento") === "tarde";
 
-  return runAsOwner(async () => {
+  // Cada usuario con su sesión, sus ajustes y sus dispositivos (RLS separa los datos).
+  // Sin SUPABASE_SECRET_KEY solo se puede entrar como el dueño.
+  const run = async () => {
     const { supabase } = await requireUser();
     const today = todayISO();
     const { notifications: on } = await getSettings();
     const list = evening ? await eveningNotifications(today, on) : await morningNotifications(today, on);
     await queueNotifications(supabase, list);
-    const sent = await deliverDue(supabase, { force: !evening });
-    return Response.json({ momento: evening ? "tarde" : "manana", avisos: list.length, enviados: sent });
-  });
+    return { avisos: list.length, enviados: await deliverDue(supabase, { force: !evening }) };
+  };
+
+  const results: Array<{ usuario: number; avisos?: number; enviados?: number; error?: string }> = [];
+  const emails = process.env.SUPABASE_SECRET_KEY ? await appUserEmails() : [null];
+  for (const [i, email] of emails.entries()) {
+    try {
+      results.push({ usuario: i + 1, ...(await (email ? runAsUser(email, run) : runAsOwner(run))) });
+    } catch (error) {
+      results.push({ usuario: i + 1, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return Response.json({ momento: evening ? "tarde" : "manana", usuarios: results });
 }
 
 type On = Awaited<ReturnType<typeof getSettings>>["notifications"];

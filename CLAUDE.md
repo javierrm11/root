@@ -2,7 +2,7 @@
 
 # root — app personal para organizar la vida
 
-PWA de **un solo usuario** (el dueño, en iPhone) para organizar estudios, freelance, contenido de TikTok y gimnasio. La interfaz, los textos y los comentarios van **en español**.
+PWA personal del dueño (en iPhone), que también puede usar **otra persona con su propia cuenta** (su pareja), con los datos totalmente separados para organizar estudios, freelance, contenido de TikTok y gimnasio. La interfaz, los textos y los comentarios van **en español**.
 
 ## Estado
 
@@ -42,7 +42,8 @@ Variables en `.env` (plantilla en `.env.example`):
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | IA; el modelo por defecto es `gemini-flash-latest` |
-| `ROOT_EMAIL`, `ROOT_PASSWORD` | El MCP y el cron entran como el dueño |
+| `ROOT_EMAIL`, `ROOT_PASSWORD` | El MCP entra como el dueño (y el cron, si no hay clave secreta) |
+| `SUPABASE_SECRET_KEY` | El cron entra como cada usuario para mandarle sus avisos (sin ella, solo al dueño) |
 | `MCP_SECRET` | Forma parte de la URL del conector: `/api/mcp/<secreto>` |
 | `CRON_SECRET` | Vercel Cron lo manda en `Authorization: Bearer …` |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push; se generan con `npx web-push generate-vapid-keys` |
@@ -244,9 +245,10 @@ la pantalla sale ya con datos.
   - `fileParts` manda los PDF de Storage en línea.
   - Usos: resumir un tema (se guarda en `topics.summary`), crear flashcards de un tema (`features/estudios/ai.ts`) y la revisión semanal (`features/revision`).
   - Cada función se activa o desactiva en Ajustes (`settings.ai`).
-- **Contexto propietario** (`lib/supabase/owner.ts`): el MCP y el cron no tienen cookies.
-  - `runAsOwner()` inicia sesión como el dueño, con `ROOT_EMAIL` y `ROOT_PASSWORD`, solo cuando hace falta.
-  - Dentro de ese contexto, `requireUser()` devuelve esa sesión, así que **todas las consultas y Server Actions se reutilizan tal cual** y RLS sigue aplicando.
+- **Contexto sin cookies** (`lib/supabase/owner.ts`): el MCP y el cron no tienen cookies.
+  - `runAsOwner()` inicia sesión como el dueño, con `ROOT_EMAIL` y `ROOT_PASSWORD`, solo cuando hace falta. Lo usa el MCP: **el conector es solo del dueño** (decisión del usuario), y Ajustes solo le enseña la URL a él (`isOwnerEmail`).
+  - `runAsUser(email)` entra como cualquier usuario sin su contraseña (enlace mágico generado con `SUPABASE_SECRET_KEY`, sin enviar correo). Lo usa el cron, que recorre `appUserEmails()` para mandar los avisos de cada uno.
+  - Dentro de ese contexto, `requireUser()` devuelve esa sesión (`{ supabase, userId, email }`), así que **todas las consultas y Server Actions se reutilizan tal cual** y RLS sigue aplicando. React `cache()` no memoriza nada en rutas API, así que el bucle del cron no mezcla usuarios.
   - `mutate()` no llama a `refresh()` en ese contexto.
 - **MCP** (`features/mcp/tools.ts`):
   - Cada herramienta es `{ name, description, input (zod), run }` y llama a las consultas y acciones existentes.
@@ -264,7 +266,8 @@ la pantalla sale ya con datos.
 
 ## Decisiones tomadas con el usuario
 
-- La app es solo para él: no hace falta multiusuario. Los registros públicos deben estar desactivados en Supabase.
+- La app es suya, y su pareja la usa con su propia cuenta y sus propios datos (RLS por `user_id` en todas las tablas y carpeta propia en Storage). Los registros públicos siguen desactivados: las cuentas se crean a mano en Supabase.
+- Gemini tiene el mismo mensaje base para los dos (`SYSTEM_BASE`) y el MCP es solo del dueño: así lo quiere el usuario.
 - IA: Gemini dentro de la app y un servidor MCP para que Claude (su suscripción de claude.ai) lea y escriba los datos.
 - Los mejores días y horas para publicar en TikTok se le preguntan a Claude por MCP; no se calculan en la app.
 - Navegación: bottom nav con 5 módulos y header propio en cada módulo. En Estudios, las pestañas van arriba del todo. Sin buscador en Estudios.

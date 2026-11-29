@@ -5,38 +5,84 @@ import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/env";
 import type { Db } from "./server";
 
 /**
- * "Contexto propietario": el servidor MCP (Claude) y el cron de notificaciones no traen
- * cookies de sesión. Inician sesión como el dueño de la app (ROOT_EMAIL / ROOT_PASSWORD)
- * y ejecutan dentro de este contexto, así requireUser() y todas las consultas y
- * acciones existentes funcionan igual, con RLS incluido.
+ * Contexto sin cookies: el servidor MCP (Claude) y el cron de avisos no traen sesión.
+ * Inician sesión como un usuario y ejecutan dentro de este contexto, así requireUser()
+ * y todas las consultas y acciones existentes funcionan igual, con RLS incluido.
+ * - MCP: siempre el dueño de la app (ROOT_EMAIL / ROOT_PASSWORD).
+ * - Cron: cada usuario de la app, uno detrás de otro (necesita SUPABASE_SECRET_KEY);
+ *   sin esa clave, solo el dueño.
  */
-type OwnerCtx = { supabase: Db; userId: string };
+type UserSession = { supabase: Db; userId: string; email: string };
 
 // Guarda cómo obtener la sesión, no la sesión: solo se inicia sesión si algo la necesita
 // (así el MCP puede presentarse y listar herramientas aunque falten credenciales).
-const store = new AsyncLocalStorage<() => Promise<OwnerCtx>>();
-let cached: { ctx: OwnerCtx; expiresAt: number } | null = null;
+const store = new AsyncLocalStorage<() => Promise<UserSession>>();
+const cached = new Map<string, { ctx: UserSession; expiresAt: number }>();
 
 export const ownerContext = () => store.getStore();
 
-async function signInOwner(): Promise<OwnerCtx> {
-  if (cached && cached.expiresAt > Date.now() + 60_000) return cached.ctx;
-  const email = process.env.ROOT_EMAIL;
-  const password = process.env.ROOT_PASSWORD;
-  if (!email || !password) throw new Error("Faltan ROOT_EMAIL y ROOT_PASSWORD en .env");
+const anonClient = () => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+const adminClient = () => {
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  if (!secret) throw new Error("Falta SUPABASE_SECRET_KEY en .env");
+  return createClient(SUPABASE_URL, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+};
 
-  const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error || !data.session) throw new Error(`No se pudo iniciar sesión como propietario: ${error?.message ?? "sin sesión"}`);
+/** Sesión guardada mientras le quede más de un minuto. */
+async function remember(key: string, signIn: () => Promise<{ ctx: UserSession; expiresAt: number }>) {
+  const hit = cached.get(key);
+  if (hit && hit.expiresAt > Date.now() + 60_000) return hit.ctx;
+  const fresh = await signIn();
+  cached.set(key, fresh);
+  return fresh.ctx;
+}
 
-  const ctx = { supabase: supabase as unknown as Db, userId: data.user.id };
-  cached = { ctx, expiresAt: (data.session.expires_at ?? 0) * 1000 };
-  return ctx;
+function signInOwner() {
+  return remember("owner", async () => {
+    const email = process.env.ROOT_EMAIL;
+    const password = process.env.ROOT_PASSWORD;
+    if (!email || !password) throw new Error("Faltan ROOT_EMAIL y ROOT_PASSWORD en .env");
+    const supabase = anonClient();
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data.session) throw new Error(`No se pudo iniciar sesión como propietario: ${error?.message ?? "sin sesión"}`);
+    return { ctx: { supabase: supabase as unknown as Db, userId: data.user.id, email }, expiresAt: (data.session.expires_at ?? 0) * 1000 };
+  });
+}
+
+/**
+ * Sesión de cualquier usuario sin su contraseña: la clave secreta genera un enlace mágico
+ * (no se envía ningún correo) y se canjea al momento. Solo lo usa el cron.
+ */
+function signInAs(email: string) {
+  return remember(email, async () => {
+    const { data: link, error } = await adminClient().auth.admin.generateLink({ type: "magiclink", email });
+    if (error || !link.properties?.hashed_token) throw new Error(`No se pudo entrar como ${email}: ${error?.message ?? "sin enlace"}`);
+    const supabase = anonClient();
+    const { data, error: otpError } = await supabase.auth.verifyOtp({ type: "email", token_hash: link.properties.hashed_token });
+    if (otpError || !data.session || !data.user) throw new Error(`No se pudo entrar como ${email}: ${otpError?.message ?? "sin sesión"}`);
+    return { ctx: { supabase: supabase as unknown as Db, userId: data.user.id, email }, expiresAt: (data.session.expires_at ?? 0) * 1000 };
+  });
 }
 
 export function runAsOwner<T>(fn: () => Promise<T>): Promise<T> {
   return store.run(signInOwner, fn);
 }
+
+export function runAsUser<T>(email: string, fn: () => Promise<T>): Promise<T> {
+  return store.run(() => signInAs(email), fn);
+}
+
+/** Emails de todos los usuarios de la app (con SUPABASE_SECRET_KEY), o solo el del dueño. */
+export async function appUserEmails(): Promise<string[]> {
+  if (!process.env.SUPABASE_SECRET_KEY) return process.env.ROOT_EMAIL ? [process.env.ROOT_EMAIL] : [];
+  const { data, error } = await adminClient().auth.admin.listUsers({ perPage: 100 });
+  if (error) throw new Error(error.message);
+  return data.users.map((u) => u.email).filter((e): e is string => Boolean(e));
+}
+
+/** ¿Es el dueño de la app? (El conector MCP es solo suyo.) */
+export const isOwnerEmail = (email: string | null | undefined) =>
+  Boolean(email && process.env.ROOT_EMAIL && email.toLowerCase() === process.env.ROOT_EMAIL.toLowerCase());
 
 /** Compara secretos sin filtrar información por el tiempo de respuesta. */
 export function sameSecret(given: string | null | undefined, expected: string | undefined) {

@@ -33,15 +33,15 @@ export type Db = Awaited<ReturnType<typeof createClient>>;
  * getClaims() compara la caducidad del token con Date.now(), y las consultas usan "hoy".
  * En peticiones reales y Server Actions se resuelve al instante.
  */
-export const requireUser = cache(async (): Promise<{ supabase: Db; userId: string }> => {
-  const owner = ownerContext(); // MCP o cron: sesión del propietario, sin cookies
-  if (owner) return owner();
+export const requireUser = cache(async (): Promise<{ supabase: Db; userId: string; email: string | null }> => {
+  const session = ownerContext(); // MCP o cron: sesión sin cookies (ver owner.ts)
+  if (session) return session();
   await io();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
   if (!userId) redirect("/login");
-  return { supabase, userId };
+  return { supabase, userId, email: (data?.claims?.email as string | undefined) ?? null };
 });
 
 export type UserCtx = Awaited<ReturnType<typeof requireUser>>;
