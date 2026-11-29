@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
+import { screenCache } from "@/lib/cache";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActionButton } from "@/components/ui/action-button";
 import { Icon } from "@/components/ui/icon";
@@ -24,7 +24,7 @@ export default function HabitosPage() {
 
 async function Habits() {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const habits = await getHabits();
   return (
     <Section title="Tus hábitos diarios">

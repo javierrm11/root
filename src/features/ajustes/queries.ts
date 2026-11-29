@@ -14,3 +14,10 @@ export async function getSettings(): Promise<{ ai: Record<AiFeature, boolean>; n
     notifications: { ...DEFAULTS.notifications, ...(data?.notifications ?? {}) },
   };
 }
+
+/** Secreto del conector de Claude de este usuario (null si aún no lo ha creado). */
+export async function getMcpSecret() {
+  const { supabase } = await requireUser();
+  const { data } = await supabase.from("settings").select("mcp_secret").maybeSingle();
+  return (data?.mcp_secret as string | null | undefined) ?? null;
+}

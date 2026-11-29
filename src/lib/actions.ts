@@ -1,5 +1,6 @@
 import "server-only";
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
+import { SCREEN_TAG } from "./cache";
 import { unstable_rethrow } from "next/navigation";
 import { ownerContext } from "./supabase/owner";
 import { requireUser, type Db, type UserCtx } from "./supabase/server";
@@ -34,5 +35,9 @@ export async function mutate(
   }
   if (result?.error) return { error: result.error.message };
   // Desde el MCP o el cron no hay ruta que refrescar.
-  if (refreshRoute && !ownerContext()) refresh();
+  // Las sesiones en directo (refreshRoute: false) no se repintan: lo hacen al salir (useRefreshOnLeave).
+  if (ownerContext() || !refreshRoute) return;
+  // Invalida las pantallas cacheadas ("use cache: private") y repinta la actual con los datos nuevos.
+  updateTag(SCREEN_TAG);
+  refresh();
 }

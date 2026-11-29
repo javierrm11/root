@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
+import { screenCache } from "@/lib/cache";
 import { PageHeader } from "@/components/layout/page-header";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { MonthCalendar, type DayMark } from "@/components/ui/month-calendar";
@@ -30,7 +30,7 @@ async function Calendar({ searchParams }: { searchParams: SearchParams }) {
 
 async function CalendarView({ mes, dia, area }: { mes?: string; dia?: string; area?: string }) {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const cal = await getCalendarMonth(mes, dia, area);
   const tone = (a: keyof typeof CALENDAR_AREAS) => CALENDAR_AREAS[a].tone as Tone;
 

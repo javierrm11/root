@@ -6,7 +6,7 @@ App personal (PWA) para organizar estudios, freelance, contenido de TikTok y gim
 
 ### 1. Supabase
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. Ejecuta **en orden** las migraciones de `supabase/migrations/`, de la fase 1 a la 7. Puedes hacerlo pegando cada una en el SQL Editor, o con la CLI: `npx supabase link --project-ref <ref>` y `npx supabase db push`.
+2. Ejecuta **en orden** las migraciones de `supabase/migrations/`, de la fase 1 a la 8. Puedes hacerlo pegando cada una en el SQL Editor, o con la CLI: `npx supabase link --project-ref <ref>` y `npx supabase db push`.
 3. **Authentication → Sign In / Providers**: desactiva *Allow new users to sign up*, porque la app es solo para ti.
 4. **Authentication → Users → Add user**: crea tu usuario y marca *Auto Confirm User*.
 
@@ -48,9 +48,8 @@ Si activas «Tipos de ejercicio» en Ajustes, Gemini puede detectar los tipos de
 ### 7. Añadir a otra persona (por ejemplo, tu pareja)
 Cada cuenta ve solo sus datos.
 1. Supabase → **Authentication → Users → Add user**: su email y una contraseña, con *Auto Confirm User*. Ella entra con eso y empieza con la app vacía.
-2. Para que también le lleguen los avisos de las 8:00 y las 20:00: copia la **Secret key** de Supabase (Project Settings → API keys) en `SUPABASE_SECRET_KEY`, en `.env` y en Vercel. Sin ella, el cron solo avisa al dueño.
+2. Copia la **Secret key** de Supabase (Project Settings → API keys) en `SUPABASE_SECRET_KEY`, en `.env` y en Vercel. Con ella, el cron le manda sus avisos de las 8:00 y las 20:00 y puede tener su propio conector de Claude.
 3. En el iPhone de ella: instalar la PWA y activar las notificaciones en Ajustes.
-
-El conector de Claude (MCP) sigue siendo solo tuyo: a ella no le aparece en Ajustes.
+4. Su conector de Claude: en **Ajustes → Claude · conector MCP → Crear mi conector**, copia su URL y la añade en su claude.ai (Ajustes → Conectores). Entra en su cuenta, no en la tuya.
 
 Las convenciones del código y el roadmap están en [CLAUDE.md](CLAUDE.md).

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
+import { screenCache } from "@/lib/cache";
 import { ActionButton } from "@/components/ui/action-button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Icon } from "@/components/ui/icon";
@@ -31,7 +31,7 @@ async function Plan({ searchParams }: { searchParams: SearchParams }) {
 
 async function PlanView({ ver }: { ver?: string }) {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const range = ver && ver in RANGES ? (ver as keyof typeof RANGES) : "2";
   const plan = await getStudyPlan(range === "todo" ? 0 : Number(range));
 

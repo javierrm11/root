@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
+import { screenCache } from "@/lib/cache";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActionButton } from "@/components/ui/action-button";
 import { InlineAdd } from "@/components/ui/inline-add";
@@ -27,7 +27,7 @@ async function Workout({ params }: { params: Params }) {
 
 async function WorkoutView({ id }: { id: string }) {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const { workout, routineName, exercises } = await getWorkout(id);
   const finished = Boolean(workout.finished_at);
 

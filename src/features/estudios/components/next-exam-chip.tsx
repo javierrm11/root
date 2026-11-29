@@ -1,5 +1,5 @@
-import { cacheLife } from "next/cache";
 import Link from "next/link";
+import { screenCache } from "@/lib/cache";
 import { Icon } from "@/components/ui/icon";
 import { EXAM_KINDS } from "@/lib/constants";
 import { countdown } from "@/lib/dates";
@@ -8,7 +8,7 @@ import { getNextExam } from "../queries";
 /** Aviso del próximo examen en la cabecera de Estudios. */
 export async function NextExamChip() {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const exam = await getNextExam();
   if (!exam) return null;
   return (

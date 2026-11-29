@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { screenCache } from "@/lib/cache";
 import { Suspense, type ReactNode } from "react";
-import { cacheLife } from "next/cache";
 import { MenuSheet } from "@/components/layout/menu-sheet";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Brote, type BroteMood } from "@/components/ui/brote";
@@ -43,7 +43,7 @@ function Widget({ href, tone, icon, value, label, big }: { href: string; tone: T
 
 async function Today() {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const { today, now, agenda, habits, streak, nextExam, priority, freelance, content, gym, goals, plan, unread, week } = await getToday();
   const habitsDone = habits.filter((h) => h.done).length;
   const pending = plan.tasks.filter((t) => !t.done);

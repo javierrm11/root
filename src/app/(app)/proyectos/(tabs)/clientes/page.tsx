@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { screenCache } from "@/lib/cache";
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
 import { ActionButton } from "@/components/ui/action-button";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { Icon } from "@/components/ui/icon";
@@ -26,7 +26,7 @@ export default function ClientesPage() {
 
 async function Clients() {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const clients = await getClientsOverview();
 
   return (

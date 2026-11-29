@@ -260,7 +260,12 @@ export type Goal = Owned & {
 };
 
 // ─── Fase 5 ─────────────────────────────────────────────────────────
-export type Settings = Owned & { ai: Record<AiFeature, boolean>; notifications: Record<NotificationKind, boolean> };
+export type Settings = Owned & {
+  ai: Record<AiFeature, boolean>;
+  notifications: Record<NotificationKind, boolean>;
+  /** Secreto de su conector de Claude (URL /api/mcp/<secreto>); el dueño usa MCP_SECRET. */
+  mcp_secret: string | null;
+};
 
 export type PlanItem = { title: string; day: string; category: AgendaCategory; added?: boolean };
 

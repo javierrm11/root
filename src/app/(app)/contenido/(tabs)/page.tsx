@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
+import { screenCache } from "@/lib/cache";
 import { ActionButton } from "@/components/ui/action-button";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { Icon } from "@/components/ui/icon";
@@ -32,7 +32,7 @@ async function Calendar({ searchParams }: { searchParams: SearchParams }) {
 
 async function CalendarView({ mes, dia }: { mes?: string; dia?: string }) {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const { today, month, selected, marks, dayTasks, selectedIsWindow, windows } = await getContentCalendar(mes, dia);
 
   return (

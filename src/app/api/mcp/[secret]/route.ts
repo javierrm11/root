@@ -1,9 +1,9 @@
 import { createMcpHandler } from "mcp-handler";
-import { runAsOwner, sameSecret } from "@/lib/supabase/owner";
+import { emailForMcpSecret, runAsOwner, runAsUser, sameSecret } from "@/lib/supabase/owner";
 import { MCP_TOOLS } from "@/features/mcp/tools";
 
 // Servidor MCP para conectar root a Claude (claude.ai → Conectores personalizados).
-// La URL incluye MCP_SECRET: sin él, la ruta responde 404.
+// La URL lleva un secreto (MCP_SECRET del dueño o settings.mcp_secret de cada usuario): sin él, 404.
 
 // Leer un PDF escaneado (lo transcribe Gemini) puede tardar.
 export const maxDuration = 300;
@@ -33,8 +33,11 @@ const handler = createMcpHandler(
 
 async function handle(request: Request, { params }: { params: Promise<{ secret: string }> }) {
   const { secret } = await params;
-  if (!sameSecret(secret, process.env.MCP_SECRET)) return new Response("Not found", { status: 404 });
-  return runAsOwner(() => handler(request));
+  // El dueño entra con MCP_SECRET; cualquier otro usuario, con el secreto que generó en Ajustes.
+  if (sameSecret(secret, process.env.MCP_SECRET)) return runAsOwner(() => handler(request));
+  const email = await emailForMcpSecret(secret);
+  if (!email) return new Response("Not found", { status: 404 });
+  return runAsUser(email, () => handler(request));
 }
 
 export { handle as GET, handle as POST, handle as DELETE };

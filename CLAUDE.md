@@ -42,8 +42,8 @@ Variables en `.env` (plantilla en `.env.example`):
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | IA; el modelo por defecto es `gemini-flash-latest` |
-| `ROOT_EMAIL`, `ROOT_PASSWORD` | El MCP entra como el dueño (y el cron, si no hay clave secreta) |
-| `SUPABASE_SECRET_KEY` | El cron entra como cada usuario para mandarle sus avisos (sin ella, solo al dueño) |
+| `ROOT_EMAIL`, `ROOT_PASSWORD` | El conector MCP del dueño entra como él (y el cron, si no hay clave secreta) |
+| `SUPABASE_SECRET_KEY` | El cron y el conector MCP de los demás usuarios entran como cada uno (sin ella, solo el dueño) |
 | `MCP_SECRET` | Forma parte de la URL del conector: `/api/mcp/<secreto>` |
 | `CRON_SECRET` | Vercel Cron lo manda en `Authorization: Bearer …` |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push; se generan con `npx web-push generate-vapid-keys` |
@@ -92,12 +92,12 @@ public/sw.js              service worker (solo fallback offline)
 **Cache Components.** Todo lo que lee cookies, `params`, `searchParams`, `usePathname()` o la hora actual va **dentro de `<Suspense>`**. El patrón de cada página es: cabecera estática + `<Suspense fallback={<Skeleton/>}><ContenidoAsync/></Suspense>`. Antes de leer la hora actual (`new Date()`, `Date.now()`) hay que llamar a `await io()` de `next/cache`. `requireUser()` ya lo hace, y si una fecha va fuera de una consulta, mira `TodayLabel`. Sin `io()`, la validación de navegación instantánea de `next dev` muestra el error "unstable value Date.now()", porque al hacer el prefetch las cookies están disponibles y no detienen el prerender. Ejecuta `npm run build` tras cambios en rutas: es lo que detecta estos errores.
 
 **Carga instantánea (precarga con datos).** Cada pantalla tiene su componente async de contenido con
-`"use cache: private"` + `cacheLife("pantalla")` (perfil de next.config.ts: 5 min en el navegador). Con `stale` ≥ 5 min,
+`"use cache: private"` + `screenCache()` (lib/cache.ts: perfil "pantalla" de next.config.ts, 5 min en el navegador, y la etiqueta `SCREEN_TAG`). Con `stale` ≥ 5 min,
 los datos entran en el App Shell que precargan los enlaces visibles (barra inferior, menú, pestañas), así que al pulsar
 la pantalla sale ya con datos.
 - **Pantallas nuevas: sigue el mismo patrón.** Si usa `params` o `searchParams`, léelos en un componente de fuera y pasa los valores (strings) a un `…View` cacheado (mira `SubjectView` o `CalendarView`). Haz lo mismo con los chips async de las cabeceras.
 - Los enlaces a fichas concretas (asignatura, proyecto, tipo de ejercicio, vídeo, y `Row` con `href`) llevan `prefetch` para precargar también sus datos.
-- No hay que invalidar nada a mano: `refresh()` (dentro de `mutate()`) vacía la caché del navegador tras cada acción.
+- No hay que invalidar nada a mano: `mutate()` hace `updateTag(SCREEN_TAG)` + `refresh()` tras cada acción. **Sin la etiqueta, `next dev` enseña la versión vieja tras una acción** (guarda estas cachés entre peticiones y las regenera en segundo plano), así que nunca llames a `cacheLife` a pelo: usa `screenCache()`.
 - `RefreshOnReturn` (en `(app)/layout.tsx`) recarga al volver a la app tras más de 1 min fuera, para ver lo que haya cambiado Claude por MCP.
 - Las sesiones en directo (repaso, entreno, práctica) guardan con `refreshRoute: false` y usan `useRefreshOnLeave` (lib): si se guardó algo, refrescan al salir.
 - `experimental.staleTimes` mantiene además 5 min las páginas ya visitadas.
@@ -161,7 +161,8 @@ la pantalla sale ya con datos.
   - `…_fase4.sql`: ejercicios, rutinas, entrenos, series, medidas, fotos y objetivos;
   - `…_fase5.sql`: `topics.summary`, ajustes, suscripciones push y revisiones semanales;
   - `…_fase6.sql`: texto de los archivos (`study_files.content_md`), tipos de ejercicio, tandas y ejercicios de práctica;
-  - `…_fase7.sql`: tareas del plan de exámenes (`study_tasks`) y avisos (`notifications`).
+  - `…_fase7.sql`: tareas del plan de exámenes (`study_tasks`) y avisos (`notifications`);
+  - `…_fase8.sql`: `settings.mcp_secret`, el conector de Claude de cada usuario.
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos) y `{user_id}/education/…`. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - Las flashcards guardan el estado FSRS completo en `fsrs` (jsonb) y la próxima fecha en `due`.
 
@@ -246,8 +247,8 @@ la pantalla sale ya con datos.
   - Usos: resumir un tema (se guarda en `topics.summary`), crear flashcards de un tema (`features/estudios/ai.ts`) y la revisión semanal (`features/revision`).
   - Cada función se activa o desactiva en Ajustes (`settings.ai`).
 - **Contexto sin cookies** (`lib/supabase/owner.ts`): el MCP y el cron no tienen cookies.
-  - `runAsOwner()` inicia sesión como el dueño, con `ROOT_EMAIL` y `ROOT_PASSWORD`, solo cuando hace falta. Lo usa el MCP: **el conector es solo del dueño** (decisión del usuario), y Ajustes solo le enseña la URL a él (`isOwnerEmail`).
-  - `runAsUser(email)` entra como cualquier usuario sin su contraseña (enlace mágico generado con `SUPABASE_SECRET_KEY`, sin enviar correo). Lo usa el cron, que recorre `appUserEmails()` para mandar los avisos de cada uno.
+  - `runAsOwner()` inicia sesión como el dueño, con `ROOT_EMAIL` y `ROOT_PASSWORD`, solo cuando hace falta. Lo usa su conector MCP (`/api/mcp/<MCP_SECRET>`).
+  - `runAsUser(email)` entra como cualquier usuario sin su contraseña (enlace mágico generado con `SUPABASE_SECRET_KEY`, sin enviar correo). Lo usan el cron, que recorre `appUserEmails()` para mandar los avisos de cada uno, y **el conector MCP de cada usuario**: cada uno crea el suyo en Ajustes (`settings.mcp_secret`, fase 8) y la ruta busca de quién es con `emailForMcpSecret`. Ajustes enseña a cada uno solo su URL (`isOwnerEmail`).
   - Dentro de ese contexto, `requireUser()` devuelve esa sesión (`{ supabase, userId, email }`), así que **todas las consultas y Server Actions se reutilizan tal cual** y RLS sigue aplicando. React `cache()` no memoriza nada en rutas API, así que el bucle del cron no mezcla usuarios.
   - `mutate()` no llama a `refresh()` en ese contexto.
 - **MCP** (`features/mcp/tools.ts`):
@@ -256,7 +257,7 @@ la pantalla sale ya con datos.
   - Si `run` devuelve un string, se manda tal cual (p. ej. `leer_archivo`); si no, como JSON.
   - Planificar: `ver_calendario`, `crear_plan_estudio`, `ver_plan`, `replanificar`, `borrar_plan`, `mover` (tarea o bloque), `borrar` (tarea, bloque o aviso), `marcar_hecho` (tarea, bloque o hábito) y `enviar_aviso` (ya o programado). `crear_practica` y `crear_plan_estudio` avisan al móvil.
   - Las rutas que llaman a Gemini o leen PDF escaneados exportan `maxDuration = 300`.
-  - La ruta `api/mcp/[secret]` responde 404 si el secreto no coincide.
+  - La ruta `api/mcp/[secret]` responde 404 si el secreto no es el del dueño ni el de ningún usuario.
 - **Push**:
   - `sendPush` en `lib/push.ts`; las suscripciones van en `push_subscriptions` y se activan desde Ajustes (`PushSetup`).
   - Los avisos y el cron de mañana y tarde están en la sección de la fase 7. El de la mañana también marca como vencidas las facturas pasadas de fecha.
@@ -267,7 +268,7 @@ la pantalla sale ya con datos.
 ## Decisiones tomadas con el usuario
 
 - La app es suya, y su pareja la usa con su propia cuenta y sus propios datos (RLS por `user_id` en todas las tablas y carpeta propia en Storage). Los registros públicos siguen desactivados: las cuentas se crean a mano en Supabase.
-- Gemini tiene el mismo mensaje base para los dos (`SYSTEM_BASE`) y el MCP es solo del dueño: así lo quiere el usuario.
+- Gemini tiene el mismo mensaje base para los dos (`SYSTEM_BASE`). Cada uno tiene su propio conector de Claude, que entra en su cuenta.
 - IA: Gemini dentro de la app y un servidor MCP para que Claude (su suscripción de claude.ai) lea y escriba los datos.
 - Los mejores días y horas para publicar en TikTok se le preguntan a Claude por MCP; no se calculan en la app.
 - Navegación: bottom nav con 5 módulos y header propio en cada módulo. En Estudios, las pestañas van arriba del todo. Sin buscador en Estudios.

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
+import { screenCache } from "@/lib/cache";
 import { Columns, EmptyState, Section, Skeleton } from "@/components/ui/primitives";
 import { startAdvice } from "@/features/estudios/logic";
 import { AddExamSheet, ExamCalendar, ExamRow } from "@/features/estudios/components/exams";
@@ -24,7 +24,7 @@ async function Exams({ searchParams }: { searchParams: SearchParams }) {
 
 async function ExamsView({ mes }: { mes?: string }) {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const { today, month, examDays, studyDays, subjects, upcoming } = await getExamsView(mes);
 
   return (

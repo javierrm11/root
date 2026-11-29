@@ -1,5 +1,6 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { invalid, mutate } from "@/lib/actions";
 import { sendPush } from "@/lib/push";
 import { getSettings } from "./queries";
@@ -9,6 +10,13 @@ export async function setSetting(field: "ai" | "notifications", key: string, val
   const current = await getSettings();
   return mutate(({ supabase, userId }) =>
     supabase.from("settings").upsert({ user_id: userId, [field]: { ...current[field], [key]: value } }, { onConflict: "user_id" }),
+  );
+}
+
+/** Crea (o cambia) la URL secreta del conector de Claude de este usuario. La anterior deja de funcionar. */
+export async function createMcpSecret() {
+  return mutate(({ supabase, userId }) =>
+    supabase.from("settings").upsert({ user_id: userId, mcp_secret: randomBytes(24).toString("hex") }, { onConflict: "user_id" }),
   );
 }
 

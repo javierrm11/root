@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
+import { screenCache } from "@/lib/cache";
 import { BarChart } from "@/components/ui/bar-chart";
 import { Chip, EmptyState, LinkPills, Row, RowList, Section, Skeleton, Stat, StatRow } from "@/components/ui/primitives";
 import { formatKg, formatSet } from "@/features/gym/logic";
@@ -24,7 +24,7 @@ async function Progress({ searchParams }: { searchParams: SearchParams }) {
 
 async function ProgressView({ ej }: { ej?: string }) {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const { exercises, selected, bars, record, estimated, gain, records } = await getProgress(ej);
 
   if (!selected) {

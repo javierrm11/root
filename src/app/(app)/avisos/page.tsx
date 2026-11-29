@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { screenCache } from "@/lib/cache";
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActionButton } from "@/components/ui/action-button";
 import { Brote } from "@/components/ui/brote";
@@ -35,7 +35,7 @@ export default function AvisosPage() {
 
 async function Notifications() {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const { items, scheduled, unread } = await getNotifications();
 
   return (

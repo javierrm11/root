@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
+import { screenCache } from "@/lib/cache";
 import { PageHeader } from "@/components/layout/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -29,7 +29,7 @@ async function Practice({ params }: { params: Params }) {
 
 async function PracticeView({ id }: { id: string }) {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const { set, items, type, topic, next } = await getPracticeView(id);
   const ctx = { subject: topic.subjectName, topic: topic.title, topicId: topic.id, typeId: type.id, typeName: type.name };
   const typeHref = `/estudios/ejercicio/${type.id}`;

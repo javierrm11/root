@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
+import { screenCache } from "@/lib/cache";
 import { ActionButton } from "@/components/ui/action-button";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { Icon } from "@/components/ui/icon";
@@ -32,7 +32,7 @@ async function Finances({ searchParams }: { searchParams: SearchParams }) {
 
 async function FinancesView({ periodo }: { periodo?: string }) {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const period: Period = periodo && periodo in PERIODS ? (periodo as Period) : "mes";
   const f = await getFinances(period);
   const today = todayISO();

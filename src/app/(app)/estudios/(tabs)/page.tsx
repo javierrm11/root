@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { screenCache } from "@/lib/cache";
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { Chip, EmptyState, ProgressBar, Skeleton } from "@/components/ui/primitives";
 import { countdown } from "@/lib/dates";
@@ -21,7 +21,7 @@ export default function AsignaturasPage() {
 
 async function Subjects() {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const { userId, subjects } = await getSubjectsOverview();
 
   return (

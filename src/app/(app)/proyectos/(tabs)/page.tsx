@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { screenCache } from "@/lib/cache";
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
 import { CoverArt } from "@/components/ui/cover-art";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { Chip, EmptyState, ProgressBar, Section, Skeleton, Stat, StatRow } from "@/components/ui/primitives";
@@ -24,7 +24,7 @@ export default function ProyectosPage() {
 
 async function Projects() {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const { userId, clients, active, delivered, stats } = await getProjectsOverview();
   const today = todayISO();
 

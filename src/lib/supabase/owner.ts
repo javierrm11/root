@@ -8,7 +8,8 @@ import type { Db } from "./server";
  * Contexto sin cookies: el servidor MCP (Claude) y el cron de avisos no traen sesión.
  * Inician sesión como un usuario y ejecutan dentro de este contexto, así requireUser()
  * y todas las consultas y acciones existentes funcionan igual, con RLS incluido.
- * - MCP: siempre el dueño de la app (ROOT_EMAIL / ROOT_PASSWORD).
+ * - MCP: el dueño con MCP_SECRET (ROOT_EMAIL / ROOT_PASSWORD); cualquier otro usuario con su
+ *   propio secreto (settings.mcp_secret), entrando como él con SUPABASE_SECRET_KEY.
  * - Cron: cada usuario de la app, uno detrás de otro (necesita SUPABASE_SECRET_KEY);
  *   sin esa clave, solo el dueño.
  */
@@ -80,7 +81,17 @@ export async function appUserEmails(): Promise<string[]> {
   return data.users.map((u) => u.email).filter((e): e is string => Boolean(e));
 }
 
-/** ¿Es el dueño de la app? (El conector MCP es solo suyo.) */
+/** Email del usuario cuyo conector de Claude usa este secreto (settings.mcp_secret), o null. */
+export async function emailForMcpSecret(secret: string) {
+  if (!process.env.SUPABASE_SECRET_KEY || !/^[a-f0-9]{48}$/.test(secret)) return null;
+  const admin = adminClient();
+  const { data } = await admin.from("settings").select("user_id").eq("mcp_secret", secret).maybeSingle();
+  if (!data?.user_id) return null;
+  const { data: user } = await admin.auth.admin.getUserById(data.user_id);
+  return user.user?.email ?? null;
+}
+
+/** ¿Es el dueño de la app? (Su conector usa MCP_SECRET y ROOT_EMAIL.) */
 export const isOwnerEmail = (email: string | null | undefined) =>
   Boolean(email && process.env.ROOT_EMAIL && email.toLowerCase() === process.env.ROOT_EMAIL.toLowerCase());
 

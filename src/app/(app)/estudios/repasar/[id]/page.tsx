@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
+import { screenCache } from "@/lib/cache";
 import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/primitives";
 import { Review } from "@/features/estudios/components/review";
@@ -24,7 +24,7 @@ async function Session({ params }: { params: Params }) {
 
 async function SessionView({ id }: { id: string }) {
   "use cache: private";
-  cacheLife("pantalla");
+  screenCache();
   const { subject, cards } = await getDueCards(id);
   return (
     <>
