@@ -8,6 +8,7 @@ const TABS: NavItem[] = [
   { href: "/estudios/plan", label: "Plan" },
   { href: "/estudios/examenes", label: "Exámenes" },
   { href: "/estudios/flashcards", label: "Flashcards" },
+  { href: "/estudios/tiempo", label: "Tiempo" },
   { href: "/estudios/historial", label: "Historial" },
 ];
 

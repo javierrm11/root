@@ -80,7 +80,7 @@ Variables en `.env` (plantilla en `.env.example`):
   - En local corren de uno en uno (memoria); en CI, dos a la vez.
 - **Tabla nueva:** añade su fila mínima en `tests/support/tables.ts`. Si no, `rls.test.ts` falla con su nombre. Si la clave no es `id`, decláralo en `KEYS`.
 - **Enum nuevo:** añádelo a `PAIRS` en `tests/integ/catalogos.test.ts`. Si no tiene catálogo en la app, va en `INTERNAL`.
-- **CI** (`.github/workflows/ci.yml`): en cada push y PR. Un job pasa lint, tsc y unit; otro arranca Supabase en el runner y pasa integración, build y e2e. No usa secretos.
+- **CI** (`.github/workflows/ci.yml`): en cada push y PR, solo lint, tsc y unit. La integración y los e2e no corren en CI (decisión del usuario): se pasan en local. No usa secretos.
 
 ## Estructura
 
@@ -201,7 +201,8 @@ la pantalla sale ya con datos.
   - `…_fase7.sql`: tareas del plan de exámenes (`study_tasks`) y avisos (`notifications`);
   - `…_fase8.sql`: `settings.mcp_secret`, el conector de Claude de cada usuario;
   - `…_valoracion_ideas.sql`: la valoración de Claude en `ideas` (las features que no son una fase llevan nombre descriptivo);
-  - `…_figuras.sql`: figuras de guías y ejercicios (`study_figures`).
+  - `…_figuras.sql`: figuras de guías y ejercicios (`study_figures`);
+  - `…_tiempo_estudio.sql`: tiempo de estudio (`study_sessions`).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos) y `{user_id}/education/…`. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - Las flashcards guardan el estado FSRS completo en `fsrs` (jsonb) y la próxima fecha en `due`.
 
@@ -231,6 +232,13 @@ la pantalla sale ya con datos.
   - Tabla `study_figures`, archivos en `{user_id}/figuras/`; en el Markdown son `![desc](figura:<id>)` y `Markdown` recibe `figures` (id → URL firmada).
   - Se convierten con `@napi-rs/canvas`; la fuente de los dibujos es la de `assets/fonts` (en Vercel no hay fuentes). Al borrar tipo, tema o asignatura se borran sus archivos.
 - **Markdown**: `components/ui/markdown.tsx` (react-markdown, GFM y KaTeX) con estilos `.md` en globals.css. Es un Server Component: en las pantallas de cliente se pasa ya pintado como `ReactNode`.
+
+## Tiempo de estudio (spec 005)
+
+- Tabla `study_sessions`. Reglas puras en `features/estudios/time.ts`; escrituras en `time-actions.ts` y lecturas en `time-queries.ts`.
+- **Automático:** `StudyTracker` en asignatura, tipo de ejercicio, tanda y repaso. Cuenta con la app a la vista y manda un latido cada 30 s y al salir (`studyBeat`, sin repintar). Para tras 15 min sin tocar la app. En la asignatura, el tiempo va al tema desplegado (`data-topic-id`).
+- **Cronómetro** («Empezar a estudiar»): uno a la vez, sigue aunque se cierre la app, tope de 4 h. Mientras corre, lo automático no suma.
+- **Métricas:** pestaña Estudios › Tiempo, cada asignatura y tema, y Hoy. Claude las lee con `tiempo_estudio`.
 
 ## Plan de exámenes, calendario y avisos (fase 7)
 

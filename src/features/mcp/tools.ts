@@ -29,6 +29,8 @@ import { fileTextForClaude } from "@/features/estudios/file-text";
 import { ExerciseTypeInput, PracticeItemInput, loadExerciseType, practiceHistory } from "@/features/estudios/practice";
 import { startAdvice } from "@/features/estudios/logic";
 import { getExamsView, getStudyPlan, getSubjectDetail, getSubjectsOverview } from "@/features/estudios/queries";
+import { formatDuration } from "@/features/estudios/time";
+import { getStudyTime } from "@/features/estudios/time-queries";
 import { logHours, saveIdeaReview } from "@/features/proyectos/actions";
 import { formatScore, ideaScore } from "@/features/proyectos/logic";
 import { getFinances, getIdea, getProjectsOverview } from "@/features/proyectos/queries";
@@ -346,6 +348,28 @@ export const MCP_TOOLS: ToolDef[] = [
         terminados: projects.delivered.map(summary),
         mes: { facturado: finances.billed, cobrado: finances.collected, por_cobrar: finances.outstanding, gastos: finances.spent, horas: finances.hours, eur_hora: finances.perHour },
         facturas_pendientes: finances.invoices.filter((i) => i.status !== "cobrada").map((i) => ({ numero: i.number, cliente: i.clientName, importe: i.amount, vence: i.due_date })),
+      };
+    },
+  }),
+  tool({
+    name: "tiempo_estudio",
+    description:
+      "Cuánto ha estudiado: hoy, esta semana, en total, por asignatura y tema, y las últimas 8 semanas. Solo lectura. Úsalo al hacer o revisar el plan.",
+    input: z.object({}),
+    run: async () => {
+      const time = await getStudyTime();
+      return {
+        hoy: formatDuration(time.today),
+        esta_semana: formatDuration(time.week),
+        total: formatDuration(time.total),
+        asignaturas: time.subjects.map((s) => ({
+          id: s.id,
+          nombre: s.name,
+          tiempo: formatDuration(s.seconds),
+          minutos: Math.round(s.seconds / 60),
+          temas: s.topics.map((t) => ({ id: t.id, titulo: t.title, minutos: Math.round(t.seconds / 60) })),
+        })),
+        semanas: time.weeks.map((w) => ({ lunes: w.start, minutos: Math.round(w.seconds / 60) })),
       };
     },
   }),

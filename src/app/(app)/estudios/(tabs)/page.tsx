@@ -9,6 +9,8 @@ import { saveSubject } from "@/features/estudios/actions";
 import { CoverArt } from "@/components/ui/cover-art";
 import { SubjectFields } from "@/features/estudios/components/fields";
 import { getSubjectsOverview } from "@/features/estudios/queries";
+import { TimerCard } from "@/features/estudios/components/time";
+import { getTimeToday } from "@/features/estudios/time-queries";
 
 export const metadata = { title: "Asignaturas" };
 
@@ -23,10 +25,11 @@ export default function AsignaturasPage() {
 async function Subjects() {
   "use cache: private";
   screenCache();
-  const { userId, subjects } = await getSubjectsOverview();
+  const [{ userId, subjects }, { timer }] = await Promise.all([getSubjectsOverview(), getTimeToday()]);
 
   return (
     <>
+      {timer && <TimerCard timer={timer} />}
       {!subjects.length && (
         <EmptyState icon="book" title="Aún no tienes asignaturas">
           Crea tus asignaturas: dentro de cada una tendrás los temas con sus PDF, boletines y contenidos.

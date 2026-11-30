@@ -16,6 +16,8 @@ import { deleteExerciseType, setExerciseStatus } from "@/features/estudios/actio
 import { exerciseTypeMeta } from "@/features/estudios/components/exercise-types";
 import { CLAUDE_PROMPTS, passed } from "@/features/estudios/logic";
 import { getExerciseTypeView } from "@/features/estudios/queries";
+import { StudyTracker } from "@/features/estudios/components/study-tracker";
+import { getSubjectTime } from "@/features/estudios/time-queries";
 
 export const metadata = { title: "Tipo de ejercicio" };
 
@@ -38,10 +40,12 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
   "use cache: private";
   screenCache();
   const { type, topic, sets, next, figures } = await getExerciseTypeView(id);
+  const time = await getSubjectTime(topic.subjectId);
   const ctx = { subject: topic.subjectName, topic: topic.title, topicId: topic.id, typeId: type.id, typeName: type.name };
 
   return (
     <>
+      <StudyTracker subjectId={topic.subjectId} topicId={topic.id} todaySeconds={time.today} timerRunning={Boolean(time.timer)} />
       <PageHeader
         title={type.name}
         eyebrow={`${topic.subjectName} · ${topic.title}`}

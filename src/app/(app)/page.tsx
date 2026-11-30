@@ -17,6 +17,9 @@ import { getToday } from "@/features/hoy/queries";
 import { TaskRow } from "@/features/contenido/components/task-row";
 import { StudyTaskRow } from "@/features/estudios/components/plan";
 import { GoalProgress } from "@/features/objetivos/components";
+import { TimerCard } from "@/features/estudios/components/time";
+import { formatDuration } from "@/features/estudios/time";
+import { getTimeToday } from "@/features/estudios/time-queries";
 
 const WEEK_LETTERS = ["L", "M", "X", "J", "V", "S", "D"];
 
@@ -44,7 +47,10 @@ function Widget({ href, tone, icon, value, label, big }: { href: string; tone: T
 async function Today() {
   "use cache: private";
   screenCache();
-  const { today, now, agenda, habits, streak, nextExam, priority, freelance, content, gym, goals, plan, unread, week } = await getToday();
+  const [{ today, now, agenda, habits, streak, nextExam, priority, freelance, content, gym, goals, plan, unread, week }, study] = await Promise.all([
+    getToday(),
+    getTimeToday(),
+  ]);
   const habitsDone = habits.filter((h) => h.done).length;
   const pending = plan.tasks.filter((t) => !t.done);
   const hour = Number(now.slice(0, 2));
@@ -140,6 +146,15 @@ async function Today() {
           ))}
         </div>
       </section>
+
+      {study.timer && <TimerCard timer={study.timer} />}
+      {study.seconds > 0 && (
+        <Link href="/estudios/tiempo" className="mb-3.5 flex items-center gap-3 rounded-[22px] bg-surface p-4 shadow-[var(--shadow)]">
+          <Icon name="clock" size={20} className="text-acc" />
+          <span className="flex-1 text-[15px] font-bold">Hoy has estudiado {formatDuration(study.seconds)}</span>
+          <Icon name="chevron-right" size={16} className="text-muted" />
+        </Link>
+      )}
 
       <div className="mb-3.5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {nextExam ? (

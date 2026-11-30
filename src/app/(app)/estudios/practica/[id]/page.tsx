@@ -9,6 +9,8 @@ import { PRACTICE_MODES } from "@/lib/constants";
 import { PracticeLive, type LiveItem } from "@/features/estudios/components/practice-live";
 import { CLAUDE_PROMPTS } from "@/features/estudios/logic";
 import { getPracticeView } from "@/features/estudios/queries";
+import { StudyTracker } from "@/features/estudios/components/study-tracker";
+import { getSubjectTime } from "@/features/estudios/time-queries";
 
 export const metadata = { title: "Práctica" };
 
@@ -31,6 +33,7 @@ async function PracticeView({ id }: { id: string }) {
   "use cache: private";
   screenCache();
   const { set, items, type, topic, next, figures } = await getPracticeView(id);
+  const time = await getSubjectTime(topic.subjectId);
   const md = (text: string) => <Markdown figures={figures}>{text}</Markdown>;
   const ctx = { subject: topic.subjectName, topic: topic.title, topicId: topic.id, typeId: type.id, typeName: type.name };
   const typeHref = `/estudios/ejercicio/${type.id}`;
@@ -84,6 +87,7 @@ async function PracticeView({ id }: { id: string }) {
 
   return (
     <>
+      <StudyTracker subjectId={topic.subjectId} topicId={topic.id} todaySeconds={time.today} timerRunning={Boolean(time.timer)} />
       <PageHeader title={type.name} eyebrow={`${PRACTICE_MODES[set.mode].label} · ${topic.title}`} back={{ href: typeHref, label: "Tipo de ejercicio" }} />
       {live.length ? (
         <PracticeLive setId={set.id} mode={set.mode} items={live} finished={Boolean(set.finished_at)} outcome={outcome} />

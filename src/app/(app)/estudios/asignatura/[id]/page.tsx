@@ -17,6 +17,10 @@ import { FileRow, TopicItem, UploadFileSheet } from "@/features/estudios/compone
 import { getSubjectDetail } from "@/features/estudios/queries";
 import { getSettings } from "@/features/ajustes/queries";
 import { aiConfigured } from "@/lib/ai";
+import { StartTimerButton, TimerCard } from "@/features/estudios/components/time";
+import { StudyTracker } from "@/features/estudios/components/study-tracker";
+import { formatDuration } from "@/features/estudios/time";
+import { getSubjectTime } from "@/features/estudios/time-queries";
 
 type Params = Promise<{ id: string }>;
 
@@ -45,9 +49,10 @@ async function Subject({ params }: { params: Params }) {
 async function SubjectView({ id }: { id: string }) {
   "use cache: private";
   screenCache();
-  const [{ userId, subject, coverUrl, generalFiles, topics, pct, fileCount, boletines, exams, nextExam }, settings] = await Promise.all([
+  const [{ userId, subject, coverUrl, generalFiles, topics, pct, fileCount, boletines, exams, nextExam }, settings, time] = await Promise.all([
     getSubjectDetail(id),
     getSettings(),
+    getSubjectTime(id),
   ]);
   const ai = aiConfigured() ? settings.ai : null;
 
@@ -57,6 +62,8 @@ async function SubjectView({ id }: { id: string }) {
 
   return (
     <>
+      <StudyTracker subjectId={subject.id} todaySeconds={time.today} timerRunning={Boolean(time.timer)} />
+      {time.timer && <TimerCard timer={time.timer} />}
       <CoverArt item={subject} url={coverUrl} variant="banner" badge={`${subject.course_year}º · ${subject.semester}º cuatri`} />
 
       <div className="mt-4 flex items-start justify-between gap-3">
@@ -91,6 +98,15 @@ async function SubjectView({ id }: { id: string }) {
 
       <Columns>
       <div>
+      <Section title="Tiempo de estudio" aside={<Link href="/estudios/tiempo" className="text-[13px] font-bold text-acc">Ver todo</Link>}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">
+            <strong className="font-extrabold">{formatDuration(time.total)}</strong> en total · {formatDuration(time.week)} esta semana
+          </p>
+          {!time.timer && <StartTimerButton subjectId={subject.id} topicId={null} />}
+        </div>
+      </Section>
+
       <Section title="General" aside={<span className="text-[13px] text-muted">Guía docente, calendario…</span>}>
         <div className="flex flex-col gap-2">
           {generalFiles.map((file) => (
@@ -112,6 +128,8 @@ async function SubjectView({ id }: { id: string }) {
               userId={userId}
               defaultOpen={index === firstPriority}
               ai={ai}
+              seconds={time.byTopic.get(topic.id) ?? 0}
+              canStart={!time.timer}
             />
           ))}
         </div>

@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/primitives";
 import { Review } from "@/features/estudios/components/review";
 import { getDueCards } from "@/features/estudios/queries";
+import { StudyTracker } from "@/features/estudios/components/study-tracker";
+import { getSubjectTime } from "@/features/estudios/time-queries";
 
 export const metadata = { title: "Repasar" };
 
@@ -25,10 +27,11 @@ async function Session({ params }: { params: Params }) {
 async function SessionView({ id }: { id: string }) {
   "use cache: private";
   screenCache();
-  const { subject, cards } = await getDueCards(id);
+  const [{ subject, cards }, time] = await Promise.all([getDueCards(id), getSubjectTime(id)]);
   return (
     <>
       <PageHeader title="Repasar" eyebrow={subject.name} back={{ href: "/estudios/flashcards", label: "Flashcards" }} />
+      <StudyTracker subjectId={subject.id} todaySeconds={time.today} timerRunning={Boolean(time.timer)} />
       <Review cards={cards} />
     </>
   );

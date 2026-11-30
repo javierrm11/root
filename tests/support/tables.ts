@@ -61,6 +61,7 @@ export const MINIMAL_ROWS: Record<string, RowFactory> = {
     description: "Figura",
     source: "dibujo",
   }),
+  study_sessions: async (db) => ({ subject_id: await subject(db), day: DAY, seconds: 60, source: "auto" }),
   // fase 7
   study_tasks: async () => ({ day: DAY, title: "Estudiar" }),
   notifications: async () => ({ kind: "claude", title: "Aviso" }),

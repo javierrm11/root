@@ -319,6 +319,16 @@ export type PracticeItem = Owned & {
 };
 
 // ─── Fase 7 · Plan de exámenes y avisos ─────────────────────────────
+export type StudySession = Owned & {
+  subject_id: string;
+  topic_id: string | null;
+  day: string;
+  seconds: number;
+  source: "auto" | "manual";
+  started_at: string;
+  ended_at: string | null;
+};
+
 export type StudyTask = Owned & {
   day: string;
   subject_id: string | null;

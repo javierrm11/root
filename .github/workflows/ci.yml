@@ -1,4 +1,5 @@
-# Tests de root (spec 002). Sin secretos: todo corre contra un Supabase local en el runner.
+# Comprobaciones de root: lint, tipos y unit, sin secretos.
+# La integración y los e2e se pasan en local (D-020).
 name: CI
 
 on:
@@ -27,29 +28,3 @@ jobs:
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm run test:unit
-
-  integracion:
-    name: Integración, build y e2e
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - name: Arrancar Supabase local
-        run: npx supabase start -x studio,mailpit,realtime,edge-runtime,logflare,vector,imgproxy,postgres-meta,supavisor
-      - run: npm run test:env
-      - run: npm run test:integ
-      - run: npm run build
-      - name: Navegadores de Playwright
-        run: npx playwright install --with-deps chromium webkit
-      - run: npm run test:e2e
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: playwright-report
-          path: playwright-report
-          retention-days: 7

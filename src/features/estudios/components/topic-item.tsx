@@ -15,6 +15,8 @@ import { MAX_MASTERY, isReadable, topicStatus } from "../logic";
 import type { StudyFileMeta, TopicDetail } from "../queries";
 import { AiButton } from "./ai-button";
 import { ExerciseTypes } from "./exercise-types";
+import { formatDuration } from "../time";
+import { StartTimerButton } from "./time";
 
 const ACCEPT_FILES = "application/pdf,image/*,.doc,.docx,.odt,.zip";
 
@@ -122,6 +124,8 @@ export function TopicItem({
   userId,
   defaultOpen,
   ai,
+  seconds,
+  canStart,
 }: {
   topic: TopicDetail;
   index: number;
@@ -131,18 +135,23 @@ export function TopicItem({
   defaultOpen?: boolean;
   /** Funciones de IA activas (null si no hay GEMINI_API_KEY). */
   ai: Record<AiFeature, boolean> | null;
+  /** Tiempo estudiado en este tema. */
+  seconds: number;
+  /** Si no hay otro cronómetro en marcha. */
+  canStart: boolean;
 }) {
   const status = topicStatus(topic.mastery, topic.files.length > 0);
   const done = topic.contents.filter((c) => c.done).length;
   const subtitle = [
     `${topic.files.length} ${topic.files.length === 1 ? "archivo" : "archivos"}`,
     topic.contents.length ? `${done}/${topic.contents.length} contenidos` : null,
+    seconds ? formatDuration(seconds) : null,
   ]
     .filter(Boolean)
     .join(" · ");
 
   return (
-    <details open={defaultOpen} className="group border-t border-line">
+    <details open={defaultOpen} data-topic-id={topic.id} className="group border-t border-line">
       <summary className="flex min-h-16 items-center gap-3 py-2">
         <span className="grid size-[38px] shrink-0 place-items-center rounded-xl bg-surface-2 font-mono text-sm font-semibold group-open:bg-accent group-open:text-ink">
           {index + 1}
@@ -156,6 +165,11 @@ export function TopicItem({
       </summary>
 
       <div className="flex flex-col gap-2 pb-5">
+        {canStart && (
+          <div className="flex">
+            <StartTimerButton subjectId={subjectId} topicId={topic.id} />
+          </div>
+        )}
         <SubHeading>Dominio</SubHeading>
         <MasteryPicker topicId={topic.id} value={topic.mastery} />
 
