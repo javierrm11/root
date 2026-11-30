@@ -10,7 +10,7 @@ import { Chip, Columns, Dot, EmptyState, Row, RowList, Section, Skeleton } from 
 import { cn } from "@/lib/cn";
 import { CALENDAR_AREAS, EXAM_KINDS, INVOICE_STATUS, type Tone } from "@/lib/constants";
 import { capitalize, formatDay, formatLongDay } from "@/lib/dates";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, plural } from "@/lib/format";
 import { toggleHabit } from "@/features/hoy/actions";
 import { AddAgendaSheet, AgendaTimeline } from "@/features/hoy/components";
 import { getToday } from "@/features/hoy/queries";
@@ -75,7 +75,7 @@ async function Today() {
     mood = "piensa";
     message = (
       <>
-        Quedan <strong className="font-extrabold">{nextExam.days} días</strong> para {nextExam.subjectName}.{" "}
+        {nextExam.days === 1 ? "Queda" : "Quedan"} <strong className="font-extrabold">{plural(nextExam.days, "día")}</strong> para {nextExam.subjectName}.{" "}
         <Link href="/estudios/plan" className="font-extrabold underline">Pide el plan a Claude</Link>.
       </>
     );
@@ -172,7 +172,7 @@ async function Today() {
           tone="gym"
           icon="gym"
           value={gym.active ? "Entreno en curso" : gym.routines.length ? gym.routines.map((r) => r.name).join(" y ") : "Descanso"}
-          label={gym.active ? "Sigue donde lo dejaste" : gym.routines.length ? `${gym.routines.reduce((n, r) => n + r.items.length, 0)} ejercicios` : "Sin rutina hoy"}
+          label={gym.active ? "Sigue donde lo dejaste" : gym.routines.length ? plural(gym.routines.reduce((n, r) => n + r.items.length, 0), "ejercicio") : "Sin rutina hoy"}
         />
         <Widget
           href={contentNext ? `/contenido/video/${contentNext.video.id}` : "/contenido"}

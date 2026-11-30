@@ -229,6 +229,8 @@
     margin: auto auto 0; width: 100%; max-width: 480px; max-height: 92dvh;
     border: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain;
     background: var(--surface); color: var(--text); border-radius: 26px 26px 0 0;
+    /* El + flotante va en un contenedor pointer-events-none y el sheet lo heredaría: no respondería al tocar. */
+    pointer-events: auto;
   }
   dialog.sheet::backdrop { background: rgb(0 0 0 / 0.5); }
   dialog.sheet[open] { animation: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }

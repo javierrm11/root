@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groupBy, sum } from "./collections";
-import { formatHours, formatMoney, formatPerHour, ratio } from "./format";
+import { agoDays, formatHours, formatMoney, formatPerHour, plural, ratio } from "./format";
 
 describe("formatos numéricos (CA-29)", () => {
   it("formatMoney: euros sin decimales, con espacio duro antes de €", () => {
@@ -33,5 +33,14 @@ describe("colecciones (CA-30)", () => {
 
   it("sum acepta numeric de Postgres como string y null", () => {
     expect(sum([1, "2.5", null], (x) => x)).toBe(3.5);
+  });
+});
+
+describe("plurales (spec 003)", () => {
+  it("plural y agoDays", () => {
+    expect(plural(1, "tema")).toBe("1 tema");
+    expect(plural(0, "tema")).toBe("0 temas");
+    expect(plural(2, "respondido")).toBe("2 respondidos");
+    expect([agoDays(0), agoDays(1), agoDays(3)]).toEqual(["hoy", "ayer", "hace 3 días"]);
   });
 });

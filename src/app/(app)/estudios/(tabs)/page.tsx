@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { Chip, EmptyState, ProgressBar, Skeleton } from "@/components/ui/primitives";
 import { countdown } from "@/lib/dates";
+import { plural } from "@/lib/format";
 import { saveSubject } from "@/features/estudios/actions";
 import { CoverArt } from "@/components/ui/cover-art";
 import { SubjectFields } from "@/features/estudios/components/fields";
@@ -39,7 +40,7 @@ async function Subjects() {
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="text-[15px] leading-snug font-semibold">{s.name}</span>
               <span className="font-mono text-xs text-muted">
-                {[s.code, `${s.topicCount} temas`].filter(Boolean).join(" · ")}
+                {[s.code, plural(s.topicCount, "tema")].filter(Boolean).join(" · ")}
               </span>
               <span className="mt-1 flex items-center gap-2.5">
                 <ProgressBar value={s.pct} className="flex-1" />

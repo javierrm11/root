@@ -8,6 +8,7 @@ import { InlineAdd } from "@/components/ui/inline-add";
 import { Columns, Section, Skeleton, Stat, StatRow } from "@/components/ui/primitives";
 import { EXAM_KINDS } from "@/lib/constants";
 import { countdown } from "@/lib/dates";
+import { plural } from "@/lib/format";
 import { addTopic, deleteSubject, saveSubject } from "@/features/estudios/actions";
 import { CoverArt } from "@/components/ui/cover-art";
 import { AddExamSheet, ExamRow } from "@/features/estudios/components/exams";
@@ -62,7 +63,7 @@ async function SubjectView({ id }: { id: string }) {
         <div className="min-w-0">
           <h1 className="text-2xl leading-tight font-bold tracking-[-0.02em]">{subject.name}</h1>
           <p className="mt-1 font-mono text-xs text-muted">
-            {[subject.code, `${topics.length} temas`, `${fileCount} archivos`].filter(Boolean).join(" · ")}
+            {[subject.code, plural(topics.length, "tema"), plural(fileCount, "archivo")].filter(Boolean).join(" · ")}
           </p>
         </div>
         <FormSheet

@@ -12,5 +12,11 @@ export const formatPerHour = (amount: number | null) => (amount === null ? "—"
 /** 2,5 h */
 export const formatHours = (hours: number) => `${decimal.format(hours)} h`;
 
+/** "1 tema", "3 temas" */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "hoy", "ayer", "hace 3 días" */
+export const agoDays = (days: number) => (days <= 0 ? "hoy" : days === 1 ? "ayer" : `hace ${days} días`);
+
 /** Divide sin reventar con 0: null si no hay divisor. */
 export const ratio = (a: number, b: number) => (b > 0 ? a / b : null);

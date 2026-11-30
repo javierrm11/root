@@ -9,6 +9,7 @@ import type { PracticeMode } from "@/lib/constants";
 import { useRefreshOnLeave } from "@/lib/use-refresh-on-leave";
 import { answerPracticeItem, finishPractice } from "../actions";
 import { PASS_RATIO, passed } from "../logic";
+import { plural } from "@/lib/format";
 
 /** Ejercicio con el Markdown ya pintado en el servidor. */
 export type LiveItem = {
@@ -129,7 +130,7 @@ export function PracticeLive({
           <span>
             Ejercicio {index + 1} de {items.length}
           </span>
-          <span>{answered} respondidos</span>
+          <span>{plural(answered, "respondido")}</span>
         </span>
         <ProgressBar value={(answered / items.length) * 100} />
       </div>

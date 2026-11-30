@@ -10,6 +10,7 @@ import { Chip, Columns, EmptyState, Row, RowList, Section, Skeleton } from "@/co
 import { cn } from "@/lib/cn";
 import { EXERCISE_STATUS, PRACTICE_MODES, keysOf } from "@/lib/constants";
 import { formatShortDay } from "@/lib/dates";
+import { plural } from "@/lib/format";
 import { deleteRow } from "@/features/common/actions";
 import { deleteExerciseType, setExerciseStatus } from "@/features/estudios/actions";
 import { exerciseTypeMeta } from "@/features/estudios/components/exercise-types";
@@ -108,7 +109,7 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
                       key={s.id}
                       href={`/estudios/practica/${s.id}`}
                       title={`${PRACTICE_MODES[s.mode].label} · ${formatShortDay(s.created_at.slice(0, 10))}`}
-                      subtitle={s.progress ? `Sin terminar · ${s.progress.done}/${s.progress.total} respondidos` : "Terminada"}
+                      subtitle={s.progress ? `Sin terminar · ${s.progress.done}/${plural(s.progress.total, "respondido")}` : "Terminada"}
                       trailing={
                         <span className="flex items-center gap-1">
                           {result && <Chip tone={passed(s.correct ?? 0, s.total ?? 0) ? "gym" : "work"}>{result}</Chip>}

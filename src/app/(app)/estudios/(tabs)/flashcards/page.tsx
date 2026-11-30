@@ -3,6 +3,7 @@ import { screenCache } from "@/lib/cache";
 import { Suspense } from "react";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { Chip, EmptyState, Row, Section, Skeleton } from "@/components/ui/primitives";
+import { plural } from "@/lib/format";
 import { createFlashcard } from "@/features/estudios/actions";
 import { CoverArt } from "@/components/ui/cover-art";
 import { FlashcardFields } from "@/features/estudios/components/fields";
@@ -45,7 +46,7 @@ async function Decks() {
             <Row
               leading={<CoverArt item={subject} url={null} />}
               title={subject.name}
-              subtitle={total ? `${total} tarjetas` : "Sin tarjetas todavía"}
+              subtitle={total ? plural(total, "tarjeta") : "Sin tarjetas todavía"}
               trailing={<Chip tone={due ? "acc" : "mut"}>{due ? `${due} para hoy` : "Al día"}</Chip>}
             />
           );

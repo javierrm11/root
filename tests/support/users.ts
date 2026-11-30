@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { FILES_BUCKET } from "@/lib/env";
+import { removeFolder } from "./storage";
 
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 
@@ -32,18 +33,9 @@ export async function signedIn(email: string, password: string) {
 export async function deleteTestUser(user: TestUser | undefined) {
   if (!user) return;
   const admin = adminClient();
-  await removeFolder(admin, user.id);
+  await removeFolder(admin, FILES_BUCKET, user.id);
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) throw new Error(`No se pudo borrar ${user.email}: ${error.message}`);
-}
-
-async function removeFolder(admin: SupabaseClient, prefix: string): Promise<void> {
-  const { data } = await admin.storage.from(FILES_BUCKET).list(prefix, { limit: 1000 });
-  for (const entry of data ?? []) {
-    const path = `${prefix}/${entry.name}`;
-    if (entry.id) await admin.storage.from(FILES_BUCKET).remove([path]);
-    else await removeFolder(admin, path);
-  }
 }
 
 /** Pone «No molestar de noche» a false: si no, los tests de push fallan de 23:00 a 8:00. */

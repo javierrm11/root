@@ -13,6 +13,7 @@ export async function signIn(_prev: { error?: string } | undefined, fd: FormData
 
 export async function signOut() {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  // Solo este dispositivo: salir en el ordenador no saca al iPhone (D-015).
+  await supabase.auth.signOut({ scope: "local" });
   redirect("/login");
 }

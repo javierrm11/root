@@ -6,6 +6,7 @@ import { Icon } from "@/components/ui/icon";
 import { EmptyState, LinkPills, ProgressBar, Section, Skeleton } from "@/components/ui/primitives";
 import { EXAM_KINDS } from "@/lib/constants";
 import { capitalize, countdown, formatDay, formatLongDay } from "@/lib/dates";
+import { plural } from "@/lib/format";
 import { reorganizeOverdue } from "@/features/estudios/actions";
 import { AddStudyTaskSheet, StudyTaskRow } from "@/features/estudios/components/plan";
 import { CLAUDE_PROMPTS } from "@/features/estudios/logic";
@@ -111,7 +112,7 @@ async function PlanView({ ver }: { ver?: string }) {
               <p className="text-sm text-muted">Nada en estas fechas.</p>
             </Section>
           )}
-          {plan.later > 0 && <p className="mt-3 text-center text-[13px] font-semibold text-muted">Y {plan.later} tareas más adelante.</p>}
+          {plan.later > 0 && <p className="mt-3 text-center text-[13px] font-semibold text-muted">Y {plural(plan.later, "tarea")} más adelante.</p>}
         </>
       )}
     </>

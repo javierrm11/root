@@ -4,6 +4,7 @@ import { AGENDA_CATEGORIES, EXAM_KINDS, INBOX_KINDS, PRACTICE_MODES, VIDEO_FORMA
 import { daysBetween, todayISO } from "@/lib/dates";
 import { notify } from "@/lib/notify";
 import { requireUser } from "@/lib/supabase/server";
+import { plural } from "@/lib/format";
 import { createAgendaItem, createInboxItem, moveAgendaItem, toggleHabit } from "@/features/hoy/actions";
 import { deleteRow, setFlag } from "@/features/common/actions";
 import { getCalendarItems } from "@/features/calendario/queries";
@@ -171,7 +172,7 @@ export const MCP_TOOLS: ToolDef[] = [
       await notify(supabase, {
         kind: "claude",
         title: `Claude te ha preparado una tanda de ${modalidad === "test" ? "test" : "desarrollo"}`,
-        body: `${ejercicios.length} ejercicios, con pista y solución.`,
+        body: `${plural(ejercicios.length, "ejercicio")}, con pista y solución.`,
         url: `/estudios/practica/${result.id}`,
       });
       return { ...result, mensaje: "Tanda creada: aparece en la app, en el tipo de ejercicio, y le ha llegado un aviso." };
@@ -224,7 +225,7 @@ export const MCP_TOOLS: ToolDef[] = [
       await notify(supabase, {
         kind: "claude",
         title: "Claude ha preparado tu plan de exámenes",
-        body: `${tareas.length} tareas repartidas en ${days} días.`,
+        body: `${plural(tareas.length, "tarea")} en ${plural(days, "día")}.`,
         url: "/estudios/plan",
       });
       return result;

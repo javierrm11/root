@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/icon";
 import { Chip, Columns, EmptyState, Row, RowList, Section, Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { daysBetween } from "@/lib/dates";
+import { agoDays, plural } from "@/lib/format";
 import { startWorkout } from "@/features/gym/actions";
 import { formatKg, formatSet } from "@/features/gym/logic";
 import { getGymToday } from "@/features/gym/queries";
@@ -44,7 +45,7 @@ async function Today() {
                 <div key={r.id} className="flex flex-col gap-2">
                   <p className="text-xl font-semibold">{r.name}</p>
                   <p className="text-[13px] text-muted">
-                    {[`${r.items.length} ejercicios`, r.notes, r.lastDay ? `la última vez hace ${daysBetween(r.lastDay, today)} días` : null].filter(Boolean).join(" · ")}
+                    {[plural(r.items.length, "ejercicio"), r.notes, r.lastDay ? `la última vez ${agoDays(daysBetween(r.lastDay, today))}` : null].filter(Boolean).join(" · ")}
                   </p>
                   <ActionButton action={startWorkout.bind(null, r.id)} className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent font-semibold text-ink">
                     <Icon name="play" size={18} />

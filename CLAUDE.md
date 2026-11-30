@@ -72,6 +72,12 @@ Variables en `.env` (plantilla en `.env.example`):
   - Cada archivo de integración crea los suyos con `createTestUser()` (`tests/support/users.ts`) y los borra al terminar; la cascada se lleva sus filas.
   - Los e2e usan el dueño y la pareja fijos que crea `test:env`, con sus sesiones en `playwright/.auth/`.
   - Los datos de los e2e se siembran con `seed()` (`tests/e2e/support/seed.ts`) y llevan nombres únicos.
+- **Flujos** (`tests/e2e/flujos/`, spec 003): solo corren en `movil`. Importa `test` y las ayudas de `tests/e2e/support/fixtures.ts`.
+  - Cada test tiene su usuario desechable y entra por `/login`. La página acepta los `confirm` y falla con un `alert`, un error de página o «Algo ha fallado».
+  - Siembra con `sembrar()` **antes** de navegar: la app cachea las pantallas 5 min.
+  - «Sin recargar» es navegar con enlaces; «persiste» es `page.reload()`. Antes de un `goto` tras una acción, espera `networkidle`.
+  - Fechas con las fixtures `hoy` y `dia(n)` y los helpers de `lib/dates.ts`.
+  - En local corren de uno en uno (memoria); en CI, dos a la vez.
 - **Tabla nueva:** añade su fila mínima en `tests/support/tables.ts`. Si no, `rls.test.ts` falla con su nombre. Si la clave no es `id`, decláralo en `KEYS`.
 - **Enum nuevo:** añádelo a `PAIRS` en `tests/integ/catalogos.test.ts`. Si no tiene catálogo en la app, va en `INTERNAL`.
 - **CI** (`.github/workflows/ci.yml`): en cada push y PR. Un job pasa lint, tsc y unit; otro arranca Supabase en el runner y pasa integración, build y e2e. No usa secretos.
@@ -151,7 +157,7 @@ la pantalla sale ya con datos.
 - Primitivas en `components/ui/primitives.tsx`: `Section`, `Row`, `RowList`, `Stat`, `StatRow`, `Chip`, `Dot`, `ProgressBar`, `TimelineItem`, `DateBlock`, `LinkPills` (filtros con `?param=`, con contador opcional), `Steps` (progreso por fases), `EmptyState` y `Skeleton`.
 - Calendario mensual genérico en `components/ui/month-calendar.tsx`: `MonthCalendar` con marcas por día (`dots`, `filled`, `ring`) y días enlazables. Lo usan Exámenes y Contenido.
 - Las portadas de asignaturas y proyectos usan `CoverArt` y `CoverFields` (`components/ui/cover-art.tsx`), y el tipo `Cover` en lib/types.
-- Para números usa `lib/format.ts` (`formatMoney`, `formatPerHour`, `formatHours`, `ratio`) y para listas `lib/collections.ts` (`groupBy`, `sum`).
+- Para números usa `lib/format.ts` (`formatMoney`, `formatPerHour`, `formatHours`, `ratio`, y `plural`/`agoDays` para «1 tema», «ayer») y para listas `lib/collections.ts` (`groupBy`, `sum`).
 - Los iconos se pasan por nombre: `<Icon name="book" />`. Para añadir uno, mételo en el mapa de `icon.tsx`.
 
 **Catálogos.** Los enums (tipos de archivo, examen, categorías…) viven en `src/lib/constants.ts` con su etiqueta y su tono, y **deben coincidir** con los enums de Postgres en la migración. `toOptions()` los convierte en opciones de `<select>` o de pastillas.
