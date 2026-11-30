@@ -1,5 +1,5 @@
 // Objetivos: conectados a una asignatura y manuales (CA-31 a CA-33).
-import { alerta, cifra, desplegar, expect, ir, seccion, sheet, test } from "../support/fixtures";
+import { abrirTema, alerta, cifra, expect, ir, seccion, sheet, test } from "../support/fixtures";
 import { unique } from "../support/seed";
 
 test("un objetivo de dominio se actualiza solo (CA-31)", async ({ page, sembrar }) => {
@@ -24,10 +24,10 @@ test("un objetivo de dominio se actualiza solo (CA-31)", async ({ page, sembrar 
 
   await ir(page, "Estudios");
   await page.getByRole("link", { name: new RegExp(name) }).click();
-  const topic = page.locator("details").filter({ hasText: "Cinemática" });
-  await desplegar(topic);
+  const topic = await abrirTema(page, "Cinemática");
+  await topic.getByText("Dominio 0/5").click();
   await topic.getByRole("button", { name: "Dominio 5", exact: true }).click();
-  await expect(cifra(page, "Dominio")).toContainText("50 %");
+  await expect(page.locator("header").filter({ visible: true }).last()).toContainText("Dominio 50 %");
 
   await ir(page, "Hoy");
   await expect(seccion(page, "Objetivos del trimestre")).toContainText(goal);

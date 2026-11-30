@@ -1,7 +1,7 @@
 // Estudios: asignatura, tema, examen, plan y subida de un boletín (CA-9 a CA-13 y CA-19).
 import { admin, BUCKET } from "../support/e2e-user";
 import { capitalize, formatLongDay } from "../support/fechas";
-import { brote, cifra, desplegar, expect, ir, pastilla, seccion, sheet, test } from "../support/fixtures";
+import { brote, abrirTema, expect, ir, pastilla, seccion, sheet, test } from "../support/fixtures";
 import { unique } from "../support/seed";
 
 test("asignatura → tema → dominio → examen, y su reflejo en Hoy (CA-9, CA-10, CA-11)", async ({ page, dia }) => {
@@ -17,18 +17,17 @@ test("asignatura → tema → dominio → examen, y su reflejo en Hoy (CA-9, CA-
   await link.click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 
+  await page.getByRole("tab", { name: "+ Tema" }).click();
   await page.getByLabel("Nuevo tema…").fill(topic);
-  await seccion(page, "Temas").getByRole("button", { name: "Añadir", exact: true }).click();
-  const item = page.locator("details").filter({ hasText: topic });
-  await expect(item.locator("summary")).toContainText("Sin empezar");
+  await page.getByRole("button", { name: "Añadir", exact: true }).filter({ visible: true }).click();
+  let item = await abrirTema(page, topic);
 
-  await desplegar(item);
+  await item.getByText("Dominio 0/5").click();
   await item.getByRole("button", { name: "Dominio 3", exact: true }).click();
   const expectMastery = async () => {
-    await desplegar(item);
+    item = await abrirTema(page, topic);
     await expect(item.getByRole("group", { name: "Dominio 3 de 5" })).toBeAttached();
-    await expect(item.locator("summary")).toContainText("Repasar");
-    await expect(cifra(page, "Dominio")).toContainText("60 %");
+    await expect(page.locator("header").filter({ visible: true }).last()).toContainText("Dominio 60 %");
   };
   await expectMastery();
   await page.reload();
@@ -39,14 +38,15 @@ test("asignatura → tema → dominio → examen, y su reflejo en Hoy (CA-9, CA-
   await expect(link).toContainText("1 tema");
   await link.click();
 
-  await seccion(page, "Exámenes").getByRole("button", { name: "Añadir", exact: true }).click();
+  await page.getByRole("tab", { name: "Exámenes", exact: true }).filter({ visible: true }).last().click();
+  await seccion(page, "Exámenes").getByRole("button", { name: "Añadir examen" }).click();
   const exam = sheet(page, "Nuevo examen");
   await pastilla(exam, "Parcial");
   await exam.getByLabel("Fecha").fill(dia(10));
   await exam.getByRole("button", { name: "Guardar" }).click();
   await expect(seccion(page, "Exámenes")).toContainText(`Parcial · ${name}`);
   await expect(seccion(page, "Exámenes")).toContainText("10 d");
-  await expect(cifra(page, "Parcial")).toContainText("10 d");
+  await expect(page.locator("header").filter({ visible: true }).last()).toContainText(/10\s*días para el parcial/);
 
   await ir(page, "Hoy");
   const widget = page.getByRole("link", { name: /Próximo examen/ });
@@ -106,8 +106,12 @@ test("subir un boletín a un tema, cambiar su estado y borrarlo (CA-19)", async 
   await sembrar("topics", { subject_id: subject.id, title: topic });
 
   await page.goto(`/estudios/asignatura/${subject.id}`);
-  const item = page.locator("details").filter({ hasText: topic });
-  await desplegar(item);
+  const abrirArchivos = async () => {
+    const panel = await abrirTema(page, topic);
+    await panel.getByRole("tab", { name: /^Archivos/ }).click();
+    return panel;
+  };
+  const item = await abrirArchivos();
   await item.getByRole("button", { name: "Subir PDF o boletín" }).click();
   const form = sheet(page, "Subir al tema");
   await pastilla(form, "Boletín");
@@ -118,15 +122,14 @@ test("subir un boletín a un tema, cambiar su estado y borrarlo (CA-19)", async 
   const status = item.getByRole("button", { name: "Cambiar estado del boletín" });
   await expect(item.getByText("boletin.pdf")).toBeVisible();
   await expect(status).toHaveText("Pendiente");
-  await expect(cifra(page, "Boletines")).toContainText("0/1");
   await status.click();
   await expect(status).toHaveText("En curso");
 
   // El texto se saca después de responder (after()): se recarga hasta que aparece.
   await expect(async () => {
     await page.reload();
-    await desplegar(item);
-    await expect(item.getByText(/Claude puede leerlo/)).toBeVisible({ timeout: 2000 });
+    await abrirArchivos();
+    await expect(item.getByRole("button", { name: "Leer para Claude" })).toHaveCount(0, { timeout: 2000 });
   }).toPass({ timeout: 30_000 });
   await expect(status).toHaveText("En curso");
 

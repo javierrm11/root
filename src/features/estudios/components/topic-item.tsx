@@ -4,13 +4,13 @@ import { ChoicePills, Field, Input } from "@/components/ui/field";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { Icon } from "@/components/ui/icon";
 import { InlineAdd } from "@/components/ui/inline-add";
-import { Chip } from "@/components/ui/primitives";
+import { Tabs } from "@/components/ui/tabs";
 import { cn } from "@/lib/cn";
 import { Markdown } from "@/components/ui/markdown";
 import { FILE_KINDS, FILE_STATUS, toOptions } from "@/lib/constants";
 import { setFlag } from "@/features/common/actions";
 import { addContent, addStudyFile, cycleFileStatus, deleteStudyFile, deleteTopic, rereadStudyFile, setMastery } from "../actions";
-import { MAX_MASTERY, isReadable, topicStatus } from "../logic";
+import { MAX_MASTERY } from "../logic";
 import type { StudyFileMeta, TopicDetail } from "../queries";
 import { ExerciseTypes } from "./exercise-types";
 import { formatDuration } from "../time";
@@ -24,39 +24,31 @@ function formatSize(bytes: number | null) {
   return bytes > 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-const SubHeading = ({ children }: { children: string }) => <h3 className="section-title mt-3">{children}</h3>;
-
-/** Fila de archivo: abre el PDF, cambia el estado del boletín, lo vuelve a leer para Claude y lo borra. */
+/** Fila de archivo: abre el PDF, enseña su estado (o tipo) y permite borrarlo. */
 export function FileRow({ file }: { file: StudyFileMeta & { url: string | null } }) {
   const kind = FILE_KINDS[file.kind];
-  const readable = isReadable(file.mime_type);
-  const isPdf = file.mime_type === "application/pdf";
+  // Solo se avisa de los PDF a los que aún no se ha podido sacar el texto.
+  const unread = file.mime_type === "application/pdf" && !file.content_source;
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-line px-2.5 py-2">
-      <span className={cn("tinted grid h-10 w-[34px] shrink-0 place-items-center rounded-md font-mono text-[10px] font-bold", `tone-${kind.tone}`)}>
-        {kind.short}
-      </span>
-      <a href={file.url ?? undefined} target="_blank" rel="noreferrer" className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{file.name}</span>
-        <span className="block text-[13px] text-muted">
-          {kind.label}
-          {file.size_bytes ? ` · ${formatSize(file.size_bytes)}` : ""}
-          {readable && (!isPdf ? " · Claude puede verlo" : file.content_source ? " · Claude puede leerlo" : " · sin texto")}
-        </span>
+    <div className="flex min-h-14 items-center gap-3 border-b border-line">
+      <a href={file.url ?? undefined} target="_blank" rel="noreferrer" title={formatSize(file.size_bytes)} className="min-w-0 flex-1 py-2">
+        <span className="block truncate text-[15px] font-semibold">{file.name}</span>
       </a>
-      {isPdf && (
-        <ActionButton
-          action={rereadStudyFile.bind(null, file.id)}
-          label={file.content_source ? "Volver a leer para Claude" : "Leer para Claude"}
-          className="grid size-9 shrink-0 place-items-center text-muted"
-        >
+      {unread && (
+        <ActionButton action={rereadStudyFile.bind(null, file.id)} label="Leer para Claude" className="grid size-9 shrink-0 place-items-center text-muted">
           <Icon name="repeat" size={15} />
         </ActionButton>
       )}
-      {file.status && (
-        <ActionButton action={cycleFileStatus.bind(null, file.id, file.status)} label="Cambiar estado del boletín">
-          <Chip tone={FILE_STATUS[file.status].tone}>{FILE_STATUS[file.status].label}</Chip>
+      {file.status ? (
+        <ActionButton
+          action={cycleFileStatus.bind(null, file.id, file.status)}
+          label="Cambiar estado del boletín"
+          className={cn("min-h-9 text-xs font-bold whitespace-nowrap text-[var(--c)]", `tone-${FILE_STATUS[file.status].tone}`)}
+        >
+          {FILE_STATUS[file.status].label}
         </ActionButton>
+      ) : (
+        <span className="text-xs font-bold whitespace-nowrap text-muted">{kind.label}</span>
       )}
       <ActionButton
         action={deleteStudyFile.bind(null, file.id)}
@@ -64,7 +56,7 @@ export function FileRow({ file }: { file: StudyFileMeta & { url: string | null }
         label="Borrar archivo"
         className="grid size-9 shrink-0 place-items-center text-muted"
       >
-        <Icon name="trash" size={16} />
+        <Icon name="trash" size={15} />
       </ActionButton>
     </div>
   );
@@ -75,7 +67,7 @@ export function UploadFileSheet({ subjectId, topicId, userId }: { subjectId: str
   return (
     <FormSheet
       title={topicId ? "Subir al tema" : "Subir a General"}
-      trigger={{ label: topicId ? "Subir PDF o boletín" : "Subir archivo", icon: "upload", variant: "drop" }}
+      trigger={{ label: topicId ? "Subir PDF o boletín" : "Subir archivo", variant: "action" }}
       action={addStudyFile.bind(null, subjectId, topicId)}
       upload={{ userId, folder: `subjects/${subjectId}`, accept: ACCEPT_FILES, required: true }}
       submitLabel="Subir"
@@ -88,11 +80,14 @@ export function UploadFileSheet({ subjectId, topicId, userId }: { subjectId: str
   );
 }
 
-/** Puntos 1–5 de dominio: tocar uno lo fija; tocar el actual baja un nivel. */
+/** «Dominio 2/5» junto al título; al tocarlo salen los puntos (tocar el actual baja un nivel). */
 function MasteryPicker({ topicId, value }: { topicId: string; value: number }) {
   return (
-    <div className="flex items-center gap-3">
-      <div className="flex gap-1.5" role="group" aria-label={`Dominio ${value} de ${MAX_MASTERY}`}>
+    <details className="text-right open:w-full">
+      <summary className="flex min-h-9 cursor-pointer items-center justify-end text-[13px] font-bold text-muted">
+        Dominio {value}/{MAX_MASTERY}
+      </summary>
+      <div className="flex justify-end" role="group" aria-label={`Dominio ${value} de ${MAX_MASTERY}`}>
         {Array.from({ length: MAX_MASTERY }, (_, i) => {
           const level = i + 1;
           return (
@@ -101,110 +96,103 @@ function MasteryPicker({ topicId, value }: { topicId: string; value: number }) {
               action={setMastery.bind(null, topicId, value === level ? level - 1 : level)}
               label={`Dominio ${level}`}
               pressed={level <= value}
-              className="grid size-9 place-items-center"
+              className="grid size-11 place-items-center"
             >
-              <span className={cn("size-4 rounded-full", level <= value ? "bg-accent" : "bg-surface-2")} />
+              <span className={cn("size-4 rounded-full", level <= value ? "bg-accent" : "bg-line")} />
             </ActionButton>
           );
         })}
       </div>
-      <span className="text-[13px] text-muted">
-        {value}/{MAX_MASTERY}
-      </span>
-    </div>
+    </details>
   );
 }
 
-/** Tema desplegable (como una sección de Moodle): dominio, archivos y contenidos. */
-export function TopicItem({
+/** Un tema: dominio y, en pestañas, sus tipos de ejercicio, archivos y contenidos. */
+export function TopicPanel({
   topic,
-  index,
   subjectId,
   subjectName,
   userId,
-  defaultOpen,
   seconds,
   canStart,
   requests,
 }: {
   topic: TopicDetail;
-  index: number;
   subjectId: string;
   subjectName: string;
   userId: string;
-  defaultOpen?: boolean;
   /** Tiempo estudiado en este tema. */
   seconds: number;
   /** Si no hay otro cronómetro en marcha. */
   canStart: boolean;
   requests: ClaudeRequest[];
 }) {
-  const status = topicStatus(topic.mastery, topic.files.length > 0);
-  const done = topic.contents.filter((c) => c.done).length;
-  const subtitle = [
-    `${topic.files.length} ${topic.files.length === 1 ? "archivo" : "archivos"}`,
-    topic.contents.length ? `${done}/${topic.contents.length} contenidos` : null,
-    seconds ? formatDuration(seconds) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  return (
-    <details open={defaultOpen} data-topic-id={topic.id} className="group border-t border-line">
-      <summary className="flex min-h-16 items-center gap-3 py-2">
-        <span className="grid size-[38px] shrink-0 place-items-center rounded-xl bg-surface-2 font-mono text-sm font-semibold group-open:bg-accent group-open:text-ink">
-          {index + 1}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">{topic.title}</span>
-          <span className="block text-[13px] text-muted">{subtitle}</span>
-        </span>
-        <Chip tone={status.tone}>{status.label}</Chip>
-        <Icon name="chevron-right" size={18} className="shrink-0 text-muted transition-transform group-open:rotate-90" />
-      </summary>
-
-      <div className="flex flex-col gap-2 pb-5">
-        {canStart && (
-          <div className="flex">
-            <StartTimerButton subjectId={subjectId} topicId={topic.id} />
-          </div>
-        )}
-        <SubHeading>Dominio</SubHeading>
-        <MasteryPicker topicId={topic.id} value={topic.mastery} />
-
-        <SubHeading>Archivos</SubHeading>
-        {topic.files.map((file) => (
-          <FileRow key={file.id} file={file} />
-        ))}
-        {!topic.files.length && <p className="text-[13px] text-muted">Todavía no has subido nada a este tema.</p>}
-        <UploadFileSheet subjectId={subjectId} topicId={topic.id} userId={userId} />
-
-        {topic.summary && (
-          <>
-            <SubHeading>Resumen</SubHeading>
-            <Markdown className="rounded-xl bg-surface-2 p-3.5 text-sm">{topic.summary}</Markdown>
-          </>
-        )}
-
-        <SubHeading>Tipos de ejercicio</SubHeading>
-        <ExerciseTypes topic={topic} subjectName={subjectName} requests={requests} />
-
-        <SubHeading>Contenidos a estudiar</SubHeading>
-        <div>
-          {topic.contents.map((c) => (
-            <CheckRow key={c.id} square done={c.done} label={c.title} action={setFlag.bind(null, "topic_contents", c.id, !c.done)} />
+  const types = <ExerciseTypes topic={topic} subjectName={subjectName} requests={requests} />;
+  const files = (
+    <div className="flex flex-col items-start">
+      {topic.files.length ? (
+        <div className="w-full">
+          {topic.files.map((file) => (
+            <FileRow key={file.id} file={file} />
           ))}
         </div>
-        <InlineAdd action={addContent.bind(null, topic.id)} placeholder="Añadir contenido…" />
-
-        <ActionButton
-          action={deleteTopic.bind(null, topic.id)}
-          confirm={`¿Borrar el tema «${topic.title}» con sus archivos y contenidos?`}
-          className="mt-2 self-end text-[13px] font-semibold text-muted"
-        >
-          Eliminar tema
-        </ActionButton>
+      ) : (
+        <p className="py-3 text-sm text-muted">Todavía no has subido nada a este tema.</p>
+      )}
+      <div className="flex min-h-12 items-center">
+        <UploadFileSheet subjectId={subjectId} topicId={topic.id} userId={userId} />
       </div>
-    </details>
+    </div>
+  );
+  const contents = (
+    <div className="flex flex-col">
+      {topic.contents.map((c) => (
+        <div key={c.id} className="flex min-h-14 items-center border-b border-line">
+          <CheckRow square done={c.done} label={c.title} action={setFlag.bind(null, "topic_contents", c.id, !c.done)} />
+        </div>
+      ))}
+      <details>
+        <summary className="flex min-h-12 cursor-pointer items-center text-sm font-extrabold text-acc">Añadir contenido</summary>
+        <InlineAdd action={addContent.bind(null, topic.id)} placeholder="Añadir contenido…" />
+      </details>
+    </div>
+  );
+
+  return (
+    // data-topic-id: el contador de tiempo suma al tema que esté a la vista.
+    <div data-topic-id={topic.id} className="flex flex-col gap-2">
+      <div className="flex flex-col gap-4 rounded-[22px] bg-surface p-[18px]">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <h2 className="min-w-0 text-[22px] leading-tight font-extrabold">{topic.title}</h2>
+          <MasteryPicker topicId={topic.id} value={topic.mastery} />
+        </div>
+
+        <Tabs
+          variant="underline"
+          label={`Apartados de ${topic.title}`}
+          items={[
+            { id: "archivos", label: "Archivos", panel: files },
+            { id: "tipos", label: "Tipos de ejercicio", panel: types },
+            { id: "contenidos", label: "Contenidos", panel: contents },
+            ...(topic.summary ? [{ id: "resumen", label: "Resumen", panel: <Markdown className="text-sm">{topic.summary}</Markdown> }] : []),
+          ]}
+          defaultId="tipos"
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 px-[18px] text-[13px] font-semibold text-muted">
+        {canStart ? <StartTimerButton subjectId={subjectId} topicId={topic.id} link /> : <span />}
+        <span className="flex items-center gap-4">
+          {seconds > 0 && <span>{formatDuration(seconds)} en este tema</span>}
+          <ActionButton
+            action={deleteTopic.bind(null, topic.id)}
+            confirm={`¿Borrar el tema «${topic.title}» con sus archivos y contenidos?`}
+            className="min-h-9 font-semibold"
+          >
+            Eliminar tema
+          </ActionButton>
+        </span>
+      </div>
+    </div>
   );
 }

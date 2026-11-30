@@ -8,7 +8,11 @@ const VARIANTS = {
   ghost: "h-11 px-4 text-[15px] bg-surface-2 text-fg",
   outline: "h-11 px-4 text-[15px] border border-line text-fg",
   small: "h-9 px-3.5 text-sm bg-surface-2 text-fg",
+  /** Sobre un fondo de acento. */
+  inverse: "h-11 px-[18px] text-sm border-[1.5px] border-ink text-ink",
   link: "min-h-8 text-[13px] text-acc",
+  /** La acción al pie de una lista. */
+  action: "min-h-12 text-sm font-extrabold text-acc",
   drop: "min-h-13 w-full border-[1.5px] border-dashed border-line text-sm text-muted hover:border-acc hover:text-acc",
 };
 

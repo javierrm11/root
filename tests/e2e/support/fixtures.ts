@@ -107,11 +107,10 @@ export const seccion = (page: Page, title: string | RegExp) =>
 export const ir = (page: Page, label: "Hoy" | "Estudios" | "Proyectos" | "Contenido" | "Gym") =>
   page.getByRole("navigation", { name: "Navegación principal" }).filter({ visible: true }).getByRole("link", { name: label }).click();
 
-/** Despliega un <details> si está cerrado (al recargar, el tema prioritario ya sale abierto). */
-export async function desplegar(details: Locator) {
-  await expect(details).toBeVisible();
-  if ((await details.getAttribute("open")) === null) await details.locator("summary").first().click();
-  await expect(details).toHaveAttribute("open", "");
+/** Elige un tema en la asignatura y devuelve su panel. */
+export async function abrirTema(page: Page, title: string) {
+  await page.getByRole("tab", { name: title, exact: true }).click();
+  return page.locator("[data-topic-id]").filter({ visible: true });
 }
 
 /** Lo que dice Brote en Hoy. */

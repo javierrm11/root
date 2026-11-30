@@ -73,7 +73,7 @@ export function AskClaude({
 
   return (
     <>
-      <Button variant={variant} icon="sparkles" onClick={() => setOpen(true)}>
+      <Button variant={variant} icon={variant === "inverse" || variant === "action" ? undefined : "sparkles"} onClick={() => setOpen(true)}>
         {label}
       </Button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Pedir a Claude">

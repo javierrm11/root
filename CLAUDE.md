@@ -209,6 +209,7 @@ la pantalla sale ya con datos.
 ## Estudios (cómo funciona)
 
 - **Asignaturas** tipo Moodle: portada (foto subida o patrón generado + símbolo), código, curso y cuatrimestre.
+  - Dentro: cabecera de acento con la cuenta atrás y pestañas Temas · Exámenes · Archivos (`components/ui/tabs.tsx`); los temas son pastillas y cada uno (`TopicPanel`) tiene pestañas de tipos, archivos y contenidos.
 - Dentro de cada asignatura hay una sección **General** (guía docente…) y **Temas** desplegables. Cada tema tiene:
   - dominio 0–5;
   - archivos: PDF de teoría, boletines con estado (pendiente → en curso → hecho) y otros;
@@ -236,7 +237,7 @@ la pantalla sale ya con datos.
 ## Tiempo de estudio (spec 005)
 
 - Tabla `study_sessions`. Reglas puras en `features/estudios/time.ts`; escrituras en `time-actions.ts` y lecturas en `time-queries.ts`.
-- **Automático:** `StudyTracker` en asignatura, tipo de ejercicio, tanda y repaso. Cuenta con la app a la vista y manda un latido cada 30 s y al salir (`studyBeat`, sin repintar). Para tras 15 min sin tocar la app. En la asignatura, el tiempo va al tema desplegado (`data-topic-id`).
+- **Automático:** `StudyTracker` en asignatura, tipo de ejercicio, tanda y repaso. Cuenta con la app a la vista y manda un latido cada 30 s y al salir (`studyBeat`, sin repintar). Para tras 15 min sin tocar la app. En la asignatura, el tiempo va al tema que esté a la vista (`data-topic-id`).
 - **Cronómetro** («Empezar a estudiar»): uno a la vez, sigue aunque se cierre la app, tope de 4 h. Mientras corre, lo automático no suma.
 - **Métricas:** pestaña Estudios › Tiempo, cada asignatura y tema, y Hoy. Claude las lee con `tiempo_estudio`.
 

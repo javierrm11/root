@@ -9,17 +9,15 @@ import { studyBeat } from "../time-actions";
 
 const ACTIVITY = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
 
-/** El último tema desplegado que sigue abierto (TopicItem marca sus <details> con data-topic-id). */
-function openTopic(order: string[]) {
-  const open = [...document.querySelectorAll<HTMLDetailsElement>("details[data-topic-id][open]")]
-    .filter((d) => d.offsetParent !== null)
-    .map((d) => d.dataset.topicId!);
-  return [...order].reverse().find((id) => open.includes(id)) ?? open.at(-1) ?? null;
+/** El tema que está a la vista (TopicPanel marca el suyo con data-topic-id), o null. */
+function visibleTopic() {
+  const panel = [...document.querySelectorAll<HTMLElement>("[data-topic-id]")].find((el) => el.offsetParent !== null);
+  return panel?.dataset.topicId ?? null;
 }
 
 /**
  * Cuenta lo que estudias mientras esta pantalla está a la vista y manda el tiempo cada 30 s y al salir.
- * Con `topicId` fijo, todo va a ese tema; sin él (la asignatura), al tema que tengas desplegado.
+ * Con `topicId` fijo, todo va a ese tema; sin él (la asignatura), al tema que estés viendo.
  */
 export function StudyTracker({
   subjectId,
@@ -37,8 +35,7 @@ export function StudyTracker({
   const [counted, setCounted] = useState(0);
 
   useEffect(() => {
-    const order: string[] = [];
-    let topic = topicId ?? openTopic(order);
+    let topic = topicId ?? visibleTopic();
     let session = crypto.randomUUID();
     let day = todayISO();
     let pending = 0;
@@ -69,9 +66,11 @@ export function StudyTracker({
       const delta = Math.min(2, (now - lastTick) / 1000);
       lastTick = now;
       if (!countsNow({ visible: document.visibilityState === "visible", idleMs: now - lastActivity, timerRunning })) return;
-      if (todayISO() !== day) {
+      const next = topicId ?? visibleTopic();
+      if (todayISO() !== day || next !== topic) {
         day = todayISO();
         restart();
+        topic = next;
       }
       pending += delta;
       setCounted((c) => c + delta);
@@ -80,16 +79,6 @@ export function StudyTracker({
 
     const touched = () => {
       lastActivity = Date.now();
-    };
-    const toggled = (event: Event) => {
-      const details = event.target as HTMLDetailsElement;
-      if (topicId || !details.dataset?.topicId) return;
-      if (details.open) order.push(details.dataset.topicId);
-      const next = openTopic(order);
-      if (next !== topic) {
-        restart();
-        topic = next;
-      }
     };
     const hidden = () => {
       if (document.visibilityState === "hidden") flush();
@@ -101,12 +90,10 @@ export function StudyTracker({
 
     const timer = setInterval(tick, 1000);
     ACTIVITY.forEach((name) => window.addEventListener(name, touched, { passive: true, capture: true }));
-    document.addEventListener("toggle", toggled, true);
     document.addEventListener("visibilitychange", hidden);
     return () => {
       clearInterval(timer);
       ACTIVITY.forEach((name) => window.removeEventListener(name, touched, { capture: true }));
-      document.removeEventListener("toggle", toggled, true);
       document.removeEventListener("visibilitychange", hidden);
       flush();
       // Al salir, las demás pantallas deben ver el tiempo nuevo.

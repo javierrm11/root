@@ -17,7 +17,7 @@ test("estar en una asignatura cuenta, el cronómetro también, y se ve en Tiempo
   await expect(seccion(page, "Últimos registros")).toContainText("Automático");
 
   await page.goto(`/estudios/asignatura/${subject.id}`);
-  await seccion(page, "Tiempo de estudio").getByRole("button", { name: "Empezar a estudiar" }).click();
+  await page.getByRole("button", { name: "Empezar a estudiar" }).first().click();
   await expect(page.getByText("Cronómetro en marcha")).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.goto("/");
