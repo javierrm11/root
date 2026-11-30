@@ -10,6 +10,7 @@ test("pedir una tanda a medida y repetirla", async ({ page, sembrar }) => {
   await page.context().route("https://claude.ai/**", (route) => route.fulfill({ body: "Claude" }));
 
   await page.goto(`/estudios/ejercicio/${type.id}`);
+  await page.getByRole("tab", { name: "Practicar" }).click();
   const trigger = page.getByRole("button", { name: "Pedir a Claude" }).last();
   await trigger.click();
   const form = sheet(page, "Pedir a Claude").filter({ visible: true });

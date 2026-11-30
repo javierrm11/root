@@ -25,6 +25,9 @@ import {
 } from "../ask";
 import { saveRequest } from "../ask-actions";
 
+/** Estilos del botón que van sin icono. */
+const PLAIN: ButtonVariant[] = ["inverse", "inverseFill", "pill", "action"];
+
 const noSubscribe = () => () => {};
 const currentDevice = () => deviceOf(navigator.userAgent, navigator.maxTouchPoints);
 
@@ -73,7 +76,7 @@ export function AskClaude({
 
   return (
     <>
-      <Button variant={variant} icon={variant === "inverse" || variant === "action" ? undefined : "sparkles"} onClick={() => setOpen(true)}>
+      <Button variant={variant} icon={PLAIN.includes(variant) ? undefined : "sparkles"} onClick={() => setOpen(true)}>
         {label}
       </Button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Pedir a Claude">

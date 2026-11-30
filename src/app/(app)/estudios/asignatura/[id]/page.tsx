@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { screenCache } from "@/lib/cache";
 import { Suspense } from "react";
+import { AccentHeader } from "@/components/ui/accent-header";
 import { ActionButton } from "@/components/ui/action-button";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { InlineAdd } from "@/components/ui/inline-add";
@@ -110,40 +111,28 @@ async function SubjectView({ id }: { id: string }) {
     </section>
   );
 
-  const examLabel = nextExam ? EXAM_KINDS[nextExam.kind].label.toLowerCase() : "";
-
   return (
     <div className="flex flex-col">
-      {/* A todo el ancho: la sombra pinta el color hasta los bordes y clip-path la recorta arriba y abajo. */}
-      <header className="-mt-[calc(env(safe-area-inset-top)+20px)] bg-accent pt-[calc(env(safe-area-inset-top)+24px)] pb-7 text-ink shadow-[0_0_0_100vmax_var(--accent)] [clip-path:inset(0_-100vmax)] md:-mt-[calc(env(safe-area-inset-top)+32px)] md:pt-[calc(env(safe-area-inset-top)+24px)]">
-        <div className="mx-auto flex max-w-[828px] flex-col gap-4">
-          <Link href="/estudios" className="inline-flex min-h-8 items-center self-start text-sm font-bold">
-            ‹ Asignaturas
-          </Link>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="min-w-0">
-              <h1 className="text-[32px] leading-tight font-extrabold tracking-[-0.02em]">{subject.name}</h1>
-              <p className="mt-1.5 text-sm font-semibold">
-                Dominio {pct} % ·{" "}
-                <Link href="/estudios/tiempo">{formatDuration(time.total)} estudiados</Link>
-              </p>
-            </div>
-            {nextExam && (
-              <div className="text-right">
-                <span className="block text-[44px] leading-none font-extrabold">{Math.max(0, nextExam.days)}</span>
-                <span className="text-[13px] font-bold">
-                  {nextExam.days === 1 ? "día" : "días"} para el {examLabel}
-                </span>
-              </div>
-            )}
-          </div>
-          {time.timer && <TimerCard timer={time.timer} inverse />}
-          <div className="flex flex-wrap gap-2">
-            {!time.timer && <StartTimerButton subjectId={subject.id} topicId={null} inverse />}
-            <AskClaude kind="subject" context={{ subject: subject.name, subjectId: subject.id }} label="Pedir a Claude" variant="inverse" />
-          </div>
+      <AccentHeader
+        back={{ href: "/estudios", label: "Asignaturas" }}
+        title={subject.name}
+        subtitle={
+          <>
+            Dominio {pct} % · <Link href="/estudios/tiempo">{formatDuration(time.total)} estudiados</Link>
+          </>
+        }
+        stat={
+          nextExam
+            ? { value: Math.max(0, nextExam.days), label: `${nextExam.days === 1 ? "día" : "días"} para el ${EXAM_KINDS[nextExam.kind].label.toLowerCase()}` }
+            : null
+        }
+      >
+        {time.timer && <TimerCard timer={time.timer} inverse />}
+        <div className="flex flex-wrap gap-2">
+          {!time.timer && <StartTimerButton subjectId={subject.id} topicId={null} inverse />}
+          <AskClaude kind="subject" context={{ subject: subject.name, subjectId: subject.id }} label="Pedir a Claude" variant="inverse" />
         </div>
-      </header>
+      </AccentHeader>
 
       {/* Las pestañas montan sobre la cabecera. */}
       <div className="relative mx-auto -mt-3.5 w-full max-w-[828px]">

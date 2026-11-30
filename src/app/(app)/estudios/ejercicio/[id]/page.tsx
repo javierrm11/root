@@ -1,19 +1,20 @@
 import Link from "next/link";
 import { screenCache } from "@/lib/cache";
 import { Suspense } from "react";
-import { PageHeader } from "@/components/layout/page-header";
+import { AccentHeader } from "@/components/ui/accent-header";
 import { ActionButton } from "@/components/ui/action-button";
+import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Markdown } from "@/components/ui/markdown";
-import { Chip, Columns, EmptyState, Row, RowList, Section, Skeleton } from "@/components/ui/primitives";
+import { EmptyState, Skeleton } from "@/components/ui/primitives";
+import { Tabs } from "@/components/ui/tabs";
 import { cn } from "@/lib/cn";
 import { EXERCISE_STATUS, PRACTICE_MODES, keysOf } from "@/lib/constants";
 import { formatShortDay } from "@/lib/dates";
-import { plural } from "@/lib/format";
 import { deleteRow } from "@/features/common/actions";
 import { deleteExerciseType, setExerciseStatus } from "@/features/estudios/actions";
 import { exerciseTypeMeta } from "@/features/estudios/components/exercise-types";
-import { passed } from "@/features/estudios/logic";
+import { PASS_RATIO, passed } from "@/features/estudios/logic";
 import { getExerciseTypeView } from "@/features/estudios/queries";
 import { StudyTracker } from "@/features/estudios/components/study-tracker";
 import { getSubjectTime } from "@/features/estudios/time-queries";
@@ -44,119 +45,144 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
   const [time, requests] = await Promise.all([getSubjectTime(topic.subjectId), getClaudeRequests()]);
   const ctx = { subject: topic.subjectName, topic: topic.title, topicId: topic.id, typeId: type.id, typeName: type.name };
 
-  return (
-    <>
-      <StudyTracker subjectId={topic.subjectId} topicId={topic.id} todaySeconds={time.today} timerRunning={Boolean(time.timer)} />
-      <PageHeader
-        title={type.name}
-        eyebrow={`${topic.subjectName} · ${topic.title}`}
-        back={{ href: `/estudios/asignatura/${topic.subjectId}`, label: "Asignatura" }}
-      />
-      {(type.description || exerciseTypeMeta(type)) && (
-        <div className="-mt-2 mb-2 flex flex-col gap-1">
-          {type.description && <p className="text-[15px]">{type.description}</p>}
-          {exerciseTypeMeta(type) && <p className="font-mono text-xs text-muted">{exerciseTypeMeta(type)}</p>}
-        </div>
+  // Las tandas vienen de la más nueva a la más antigua.
+  const open = sets.find((s) => s.progress && s.progress.total > 0);
+  const last = sets.find((s) => s.finished_at && s.total);
+
+  const guidePanel = (
+    <article className="flex flex-col gap-5 rounded-[22px] bg-surface px-[18px] pt-[22px] pb-1.5">
+      {type.guide ? (
+        <Markdown figures={figures}>{type.guide}</Markdown>
+      ) : (
+        <EmptyState icon="lightbulb" title="Sin guía todavía">
+          Pídele a Claude un poco de teoría, los pasos para resolverlo y un ejemplo resuelto. La guardará aquí.
+        </EmptyState>
       )}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Estado">
-        {keysOf(EXERCISE_STATUS).map((status) => (
-          <ActionButton
-            key={status}
-            action={setExerciseStatus.bind(null, type.id, status)}
-            pressed={type.status === status}
-            className={cn("chip h-8", type.status === status ? `tone-${EXERCISE_STATUS[status].tone}` : "tone-mut opacity-60")}
-          >
-            {EXERCISE_STATUS[status].label}
-          </ActionButton>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line">
+        <AskClaude kind="guide" context={ctx} label={type.guide ? "Pedir otra guía a Claude" : "Pedir guía a Claude"} variant="action" saved={requests} />
+        {type.guide_at && <span className="text-xs font-bold text-muted">Guardada el {formatShortDay(type.guide_at.slice(0, 10))}</span>}
       </div>
+    </article>
+  );
 
-      <Section title="Cómo se resuelve" aside={type.guide_at && <span className="text-[13px] text-muted">{formatShortDay(type.guide_at.slice(0, 10))}</span>}>
-        {type.guide ? (
-          <Markdown figures={figures}>{type.guide}</Markdown>
-        ) : (
-          <EmptyState icon="lightbulb" title="Sin guía todavía">
-            Pídele a Claude un poco de teoría, los pasos para resolverlo y un ejemplo resuelto. La guardará aquí.
-          </EmptyState>
-        )}
-        <div className="mt-4 flex flex-wrap gap-2">
-          <AskClaude kind="guide" context={ctx} label={type.guide ? "Pedir otra a Claude" : "Pedir a Claude"} saved={requests} />
+  const practicePanel = (
+    <div className="rounded-[22px] bg-surface px-[18px] pt-1.5 pb-3">
+      {keysOf(PRACTICE_MODES).map((mode) => (
+        <div key={mode} className="flex min-h-[72px] items-center justify-between gap-3 border-b border-line">
+          <span>
+            <span className="block text-[15px] font-bold">{PRACTICE_MODES[mode].label}</span>
+            <span className="block text-[13px] font-semibold text-muted">{PRACTICE_MODES[mode].short}</span>
+          </span>
+          <AskClaude kind="practice" context={ctx} label="Pedir a Claude" variant="pill" defaults={{ modalidad: mode }} saved={requests} />
         </div>
-      </Section>
+      ))}
+      <p className="mt-3 text-[13px] font-semibold text-muted">Con un {PASS_RATIO * 100} % o más, el tipo pasa a dominado.</p>
+    </div>
+  );
 
-      <Columns>
-        <div>
-          <Section title="Practicar">
-            <div className="flex flex-col gap-3">
-              {keysOf(PRACTICE_MODES).map((mode) => (
-                <div key={mode} className="flex flex-col gap-2">
-                  <span>
-                    <span className="block text-sm font-semibold">{PRACTICE_MODES[mode].label}</span>
-                    <span className="block text-[13px] text-muted">{PRACTICE_MODES[mode].short}</span>
-                  </span>
-                  <span className="flex flex-wrap gap-2">
-                    <AskClaude kind="practice" context={ctx} label="Pedir a Claude" defaults={{ modalidad: mode }} saved={requests} />
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Section>
-        </div>
-
-        <div>
-          <Section title="Tandas">
-            {sets.length ? (
-              <RowList>
-                {sets.map((s) => {
-                  const result = s.finished_at && s.total ? `${s.correct}/${s.total}` : null;
-                  return (
-                    <Row
-                      key={s.id}
-                      href={`/estudios/practica/${s.id}`}
-                      title={`${PRACTICE_MODES[s.mode].label} · ${formatShortDay(s.created_at.slice(0, 10))}`}
-                      subtitle={s.progress ? `Sin terminar · ${s.progress.done}/${plural(s.progress.total, "respondido")}` : "Terminada"}
-                      trailing={
-                        <span className="flex items-center gap-1">
-                          {result && <Chip tone={passed(s.correct ?? 0, s.total ?? 0) ? "gym" : "work"}>{result}</Chip>}
-                          <ActionButton
-                            action={deleteRow.bind(null, "practice_sets", s.id)}
-                            confirm="¿Borrar esta tanda?"
-                            label="Borrar tanda"
-                            className="grid size-9 place-items-center text-muted"
-                          >
-                            <Icon name="x" size={15} />
-                          </ActionButton>
-                        </span>
-                      }
-                    />
-                  );
-                })}
-              </RowList>
-            ) : (
-              <p className="text-sm text-muted">Aún no has hecho ninguna tanda de este tipo.</p>
-            )}
-          </Section>
-
-          {next && (
-            <Section title="Siguiente tipo">
-              <Link href={`/estudios/ejercicio/${next.id}`} prefetch className="flex min-h-12 items-center justify-between gap-3">
-                <span className="text-sm font-semibold">{next.name}</span>
-                <Icon name="chevron-right" size={18} className="text-muted" />
+  const setsPanel = (
+    <section className="rounded-[22px] bg-surface px-[18px] pt-1.5 pb-3">
+      <h2 className="sr-only">Tandas</h2>
+      {sets.length ? (
+        sets.map((s) => {
+          const result = s.finished_at && s.total ? `${s.correct}/${s.total}` : null;
+          const tone = result ? (passed(s.correct ?? 0, s.total ?? 0) ? "tone-gym" : "tone-work") : "tone-mut";
+          return (
+            <div key={s.id} className="flex items-center gap-1 border-b border-line">
+              <Link href={`/estudios/practica/${s.id}`} prefetch className="flex min-h-[60px] min-w-0 flex-1 items-center justify-between gap-3">
+                <span className="text-[15px] font-semibold text-fg">
+                  {PRACTICE_MODES[s.mode].label} · {formatShortDay(s.created_at.slice(0, 10))}
+                </span>
+                <span className={cn("text-xs font-extrabold whitespace-nowrap text-[var(--c)]", tone)}>
+                  {result ?? (s.progress ? `Sin terminar · ${s.progress.done} de ${s.progress.total}` : "Terminada")}
+                </span>
               </Link>
-            </Section>
-          )}
-        </div>
-      </Columns>
+              <ActionButton
+                action={deleteRow.bind(null, "practice_sets", s.id)}
+                confirm="¿Borrar esta tanda?"
+                label="Borrar tanda"
+                className="grid size-11 shrink-0 place-items-center text-muted"
+              >
+                <Icon name="x" size={15} />
+              </ActionButton>
+            </div>
+          );
+        })
+      ) : (
+        <p className="py-3 text-sm text-muted">Aún no has hecho ninguna tanda de este tipo.</p>
+      )}
+    </section>
+  );
 
-      <div className="mt-6 flex justify-center">
-        <ActionButton
-          action={deleteExerciseType.bind(null, type.id)}
-          confirm={`¿Borrar «${type.name}» con su guía y sus tandas?`}
-          className="min-h-11 text-[13px] font-semibold text-muted"
-        >
-          Borrar tipo de ejercicio
-        </ActionButton>
+  return (
+    <div className="flex flex-col">
+      <AccentHeader
+        wide
+        back={{ href: `/estudios/asignatura/${topic.subjectId}`, label: topic.subjectName }}
+        eyebrow={topic.title}
+        title={type.name}
+        // Sin «con guía»: aquí ya se ve.
+        subtitle={[type.description, exerciseTypeMeta({ ...type, guide: null })].filter(Boolean).join(" · ")}
+        stat={last ? { value: `${Math.round(((last.correct ?? 0) / (last.total ?? 1)) * 100)} %`, label: "en la última tanda" } : null}
+      >
+        <div className="flex max-w-full flex-wrap gap-1 self-start rounded-[18px] border-[1.5px] border-ink p-1" role="group" aria-label="Estado">
+          {keysOf(EXERCISE_STATUS).map((status) => (
+            <ActionButton
+              key={status}
+              action={setExerciseStatus.bind(null, type.id, status)}
+              pressed={type.status === status}
+              className={cn("min-h-11 rounded-[13px] px-4 text-[13px] font-extrabold", type.status === status && "bg-ink text-accent")}
+            >
+              {EXERCISE_STATUS[status].label}
+            </ActionButton>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {open && (
+            <ButtonLink href={`/estudios/practica/${open.id}`} prefetch variant="inverseFill">
+              Seguir la tanda · {open.progress!.done} de {open.progress!.total}
+            </ButtonLink>
+          )}
+          <AskClaude kind="practice" context={ctx} label="Pedir tanda a Claude" variant={open ? "inverse" : "inverseFill"} saved={requests} />
+        </div>
+      </AccentHeader>
+
+      {/* Las pestañas montan sobre la cabecera. */}
+      <div className="relative mx-auto -mt-3.5 flex w-full max-w-[828px] flex-col">
+        <Tabs
+          label="Secciones del tipo de ejercicio"
+          items={[
+            { id: "guia", label: "Guía", panel: guidePanel },
+            { id: "practicar", label: "Practicar", panel: practicePanel },
+            { id: "tandas", label: sets.length ? `Tandas · ${sets.length}` : "Tandas", panel: setsPanel },
+          ]}
+        />
+
+        {next && (
+          <Link
+            href={`/estudios/ejercicio/${next.id}`}
+            prefetch
+            className="mt-3.5 flex min-h-[68px] items-center justify-between gap-3 rounded-[22px] bg-surface px-[18px] py-3"
+          >
+            <span>
+              <span className="block text-xs font-bold text-muted">Siguiente tipo</span>
+              <span className="block text-[15px] font-extrabold text-fg">{next.name}</span>
+            </span>
+            <Icon name="chevron-right" size={18} className="shrink-0 text-muted" />
+          </Link>
+        )}
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <StudyTracker subjectId={topic.subjectId} topicId={topic.id} todaySeconds={time.today} timerRunning={Boolean(time.timer)} plain />
+          <ActionButton
+            action={deleteExerciseType.bind(null, type.id)}
+            confirm={`¿Borrar «${type.name}» con su guía y sus tandas?`}
+            className="ml-auto min-h-11 text-[13px] font-bold text-muted"
+          >
+            Borrar tipo de ejercicio
+          </ActionButton>
+        </div>
       </div>
-    </>
+    </div>
   );
 }

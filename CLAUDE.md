@@ -154,6 +154,7 @@ la pantalla sale ya con datos.
 
 **UI.**
 - Primitivas en `components/ui/primitives.tsx`: `Section`, `Row`, `RowList`, `Stat`, `StatRow`, `Chip`, `Dot`, `ProgressBar`, `TimelineItem`, `DateBlock`, `LinkPills` (filtros con `?param=`, con contador opcional), `Steps` (progreso por fases), `EmptyState` y `Skeleton`.
+- Fichas con cabecera de color: `AccentHeader` (`components/ui/accent-header.tsx`) y `Tabs` (`components/ui/tabs.tsx`, pestañas en el cliente con el contenido ya pintado). Las usan la asignatura y el tipo de ejercicio.
 - Calendario mensual genérico en `components/ui/month-calendar.tsx`: `MonthCalendar` con marcas por día (`dots`, `filled`, `ring`) y días enlazables. Lo usan Exámenes y Contenido.
 - Las portadas de asignaturas y proyectos usan `CoverArt` y `CoverFields` (`components/ui/cover-art.tsx`), y el tipo `Cover` en lib/types.
 - Para números usa `lib/format.ts` (`formatMoney`, `formatPerHour`, `formatHours`, `ratio`, y `plural`/`agoDays` para «1 tema», «ayer») y para listas `lib/collections.ts` (`groupBy`, `sum`).

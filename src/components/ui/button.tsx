@@ -10,6 +10,10 @@ const VARIANTS = {
   small: "h-9 px-3.5 text-sm bg-surface-2 text-fg",
   /** Sobre un fondo de acento. */
   inverse: "h-11 px-[18px] text-sm border-[1.5px] border-ink text-ink",
+  /** El botón principal sobre un fondo de acento. */
+  inverseFill: "h-11 px-[18px] text-sm font-extrabold bg-ink text-accent",
+  /** Pastilla teñida, al final de una fila. */
+  pill: "h-11 px-[18px] text-[13px] font-extrabold rounded-full! tinted tone-acc",
   link: "min-h-8 text-[13px] text-acc",
   /** La acción al pie de una lista. */
   action: "min-h-12 text-sm font-extrabold text-acc",

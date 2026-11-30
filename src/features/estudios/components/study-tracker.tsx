@@ -24,12 +24,15 @@ export function StudyTracker({
   topicId,
   todaySeconds,
   timerRunning,
+  plain,
 }: {
   subjectId: string;
   topicId?: string;
   /** Lo que ya llevabas hoy en esta asignatura al cargar. */
   todaySeconds: number;
   timerRunning: boolean;
+  /** Solo el texto, para el pie de una pantalla. */
+  plain?: boolean;
 }) {
   const router = useRouter();
   const [counted, setCounted] = useState(0);
@@ -101,10 +104,12 @@ export function StudyTracker({
     };
   }, [subjectId, topicId, timerRunning, router]);
 
+  const text = timerRunning ? "Cronómetro en marcha" : `Hoy aquí: ${formatDuration(todaySeconds + Math.floor(counted))}`;
+  if (plain) return <p className="text-[13px] font-bold text-muted">{text}</p>;
   return (
     <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-semibold text-muted">
       <Icon name="clock" size={14} />
-      {timerRunning ? "Cronómetro en marcha" : `Hoy aquí: ${formatDuration(todaySeconds + Math.floor(counted))}`}
+      {text}
     </p>
   );
 }

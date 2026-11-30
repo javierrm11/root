@@ -83,8 +83,9 @@ test("tanda de práctica: guarda a medias, suspende y domina (CA-16, CA-17, CA-1
   const state = (label: string) => page.getByRole("group", { name: "Estado" }).getByRole("button", { name: label });
   await expect(state("Practicando")).toHaveAttribute("aria-pressed", "true");
   const sets = seccion(page, "Tandas");
+  const openSets = () => page.getByRole("tab", { name: /^Tandas/ }).filter({ visible: true }).click();
+  await openSets();
   await expect(sets).toContainText("0/2");
-  await expect(sets).toContainText("Terminada");
 
   // CA-18: aprobar la primera.
   await page.waitForLoadState("networkidle"); // el refresco al salir de la tanda, ya terminado
@@ -99,6 +100,7 @@ test("tanda de práctica: guarda a medias, suspende y domina (CA-16, CA-17, CA-1
   await expect(page.getByText("Tipo de ejercicio dominado. Has dominado todos los tipos del tema.")).toBeVisible();
   await page.getByRole("link", { name: "Ver la guía" }).click();
   await expect(state("Dominado")).toHaveAttribute("aria-pressed", "true");
+  await openSets();
   await expect(sets).toContainText("2/2");
   await page.goto(`/estudios/practica/${passing.id}`);
   await summary();
