@@ -22,8 +22,6 @@ const env = {
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishable,
   SUPABASE_SECRET_KEY: secret,
   SUPABASE_DB_URL: status.DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
-  GEMINI_API_KEY: "",
-  GEMINI_MODEL: "",
   ROOT_EMAIL: USERS.dueno.email,
   ROOT_PASSWORD: USERS.dueno.password,
   MCP_SECRET: "mcp-secreto-del-dueno-para-tests-0123456789",

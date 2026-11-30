@@ -49,7 +49,6 @@ Variables en `.env` (plantilla en `.env.example`):
 | Variable | Para qué |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | IA; el modelo por defecto es `gemini-flash-latest` |
 | `ROOT_EMAIL`, `ROOT_PASSWORD` | El conector MCP del dueño entra como él (y el cron, si no hay clave secreta) |
 | `SUPABASE_SECRET_KEY` | El cron y el conector MCP de los demás usuarios entran como cada uno (sin ella, solo el dueño) |
 | `MCP_SECRET` | Forma parte de la URL del conector: `/api/mcp/<secreto>` |
@@ -118,7 +117,7 @@ src/components/ui/        primitivas reutilizables (ver abajo)
 src/components/layout/    nav-config, PageHeader, BottomNav/SideNav/TopNav, MenuSheet, ThemePicker
 src/features/<módulo>/    actions.ts (Server Actions), queries.ts (lecturas), components, logic.ts
 src/lib/                  supabase/ (server, client, proxy, owner), actions, form, dates, constants, types, storage,
-                          upload, theme, format, collections, ai (Gemini), push (web-push), notify (avisos)
+                          upload, theme, format, collections, push (web-push), notify (avisos)
 public/sw.js              service worker (solo fallback offline)
 ```
 
@@ -221,12 +220,11 @@ la pantalla sale ya con datos.
 ## Estudiar con Claude (fase 6)
 
 - **Texto de los archivos** (`features/estudios/file-text.ts`): al subir un PDF o una imagen, `after()` saca el texto y lo guarda en `study_files.content_md`, con marcas `--- Página N ---`.
-  - PDF con texto: `unpdf`. Si sale menos de 250 caracteres por página (escaneado o casi todo fórmulas), o es una imagen, lo transcribe Gemini (si hay clave).
+  - Solo el texto de los PDF, con `unpdf`. Las fotos y los PDF escaneados (o con menos de 250 caracteres por página) Claude los mira como imagen con `ver_pagina`.
   - La pantalla nunca lee `content_md` (`FILE_COLUMNS` y `StudyFileMeta` en queries): puede ser muy largo.
   - El botón de cada archivo lo vuelve a leer (`rereadStudyFile`). `leer_archivo` lo lee en ese momento si aún no estaba, y lo devuelve por trozos de unas 45 000 letras.
 - **Método de estudio** (el del usuario): boletín → **tipos de ejercicio** (`exercise_types`) → **guía** de cada tipo (teoría, pasos y ejemplo resuelto, en Markdown) → **tandas** (`practice_sets` + `practice_items`, test o desarrollo, con pista y solución opcionales).
   - Lo genera Claude por MCP: `guardar_tipos_ejercicio`, `guardar_guia`, `crear_practica` y `resultados_practica`. Los esquemas compartidos están en `features/estudios/practice.ts`.
-  - Gemini solo puede detectar los tipos de un tema (`detectExerciseTypes` en `ai.ts`, si `settings.ai.practica` está activo). Las guías y las tandas son solo de Claude: el usuario no quiere botones de Gemini en el tipo de ejercicio ni en la tanda.
   - **«Pedir a Claude»** (spec 006, `AskClaude`): formulario con opciones y texto libre; monta el mensaje (`features/estudios/ask.ts`), lo copia y abre Claude con él escrito (`claude://` en ordenador, `claude.ai/new?q=` en iPad e iPhone). No se envía solo: automatizar claude.ai lo prohíben sus condiciones.
   - Las 10 últimas peticiones de tipos, guías y tandas se guardan en `claude_requests` («Usados antes»). Ideas de proyecto sigue copiando el mensaje.
   - `PracticeLive` guarda cada respuesta al momento. Al terminar, con un 80 % o más (`PASS_RATIO`) el tipo pasa a dominado y se propone el siguiente (`nextExerciseType`). El tema sugiere su dominio según los tipos dominados (`suggestedMastery`).
@@ -294,13 +292,10 @@ la pantalla sale ya con datos.
 - **Cuerpo**: peso, medidas y fotos privadas en `{user_id}/gym/`.
 - **Objetivos**: `GOAL_METRICS` define de dónde sale el valor: manual, dominio de una asignatura, récord de un ejercicio, vídeos publicados, clientes nuevos u horas freelance. Se calcula solo en `getGoals()`.
 
-## IA, MCP y notificaciones (fase 5)
+## MCP y notificaciones (fase 5)
 
-- **Gemini** (`lib/ai.ts`):
-  - `generateText` y `generateJson` (este último con un esquema de zod que se pasa como JSON Schema).
-  - `fileParts` manda los PDF de Storage en línea.
-  - Usos: resumir un tema (se guarda en `topics.summary`), crear flashcards de un tema (`features/estudios/ai.ts`) y la revisión semanal (`features/revision`).
-  - Cada función se activa o desactiva en Ajustes (`settings.ai`).
+- La app **no usa Gemini** (se quitó, D-022): la IA es solo Claude por MCP. La revisión semanal enseña los números de la semana.
+
 - **Contexto sin cookies** (`lib/supabase/owner.ts`): el MCP y el cron no tienen cookies.
   - `runAsOwner()` inicia sesión como el dueño, con `ROOT_EMAIL` y `ROOT_PASSWORD`, solo cuando hace falta. Lo usa su conector MCP (`/api/mcp/<MCP_SECRET>`).
   - `runAsUser(email)` entra como cualquier usuario sin su contraseña (enlace mágico generado con `SUPABASE_SECRET_KEY`, sin enviar correo). Lo usan el cron, que recorre `appUserEmails()` para mandar los avisos de cada uno, y **el conector MCP de cada usuario**: cada uno crea el suyo en Ajustes (`settings.mcp_secret`, fase 8) y la ruta busca de quién es con `emailForMcpSecret`. Ajustes enseña a cada uno solo su URL (`isOwnerEmail`).
@@ -323,7 +318,7 @@ la pantalla sale ya con datos.
 ## Decisiones tomadas con el usuario
 
 - La app es suya, y su pareja la usa con su propia cuenta y sus propios datos (RLS por `user_id` en todas las tablas y carpeta propia en Storage). Los registros públicos siguen desactivados: las cuentas se crean a mano en Supabase.
-- Gemini tiene el mismo mensaje base para los dos (`SYSTEM_BASE`). Cada uno tiene su propio conector de Claude, que entra en su cuenta.
-- IA: Gemini dentro de la app y un servidor MCP para que Claude (su suscripción de claude.ai) lea y escriba los datos.
+- Cada usuario tiene su propio conector de Claude, que entra en su cuenta.
+- IA: solo Claude (su suscripción de claude.ai), por un servidor MCP que lee y escribe los datos. Sin Gemini.
 - Los mejores días y horas para publicar en TikTok se le preguntan a Claude por MCP; no se calculan en la app.
 - Navegación: bottom nav con 5 módulos y header propio en cada módulo. En Estudios, las pestañas van arriba del todo. Sin buscador en Estudios.

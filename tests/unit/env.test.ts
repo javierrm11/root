@@ -31,9 +31,9 @@ describe("guardia de producción (CA-2, CA-3)", () => {
     expect(() => assertLocalTestEnv({ NEXT_PUBLIC_SUPABASE_URL: url })).not.toThrow();
   });
 
-  it.each(["GEMINI_API_KEY", "VAPID_PRIVATE_KEY", "NEXT_PUBLIC_VAPID_PUBLIC_KEY"])("rechaza %s con valor", (key) => {
+  it.each(["VAPID_PRIVATE_KEY", "NEXT_PUBLIC_VAPID_PUBLIC_KEY"])("rechaza %s con valor", (key) => {
     expect(() => assertLocalTestEnv({ NEXT_PUBLIC_SUPABASE_URL: LOCAL, [key]: "x" })).toThrow(
-      "Gemini y push deben ir sin clave en test",
+      "El push debe ir sin clave en test",
     );
   });
 });
@@ -41,25 +41,25 @@ describe("guardia de producción (CA-2, CA-3)", () => {
 describe("cargador de .env.test (CA-4, CA-5)", () => {
   it("no hereda nada de .env", () => {
     const dir = project({
-      ".env": "NEXT_PUBLIC_SUPABASE_URL=https://prod.supabase.co\nGEMINI_API_KEY=x\n",
-      ".env.example": "NEXT_PUBLIC_SUPABASE_URL=\nGEMINI_API_KEY=\n",
+      ".env": "NEXT_PUBLIC_SUPABASE_URL=https://prod.supabase.co\nVAPID_PRIVATE_KEY=x\n",
+      ".env.example": "NEXT_PUBLIC_SUPABASE_URL=\nVAPID_PRIVATE_KEY=\n",
       ".env.test": `NEXT_PUBLIC_SUPABASE_URL=${LOCAL}\n`,
     });
     const env = loadTestEnv(dir);
     expect(env.NEXT_PUBLIC_SUPABASE_URL).toBe(LOCAL);
-    expect(env.GEMINI_API_KEY).toBe("");
+    expect(env.VAPID_PRIVATE_KEY).toBe("");
   });
 
   it("define todas las claves de .env.example y pasa la guardia", () => {
     const dir = project({
-      ".env.example": "# comentario\nNEXT_PUBLIC_SUPABASE_URL=\nGEMINI_API_KEY=\nVAPID_SUBJECT=mailto:x@y.z\nCRON_SECRET=\n",
+      ".env.example": "# comentario\nNEXT_PUBLIC_SUPABASE_URL=\nVAPID_PRIVATE_KEY=\nVAPID_SUBJECT=mailto:x@y.z\nCRON_SECRET=\n",
       ".env.test": `NEXT_PUBLIC_SUPABASE_URL="${LOCAL}"\nCRON_SECRET=abc\n`,
     });
     const env = testServerEnv(dir);
     expect(Object.keys(env)).toEqual(
-      expect.arrayContaining(["NEXT_PUBLIC_SUPABASE_URL", "GEMINI_API_KEY", "VAPID_SUBJECT", "CRON_SECRET"]),
+      expect.arrayContaining(["NEXT_PUBLIC_SUPABASE_URL", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT", "CRON_SECRET"]),
     );
-    expect(env).toMatchObject({ NEXT_PUBLIC_SUPABASE_URL: LOCAL, GEMINI_API_KEY: "", VAPID_SUBJECT: "", CRON_SECRET: "abc" });
+    expect(env).toMatchObject({ NEXT_PUBLIC_SUPABASE_URL: LOCAL, VAPID_PRIVATE_KEY: "", VAPID_SUBJECT: "", CRON_SECRET: "abc" });
   });
 
   it("falla con un mensaje claro si falta .env.test", () => {

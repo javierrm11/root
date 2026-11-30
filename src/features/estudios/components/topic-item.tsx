@@ -7,13 +7,11 @@ import { InlineAdd } from "@/components/ui/inline-add";
 import { Chip } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { Markdown } from "@/components/ui/markdown";
-import { FILE_KINDS, FILE_STATUS, toOptions, type AiFeature } from "@/lib/constants";
+import { FILE_KINDS, FILE_STATUS, toOptions } from "@/lib/constants";
 import { setFlag } from "@/features/common/actions";
 import { addContent, addStudyFile, cycleFileStatus, deleteStudyFile, deleteTopic, rereadStudyFile, setMastery } from "../actions";
-import { generateTopicFlashcards, summarizeTopic } from "../ai";
 import { MAX_MASTERY, isReadable, topicStatus } from "../logic";
 import type { StudyFileMeta, TopicDetail } from "../queries";
-import { AiButton } from "./ai-button";
 import { ExerciseTypes } from "./exercise-types";
 import { formatDuration } from "../time";
 import { StartTimerButton } from "./time";
@@ -32,6 +30,7 @@ const SubHeading = ({ children }: { children: string }) => <h3 className="sectio
 export function FileRow({ file }: { file: StudyFileMeta & { url: string | null } }) {
   const kind = FILE_KINDS[file.kind];
   const readable = isReadable(file.mime_type);
+  const isPdf = file.mime_type === "application/pdf";
   return (
     <div className="flex items-center gap-3 rounded-xl border border-line px-2.5 py-2">
       <span className={cn("tinted grid h-10 w-[34px] shrink-0 place-items-center rounded-md font-mono text-[10px] font-bold", `tone-${kind.tone}`)}>
@@ -42,10 +41,10 @@ export function FileRow({ file }: { file: StudyFileMeta & { url: string | null }
         <span className="block text-[13px] text-muted">
           {kind.label}
           {file.size_bytes ? ` · ${formatSize(file.size_bytes)}` : ""}
-          {readable && (file.content_source ? " · Claude puede leerlo" : " · sin leer")}
+          {readable && (!isPdf ? " · Claude puede verlo" : file.content_source ? " · Claude puede leerlo" : " · sin texto")}
         </span>
       </a>
-      {readable && (
+      {isPdf && (
         <ActionButton
           action={rereadStudyFile.bind(null, file.id)}
           label={file.content_source ? "Volver a leer para Claude" : "Leer para Claude"}
@@ -124,7 +123,6 @@ export function TopicItem({
   subjectName,
   userId,
   defaultOpen,
-  ai,
   seconds,
   canStart,
   requests,
@@ -135,8 +133,6 @@ export function TopicItem({
   subjectName: string;
   userId: string;
   defaultOpen?: boolean;
-  /** Funciones de IA activas (null si no hay GEMINI_API_KEY). */
-  ai: Record<AiFeature, boolean> | null;
   /** Tiempo estudiado en este tema. */
   seconds: number;
   /** Si no hay otro cronómetro en marcha. */
@@ -183,23 +179,15 @@ export function TopicItem({
         {!topic.files.length && <p className="text-[13px] text-muted">Todavía no has subido nada a este tema.</p>}
         <UploadFileSheet subjectId={subjectId} topicId={topic.id} userId={userId} />
 
-        {ai && (ai.resumen || ai.flashcards || topic.summary) && (
+        {topic.summary && (
           <>
-            <SubHeading>Con IA</SubHeading>
-            {topic.summary && <Markdown className="rounded-xl bg-surface-2 p-3.5 text-sm">{topic.summary}</Markdown>}
-            <div className="flex flex-wrap gap-2">
-              {ai.resumen && <AiButton action={summarizeTopic.bind(null, topic.id)}>{topic.summary ? "Rehacer resumen" : "Resumir tema"}</AiButton>}
-              {ai.flashcards && (
-                <AiButton action={generateTopicFlashcards.bind(null, topic.id)} icon="layers">
-                  Crear flashcards
-                </AiButton>
-              )}
-            </div>
+            <SubHeading>Resumen</SubHeading>
+            <Markdown className="rounded-xl bg-surface-2 p-3.5 text-sm">{topic.summary}</Markdown>
           </>
         )}
 
         <SubHeading>Tipos de ejercicio</SubHeading>
-        <ExerciseTypes topic={topic} subjectName={subjectName} gemini={Boolean(ai?.practica)} requests={requests} />
+        <ExerciseTypes topic={topic} subjectName={subjectName} requests={requests} />
 
         <SubHeading>Contenidos a estudiar</SubHeading>
         <div>

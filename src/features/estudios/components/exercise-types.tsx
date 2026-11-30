@@ -6,9 +6,7 @@ import { Chip } from "@/components/ui/primitives";
 import { EXERCISE_STATUS } from "@/lib/constants";
 import type { ClaudeRequest, ExerciseType } from "@/lib/types";
 import { addExerciseType, setMastery } from "../actions";
-import { detectExerciseTypes } from "../ai";
 import { MAX_MASTERY, suggestedMastery } from "../logic";
-import { AiButton } from "./ai-button";
 import { AskClaude } from "./ask-claude";
 
 /** Detalle bajo el nombre de un tipo: cuántos hay en el boletín, cuáles y si tiene guía. */
@@ -17,17 +15,15 @@ export const exerciseTypeMeta = (t: ExerciseType) =>
 
 /**
  * Tipos de ejercicio de un tema (método de estudio): los separa Claude leyendo el boletín
- * (o Gemini, si está activado), y cada uno lleva a su guía y sus tandas de práctica.
+ * y cada uno lleva a su guía y sus tandas de práctica.
  */
 export function ExerciseTypes({
   topic,
   subjectName,
-  gemini,
   requests,
 }: {
   topic: { id: string; title: string; mastery: number; exerciseTypes: ExerciseType[] };
   subjectName: string;
-  gemini: boolean;
   requests: ClaudeRequest[];
 }) {
   const types = topic.exerciseTypes;
@@ -75,9 +71,6 @@ export function ExerciseTypes({
           label={types.length ? "Pedir más a Claude" : "Pedir a Claude"}
           saved={requests}
         />
-        {gemini && (
-          <AiButton action={detectExerciseTypes.bind(null, topic.id)}>{types.length ? "Revisar con Gemini" : "Detectar con Gemini"}</AiButton>
-        )}
       </div>
       <InlineAdd action={addExerciseType.bind(null, topic.id)} name="name" placeholder="Añadir tipo a mano…" />
     </>

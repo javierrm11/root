@@ -4,7 +4,7 @@ import type { PracticeMode } from "@/lib/constants";
 import type { Db } from "@/lib/supabase/server";
 import type { ExerciseType, PracticeItem, PracticeSet } from "@/lib/types";
 
-// Lo común a Claude (MCP) y Gemini para el método de estudio por tipos de ejercicio.
+// Lo que usa Claude (MCP) en el método de estudio por tipos de ejercicio.
 // Los esquemas usan nombres en español porque son los que ve Claude.
 
 export const ExerciseTypeInput = z.object({

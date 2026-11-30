@@ -4,9 +4,8 @@ import { expect, seccion, test } from "../support/fixtures";
 import { clientFor } from "../support/seed";
 import { OWNER, TEST_ENV } from "../support/users";
 
-test("sin claves de IA ni push, y los interruptores persisten (CA-37)", async ({ page }) => {
+test("sin claves de push, y los interruptores persisten (CA-37)", async ({ page }) => {
   await page.goto("/ajustes");
-  await expect(seccion(page, "IA · Gemini")).toContainText("Sin clave");
   const notifications = seccion(page, "Notificaciones");
   await expect(notifications).toContainText("Faltan las claves VAPID en .env");
   const tomorrow = notifications.getByRole("button", { name: /^Lo de mañana/ });

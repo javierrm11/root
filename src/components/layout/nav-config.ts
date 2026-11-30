@@ -19,7 +19,7 @@ export const MENU: MenuItem[] = [
   { href: "/avisos", label: "Avisos", short: "Avisos", hint: "Notificaciones y recordatorios de Claude", icon: "bell", tone: "content" },
   { href: "/habitos", label: "Hábitos", short: "Hábitos", hint: "Tus rutinas diarias y rachas", icon: "flame", tone: "gym" },
   { href: "/objetivos", label: "Objetivos del trimestre", short: "Objetivos", hint: "Conectados a tus módulos", icon: "target", tone: "acc" },
-  { href: "/revision", label: "Revisión semanal", short: "Revisión", hint: "Resumen y plan con Gemini", icon: "repeat", tone: "study" },
+  { href: "/revision", label: "Revisión semanal", short: "Revisión", hint: "La semana en números", icon: "repeat", tone: "study" },
   { href: "/bandeja", label: "Bandeja de entrada", short: "Bandeja", hint: "Lo que apuntas con el botón +", icon: "inbox", tone: "work" },
   { href: "/ajustes", label: "Ajustes", short: "Ajustes", hint: "Paleta, IA, Claude y notificaciones", icon: "settings", tone: "mut" },
 ];

@@ -5,7 +5,7 @@ import { MCP_TOOLS } from "@/features/mcp/tools";
 // Servidor MCP para conectar root a Claude (claude.ai → Conectores personalizados).
 // La URL lleva un secreto (MCP_SECRET del dueño o settings.mcp_secret de cada usuario): sin él, 404.
 
-// Leer un PDF escaneado (lo transcribe Gemini) puede tardar.
+// Leer o convertir un PDF grande puede tardar.
 export const maxDuration = 300;
 
 const text = (value: string) => ({ content: [{ type: "text" as const, text: value }] });

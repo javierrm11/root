@@ -15,8 +15,6 @@ import { AddExamSheet, ExamRow } from "@/features/estudios/components/exams";
 import { SubjectFields } from "@/features/estudios/components/fields";
 import { FileRow, TopicItem, UploadFileSheet } from "@/features/estudios/components/topic-item";
 import { getSubjectDetail } from "@/features/estudios/queries";
-import { getSettings } from "@/features/ajustes/queries";
-import { aiConfigured } from "@/lib/ai";
 import { StartTimerButton, TimerCard } from "@/features/estudios/components/time";
 import { StudyTracker } from "@/features/estudios/components/study-tracker";
 import { formatDuration } from "@/features/estudios/time";
@@ -26,7 +24,7 @@ import { AskClaude } from "@/features/estudios/components/ask-claude";
 
 type Params = Promise<{ id: string }>;
 
-// Leer un PDF escaneado o generar con Gemini puede tardar.
+// Leer un PDF largo al subirlo puede tardar.
 export const maxDuration = 300;
 
 export default function SubjectPage({ params }: { params: Params }) {
@@ -51,13 +49,11 @@ async function Subject({ params }: { params: Params }) {
 async function SubjectView({ id }: { id: string }) {
   "use cache: private";
   screenCache();
-  const [{ userId, subject, coverUrl, generalFiles, topics, pct, fileCount, boletines, exams, nextExam }, settings, time, requests] = await Promise.all([
+  const [{ userId, subject, coverUrl, generalFiles, topics, pct, fileCount, boletines, exams, nextExam }, time, requests] = await Promise.all([
     getSubjectDetail(id),
-    getSettings(),
     getSubjectTime(id),
     getClaudeRequests(),
   ]);
-  const ai = aiConfigured() ? settings.ai : null;
 
   // El primer tema con prioridad se abre solo: es lo que toca estudiar.
   const firstPriority = topics.findIndex((t) => t.mastery <= 1 && t.files.length > 0);
@@ -135,7 +131,6 @@ async function SubjectView({ id }: { id: string }) {
               subjectName={subject.name}
               userId={userId}
               defaultOpen={index === firstPriority}
-              ai={ai}
               seconds={time.byTopic.get(topic.id) ?? 0}
               canStart={!time.timer}
               requests={requests}

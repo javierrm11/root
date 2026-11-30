@@ -151,7 +151,7 @@ export async function deleteStudyFile(id: string) {
 }
 
 // ─── Práctica por tipos de ejercicio ────────────────────────────────
-/** Guarda los tipos de ejercicio de un tema (los que detecta Claude o Gemini). Devuelve sus ids. */
+/** Guarda los tipos de ejercicio de un tema (los que detecta Claude). Devuelve sus ids. */
 export async function saveExerciseTypes(topicId: string, tipos: ExerciseTypeInput[]) {
   let saved: Awaited<ReturnType<typeof upsertExerciseTypes>> = [];
   const result = await mutate(async ({ supabase }) => {

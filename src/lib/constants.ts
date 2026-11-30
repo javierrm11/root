@@ -188,13 +188,6 @@ export type ExerciseStatus = keyof typeof EXERCISE_STATUS;
 export type PracticeMode = keyof typeof PRACTICE_MODES;
 
 // ─── Fase 5 · Ajustes ───────────────────────────────────────────────
-export const AI_FEATURES = catalog({
-  resumen: { label: "Resumir temas", short: "Desde los PDF de cada tema" },
-  flashcards: { label: "Crear flashcards", short: "Desde los PDF y contenidos de un tema" },
-  revision: { label: "Revisión del domingo", short: "Resumen y plan de la semana" },
-  practica: { label: "Tipos de ejercicio", short: "Detectarlos en el boletín si no usas Claude" },
-});
-
 export const NOTIFICATIONS = catalog({
   estudio: { label: "Bloques de estudio", short: "Los de la agenda de hoy, por la mañana" },
   plan: { label: "Plan de exámenes", short: "Las tareas de hoy, por la mañana" },
@@ -233,7 +226,6 @@ export type CalendarArea = keyof typeof CALENDAR_AREAS;
 
 export type PhotoAngle = keyof typeof PHOTO_ANGLES;
 export type GoalMetric = keyof typeof GOAL_METRICS;
-export type AiFeature = keyof typeof AI_FEATURES;
 export type NotificationKind = keyof typeof NOTIFICATIONS;
 
 export type VideoStage = keyof typeof VIDEO_STAGES;

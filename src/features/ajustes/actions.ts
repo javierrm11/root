@@ -6,10 +6,10 @@ import { sendPush } from "@/lib/push";
 import { getSettings } from "./queries";
 
 /** Activa o desactiva una opción de IA o de notificaciones. */
-export async function setSetting(field: "ai" | "notifications", key: string, value: boolean) {
+export async function setSetting(key: string, value: boolean) {
   const current = await getSettings();
   return mutate(({ supabase, userId }) =>
-    supabase.from("settings").upsert({ user_id: userId, [field]: { ...current[field], [key]: value } }, { onConflict: "user_id" }),
+    supabase.from("settings").upsert({ user_id: userId, notifications: { ...current.notifications, [key]: value } }, { onConflict: "user_id" }),
   );
 }
 

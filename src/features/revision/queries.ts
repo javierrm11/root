@@ -1,8 +1,7 @@
 import "server-only";
 import { sum } from "@/lib/collections";
 import { addDays, daysBetween, hoursBetween, todayISO, weekStart, weekdayMonday } from "@/lib/dates";
-import { must, requireUser, type Db } from "@/lib/supabase/server";
-import type { WeeklyReview } from "@/lib/types";
+import { requireUser, type Db } from "@/lib/supabase/server";
 
 /** Semana que se revisa: la actual, salvo los lunes, que se revisa la que acaba de terminar. */
 export function reviewWeek(today: string) {
@@ -42,14 +41,10 @@ export async function weekStats(supabase: Db, start: string, today: string): Pro
   };
 }
 
-/** Pantalla de revisión: números de la semana y la revisión guardada (si ya se generó). */
+/** Pantalla de revisión (y Claude por MCP): los números de la semana. */
 export async function getWeekReview() {
   const { supabase } = await requireUser();
   const today = todayISO();
   const start = reviewWeek(today);
-  const [stats, review] = await Promise.all([
-    weekStats(supabase, start, today),
-    supabase.from("weekly_reviews").select("*").eq("week_start", start).maybeSingle().then(must<WeeklyReview | null>),
-  ]);
-  return { today, start, end: addDays(start, 6), stats, review };
+  return { today, start, end: addDays(start, 6), stats: await weekStats(supabase, start, today) };
 }

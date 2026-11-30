@@ -1,6 +1,6 @@
 # root
 
-App personal (PWA) para organizar estudios, freelance, contenido de TikTok y gimnasio, con IA (Gemini) y conexión a Claude por MCP.
+App personal (PWA) para organizar estudios, freelance, contenido de TikTok y gimnasio, con conexión a Claude por MCP.
 
 ## Puesta en marcha
 
@@ -12,7 +12,6 @@ App personal (PWA) para organizar estudios, freelance, contenido de TikTok y gim
 
 ### 2. Variables de entorno
 Rellena `.env`; tienes la plantilla y la explicación de cada variable en `.env.example`. Lo mínimo para arrancar son las dos de Supabase. Para el resto:
-- **IA**: `GEMINI_API_KEY`, que se obtiene en Google AI Studio.
 - **Claude (MCP) y cron**:
   - `ROOT_EMAIL` y `ROOT_PASSWORD` (tu usuario de root);
   - `MCP_SECRET` (una cadena larga y aleatoria);
@@ -43,7 +42,6 @@ Claude lee tus PDF y boletines (`leer_archivo`) y te prepara la práctica dentro
 
 Para el plan de exámenes: en Estudios › Plan, **Pedir el plan a Claude** copia el mensaje; Claude reparte el estudio día a día (sin horas) y te avisa al móvil. Si te atrasas, **Reorganizar** reparte lo pendiente antes de cada examen.
 
-Si activas «Tipos de ejercicio» en Ajustes, Gemini puede detectar los tipos de un tema con un botón; la guía y las tandas son de Claude.
 
 ### 7. Añadir a otra persona (por ejemplo, tu pareja)
 Cada cuenta ve solo sus datos.

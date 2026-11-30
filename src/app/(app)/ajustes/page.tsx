@@ -6,8 +6,7 @@ import { ThemePicker } from "@/components/layout/theme-picker";
 import { ActionButton } from "@/components/ui/action-button";
 import { Button } from "@/components/ui/button";
 import { Chip, Row, RowList, Section, Skeleton } from "@/components/ui/primitives";
-import { aiConfigured } from "@/lib/ai";
-import { AI_FEATURES, NOTIFICATIONS, keysOf } from "@/lib/constants";
+import { NOTIFICATIONS, keysOf } from "@/lib/constants";
 import { PUSH_PUBLIC_KEY } from "@/lib/push";
 import { signOut } from "@/app/login/actions";
 import { createMcpSecret, setSetting } from "@/features/ajustes/actions";
@@ -54,17 +53,6 @@ async function Preferences() {
 
   return (
     <>
-      <Section title="IA · Gemini" aside={<Chip tone={aiConfigured() ? "gym" : "mut"}>{aiConfigured() ? "Conectado" : "Sin clave"}</Chip>}>
-        <p className="mb-1 text-[13px] text-muted">Dentro de la app: resume temas, crea flashcards desde tus PDF y prepara la revisión del domingo.</p>
-        <RowList>
-          {keysOf(AI_FEATURES).map((key) => (
-            <ActionButton key={key} action={setSetting.bind(null, "ai", key, !settings.ai[key])} pressed={settings.ai[key]} className="block w-full text-left">
-              <Row title={AI_FEATURES[key].label} subtitle={AI_FEATURES[key].short} trailing={<Toggle on={settings.ai[key]} />} />
-            </ActionButton>
-          ))}
-        </RowList>
-      </Section>
-
       <Section title="Claude · conector MCP" aside={<Chip tone={mcpReady ? "gym" : "mut"}>{mcpReady ? "Listo" : "Sin configurar"}</Chip>}>
         <p className="mb-3 text-[13px] text-muted">
           Claude (tu suscripción de claude.ai) lee y escribe tus datos desde el chat o la app del iPhone: planes de estudio, ventanas para publicar, horas, ideas…
@@ -115,7 +103,7 @@ async function Preferences() {
           {keysOf(NOTIFICATIONS).map((key) => (
             <ActionButton
               key={key}
-              action={setSetting.bind(null, "notifications", key, !settings.notifications[key])}
+              action={setSetting.bind(null, key, !settings.notifications[key])}
               pressed={settings.notifications[key]}
               className="block w-full text-left"
             >

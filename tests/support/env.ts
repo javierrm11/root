@@ -5,8 +5,8 @@ import { join } from "node:path";
 export type TestEnv = Record<string, string>;
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
-/** Claves que deben ir vacías en test: Gemini y push no se llaman nunca de verdad. */
-const MUST_BE_EMPTY = ["GEMINI_API_KEY", "NEXT_PUBLIC_VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"];
+/** Claves que deben ir vacías en test: el push no se manda nunca de verdad. */
+const MUST_BE_EMPTY = ["NEXT_PUBLIC_VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"];
 
 /** Parser mínimo de archivos .env: `CLAVE=valor`, comentarios con # y comillas opcionales. */
 export function parseEnv(text: string): TestEnv {
@@ -42,7 +42,7 @@ export function loadTestEnv(dir = process.cwd()): TestEnv {
   return Object.fromEntries([...keys].map((key) => [key, values[key] ?? ""]));
 }
 
-/** La guardia: se niega a seguir si Supabase no es local o si Gemini o push tienen clave. */
+/** La guardia: se niega a seguir si Supabase no es local o si el push tiene clave. */
 export function assertLocalTestEnv(env: TestEnv) {
   const raw = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   let host = "";
@@ -55,7 +55,7 @@ export function assertLocalTestEnv(env: TestEnv) {
     throw new Error(`«${raw}» no es un Supabase local: los tests solo corren contra localhost o 127.0.0.1`);
   }
   const withKey = MUST_BE_EMPTY.filter((key) => env[key]);
-  if (withKey.length) throw new Error(`Gemini y push deben ir sin clave en test (${withKey.join(", ")})`);
+  if (withKey.length) throw new Error(`El push debe ir sin clave en test (${withKey.join(", ")})`);
 }
 
 /** Entorno completo del servidor de e2e y de los tests de integración, ya comprobado. */
