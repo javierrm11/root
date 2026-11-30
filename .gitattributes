@@ -1,0 +1,2 @@
+# El PDF de prueba no debe cambiar de saltos de línea al hacer checkout.
+*.pdf binary
