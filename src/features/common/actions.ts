@@ -36,7 +36,12 @@ export async function deleteRow(table: DeletableTable, id: string) {
   return mutate(({ supabase }) => supabase.from(table).delete().eq("id", id));
 }
 
+/** Tablas con columna `done` que se pueden marcar desde el navegador. */
+const FLAGGABLE = ["topic_contents", "agenda_items"] as const;
+
 /** Alterna una columna booleana de una fila. */
-export async function setFlag(table: "topic_contents" | "agenda_items", id: string, done: boolean) {
+export async function setFlag(table: (typeof FLAGGABLE)[number], id: string, done: boolean) {
+  // Es una Server Action: el navegador puede mandar cualquier tabla.
+  if (!FLAGGABLE.includes(table)) return { error: "Tabla no permitida" };
   return mutate(({ supabase }) => supabase.from(table).update({ done }).eq("id", id));
 }

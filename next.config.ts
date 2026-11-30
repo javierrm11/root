@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Los e2e construyen en otra carpeta (NEXT_DIST_DIR=.next-e2e): ese build lleva las URL del
+  // Supabase local incrustadas y nunca debe confundirse con uno de producción.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   cacheComponents: true,
   partialPrefetching: true,
   // Datos de cada pantalla ("use cache: private" + cacheLife("pantalla")): 5 min en el navegador.

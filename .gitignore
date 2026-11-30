@@ -44,3 +44,14 @@ supabase/.branches
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# tests (spec 002)
+/test-results
+/playwright-report
+/blob-report
+/playwright/.auth
+/playwright/.cache
+/.next-e2e
+# Supabase local
+/supabase/.branches
+/supabase/.temp

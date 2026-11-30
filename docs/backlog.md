@@ -1,0 +1,10 @@
+# Backlog
+
+Orden acordado: #2 → #3 → #1 (D-007, D-008).
+
+| # | Feature | Spec | Estado | Notas |
+|---|---------|------|--------|-------|
+| 1 | Valorar una idea de proyecto con Claude («Pedir a Claude» en cada idea: análisis + notas sugeridas) | `specs/001-valorar-idea-claude` | spec aprobada | Espera a la #2 y la #3 |
+| 2 | Tests, la base: vitest, Supabase local y Playwright; unit de toda la lógica pura; RLS de todas las tablas; MCP y cron; e2e de login; GitHub Actions | `specs/002-tests-base` | implementada | Falta comprobar el CI tras el primer push |
+| 3 | Tests de los flujos clave de cada módulo, con Playwright | — | pendiente de spec | Después de la #2 |
+| 4 | Las FK no pasan por RLS: B puede crear una fila colgada de un padre de A si conoce su uuid (no ve datos de A, pero se borraría con él). Arreglo posible: políticas `with check` que comprueben que el padre es propio, o FK compuestas `(id, user_id)` | — | pendiente | Hallazgo de la 002; test `it.fails` en `tests/integ/rls.test.ts` |

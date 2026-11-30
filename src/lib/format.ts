@@ -3,7 +3,7 @@
 const euros = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const decimal = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
 
-/** 1.250 € */
+/** 12.500 € (con 4 cifras no agrupa: «1250 €», regla de es-ES) */
 export const formatMoney = (amount: number) => euros.format(amount);
 
 /** 24,5 €/h, o "—" si no hay horas. */

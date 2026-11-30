@@ -34,6 +34,14 @@ npm run dev     # desarrollo en http://localhost:3000
 npm run build   # build de producción (valida las reglas de Cache Components)
 npm run lint
 npx tsc --noEmit
+
+# Tests (spec 002; Docker Desktop arrancado para todo menos test:unit)
+npm run db:start    # Supabase local en Docker (aplica las migraciones desde cero); db:stop, db:reset
+npm run test:env    # escribe .env.test y crea los usuarios dueno@root.test y pareja@root.test
+npm run test:unit   # unit, sin red ni Docker
+npm run test:integ  # integración contra el Supabase local: RLS, Storage, catálogos, acciones, MCP y cron
+npm run test:e2e    # Playwright: build en .next-e2e + next start en :3100 (E2E_SKIP_BUILD=1 reutiliza el build)
+npm test            # unit + integración · npm run test:all: además los e2e
 ```
 
 Variables en `.env` (plantilla en `.env.example`):
@@ -48,10 +56,33 @@ Variables en `.env` (plantilla en `.env.example`):
 | `CRON_SECRET` | Vercel Cron lo manda en `Authorization: Bearer …` |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push; se generan con `npx web-push generate-vapid-keys` |
 
+## Tests
+
+- **Tres capas.**
+  - **Unit** (vitest, proyecto `unit`): junto al código, `src/**/*.test.ts`. Lo de la infraestructura de tests va en `tests/unit/`.
+  - **Integración** (vitest, proyecto `integ`): en `tests/integ/`, contra el Supabase local, en serie.
+  - **e2e** (Playwright): en `tests/e2e/`. Corre en dos proyectos: `movil` (iPhone, WebKit) y `escritorio` (Chromium).
+- **Guardia de producción** (`tests/support/env.ts`).
+  - Los tests solo leen `.env.test`, nunca `.env`.
+  - Se niegan a arrancar si la URL de Supabase no es `localhost` o `127.0.0.1`, o si Gemini o el push tienen clave.
+  - El servidor de e2e recibe todas las claves de `.env.example` de forma explícita, porque Next no pisa las variables que ya existen.
+- **Integración sin mockear Next.** Las Server Actions, el MCP y el cron se llaman dentro de `runAsUser(email, …)`, la misma sesión sin cookies que usan el MCP y el cron. Solo se sustituye `server-only` por un stub (alias en `vitest.config.mts`).
+  - `web-push` se simula con `vi.mock`. Las claves VAPID falsas se ponen después de la guardia y antes de importar la ruta, porque `lib/push.ts` las lee al importarse.
+- **Usuarios de prueba.**
+  - Cada archivo de integración crea los suyos con `createTestUser()` (`tests/support/users.ts`) y los borra al terminar; la cascada se lleva sus filas.
+  - Los e2e usan el dueño y la pareja fijos que crea `test:env`, con sus sesiones en `playwright/.auth/`.
+  - Los datos de los e2e se siembran con `seed()` (`tests/e2e/support/seed.ts`) y llevan nombres únicos.
+- **Tabla nueva:** añade su fila mínima en `tests/support/tables.ts`. Si no, `rls.test.ts` falla con su nombre. Si la clave no es `id`, decláralo en `KEYS`.
+- **Enum nuevo:** añádelo a `PAIRS` en `tests/integ/catalogos.test.ts`. Si no tiene catálogo en la app, va en `INTERNAL`.
+- **CI** (`.github/workflows/ci.yml`): en cada push y PR. Un job pasa lint, tsc y unit; otro arranca Supabase en el runner y pasa integración, build y e2e. No usa secretos.
+
 ## Estructura
 
 ```
 supabase/migrations/      SQL de la base de datos (una migración por fase)
+supabase/config.jsonc     Supabase local para los tests (npm run db:start)
+tests/                    support/ (entorno, usuarios, filas mínimas, MCP), unit/, integ/ y e2e/
+scripts/test-env.mjs      genera .env.test y los usuarios de prueba
 src/proxy.ts              refresca la sesión y redirige a /login sin sesión
 src/app/
   layout.tsx              fuentes, script de tema, registro del service worker

@@ -29,13 +29,27 @@ const adminClient = () => {
   return createClient(SUPABASE_URL, secret, { auth: { persistSession: false, autoRefreshToken: false } });
 };
 
-/** Sesión guardada mientras le quede más de un minuto. */
+const pending = new Map<string, Promise<UserSession>>();
+
+/**
+ * Sesión guardada mientras le quede más de un minuto. Las peticiones a la vez comparten el mismo
+ * inicio de sesión: React cache() no memoriza en rutas API, y una herramienta que lanza varias
+ * consultas en paralelo pediría varios enlaces mágicos, y cada uno invalida el anterior.
+ */
 async function remember(key: string, signIn: () => Promise<{ ctx: UserSession; expiresAt: number }>) {
   const hit = cached.get(key);
   if (hit && hit.expiresAt > Date.now() + 60_000) return hit.ctx;
-  const fresh = await signIn();
-  cached.set(key, fresh);
-  return fresh.ctx;
+  let inFlight = pending.get(key);
+  if (!inFlight) {
+    inFlight = signIn()
+      .then((fresh) => {
+        cached.set(key, fresh);
+        return fresh.ctx;
+      })
+      .finally(() => pending.delete(key));
+    pending.set(key, inFlight);
+  }
+  return inFlight;
 }
 
 function signInOwner() {

@@ -51,7 +51,8 @@ export type UploadedFile ={ path: string; name: string; size: number; mime: stri
  */
 export function uploadedFile(fd: FormData, userId: string): UploadedFile | null {
   const path = text(fd, "file_path");
-  if (!path || !path.startsWith(`${userId}/`)) return null;
+  // Sin `..` ni barras invertidas: "u1/../u2/x" saldría de la carpeta del usuario.
+  if (!path || !path.startsWith(`${userId}/`) || path.includes("\\") || path.split("/").includes("..")) return null;
   return {
     path,
     name: text(fd, "file_name") || path.split("/").pop()!,
