@@ -16,7 +16,8 @@ import {
 import { todayISO } from "@/lib/dates";
 import { coverFields, list, oneOf, optInt, optNumber, optText, text, uploadedFile } from "@/lib/form";
 import { removeRowFile } from "@/lib/storage";
-import { NEXT_INVOICE_STATUS } from "./logic";
+import { NEXT_INVOICE_STATUS, reviewBasis } from "./logic";
+import { IdeaReviewText, IdeaScoresInput, parseClaudeScores } from "./review";
 
 // ─── Clientes ───────────────────────────────────────────────────────
 export async function saveClient(id: string | null, fd: FormData) {
@@ -104,6 +105,42 @@ export async function saveIdea(id: string | null, fd: FormData) {
     if (!title) return invalid("Escribe la idea");
     const scores = Object.fromEntries(IDEA_CRITERIA.map((c) => [c.key, Math.min(10, Math.max(1, optInt(fd, c.key) ?? 5))]));
     return upsert(supabase, "ideas", id, { title, description: optText(fd, "description"), ...scores });
+  });
+}
+
+const IDEA_NOT_FOUND = "Idea no encontrada";
+
+/** Guarda la valoración de Claude (sustituye la anterior). No toca las notas del usuario. */
+export async function saveIdeaReview(ideaId: string, review: string, scores: Record<string, number>) {
+  return mutate(async ({ supabase }) => {
+    // Se valida otra vez: una Server Action se puede llamar desde el navegador.
+    const text = IdeaReviewText.safeParse(review);
+    const notes = IdeaScoresInput.safeParse(scores);
+    if (!text.success || !notes.success) return invalid("La valoración no es válida");
+    const { data: idea, error } = await supabase.from("ideas").select("title, description").eq("id", ideaId).maybeSingle();
+    if (error) return { error };
+    if (!idea) return invalid(IDEA_NOT_FOUND);
+    return supabase
+      .from("ideas")
+      .update({
+        claude_review: text.data,
+        claude_scores: notes.data,
+        claude_review_at: new Date().toISOString(),
+        claude_review_basis: reviewBasis(idea),
+      })
+      .eq("id", ideaId);
+  });
+}
+
+/** Copia las notas de Claude a los criterios de la idea. */
+export async function applyClaudeScores(ideaId: string) {
+  return mutate(async ({ supabase }) => {
+    const { data: idea, error } = await supabase.from("ideas").select("claude_scores").eq("id", ideaId).maybeSingle();
+    if (error) return { error };
+    if (!idea) return invalid(IDEA_NOT_FOUND);
+    const scores = parseClaudeScores(idea.claude_scores);
+    if (!scores) return invalid("Esta idea no tiene notas de Claude");
+    return supabase.from("ideas").update(scores).eq("id", ideaId);
   });
 }
 

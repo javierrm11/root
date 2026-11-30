@@ -36,3 +36,21 @@ export const NEXT_INVOICE_STATUS: Record<InvoiceStatus, InvoiceStatus> = {
 
 /** Ingresos de un proyecto para el €/hora: lo facturado o, si aún no hay facturas, el presupuesto. */
 export const projectIncome = (invoiced: number, budget: number | null) => (invoiced > 0 ? invoiced : Number(budget ?? 0));
+
+// ─── Valoración de Claude (spec 001) ────────────────────────────────
+
+/** Mensaje para pegar en Claude: le dice qué herramientas del MCP de root usar. */
+export const ideaReviewPrompt = (idea: { id: string; title: string }) =>
+  `Con root: valora mi idea de proyecto «${idea.title}» (idea_id ${idea.id}). Léela con ver_idea y mira proyectos_y_finanzas para ver qué proyectos y clientes tengo. Quiero un análisis con puntos fuertes, riesgos, competencia, cómo validarla y un veredicto, y tu nota del 1 al 10 en cada uno de los 7 criterios. Guárdalo con guardar_valoracion_idea.`;
+
+type Reviewed = { title: string; description: string | null };
+
+/** Huella de lo que Claude leyó al valorar. */
+export const reviewBasis = (idea: Reviewed) => JSON.stringify([idea.title, idea.description ?? ""]);
+
+/** ¿Han cambiado el título o la descripción desde la valoración? */
+export const isReviewStale = (idea: Reviewed & { claude_review: string | null; claude_review_basis: string | null }) =>
+  Boolean(idea.claude_review && idea.claude_review_basis !== reviewBasis(idea));
+
+export const sameScores = (a: Record<IdeaCriterion, number>, b: Record<IdeaCriterion, number>) =>
+  IDEA_CRITERIA.every((c) => a[c.key] === b[c.key]);

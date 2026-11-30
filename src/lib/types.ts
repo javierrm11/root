@@ -162,6 +162,11 @@ export type Idea = Owned &
     title: string;
     description: string | null;
     project_id: string | null;
+    /** Última valoración de Claude (a null si no hay). */
+    claude_review: string | null;
+    claude_scores: Record<IdeaCriterion, number> | null;
+    claude_review_at: string | null;
+    claude_review_basis: string | null;
   };
 
 export type Invoice = Owned & {

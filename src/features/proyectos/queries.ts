@@ -97,6 +97,13 @@ export async function getIdeas() {
   return ideas.map((idea) => ({ ...idea, score: ideaScore(idea) })).sort((a, b) => b.score - a.score);
 }
 
+/** Una idea con su nota, o null si no existe o no es del usuario (RLS). */
+export async function getIdea(id: string) {
+  const { supabase } = await requireUser();
+  const idea = await supabase.from("ideas").select("*").eq("id", id).maybeSingle().then(must<Idea | null>);
+  return idea && { ...idea, score: ideaScore(idea) };
+}
+
 /** Pestaña Clientes: total facturado, €/hora y sus proyectos. */
 export async function getClientsOverview() {
   const { clients, projects, invoices } = await loadFreelance();

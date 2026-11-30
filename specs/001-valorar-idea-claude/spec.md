@@ -1,6 +1,6 @@
 # Spec 001 — Pedir a Claude que valore una idea de proyecto
 
-> Estado: aprobada · Fecha: 2026-11-29 · Backlog: #1 · Depende de: specs 002 y 003 (tests) · Rama: `feat/001-valorar-idea-claude`
+> Estado: implementada (migración aplicada en producción el 2026-11-30) · Fecha: 2026-11-29 · Backlog: #1 · Depende de: specs 002 y 003 (tests) · Rama: `feat/001-valorar-idea-claude`
 
 ## 1. Resumen
 

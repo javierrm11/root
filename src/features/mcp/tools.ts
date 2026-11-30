@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { AGENDA_CATEGORIES, EXAM_KINDS, INBOX_KINDS, PRACTICE_MODES, VIDEO_FORMATS, keysOf } from "@/lib/constants";
+import { AGENDA_CATEGORIES, EXAM_KINDS, IDEA_CRITERIA, INBOX_KINDS, PRACTICE_MODES, VIDEO_FORMATS, keysOf } from "@/lib/constants";
 import { daysBetween, todayISO } from "@/lib/dates";
 import { notify } from "@/lib/notify";
 import { requireUser } from "@/lib/supabase/server";
@@ -27,8 +27,10 @@ import { fileTextForClaude } from "@/features/estudios/file-text";
 import { ExerciseTypeInput, PracticeItemInput, loadExerciseType, practiceHistory } from "@/features/estudios/practice";
 import { startAdvice } from "@/features/estudios/logic";
 import { getExamsView, getStudyPlan, getSubjectDetail, getSubjectsOverview } from "@/features/estudios/queries";
-import { logHours } from "@/features/proyectos/actions";
-import { getFinances, getProjectsOverview } from "@/features/proyectos/queries";
+import { logHours, saveIdeaReview } from "@/features/proyectos/actions";
+import { formatScore, ideaScore } from "@/features/proyectos/logic";
+import { getFinances, getIdea, getProjectsOverview } from "@/features/proyectos/queries";
+import { IdeaReviewText, IdeaScoresInput, parseClaudeScores } from "@/features/proyectos/review";
 import { replaceWindows, saveContentIdea } from "@/features/contenido/actions";
 import { getContentCalendar, getPipeline } from "@/features/contenido/queries";
 import { getGymToday } from "@/features/gym/queries";
@@ -322,6 +324,50 @@ export const MCP_TOOLS: ToolDef[] = [
         mes: { facturado: finances.billed, cobrado: finances.collected, por_cobrar: finances.outstanding, gastos: finances.spent, horas: finances.hours, eur_hora: finances.perHour },
         facturas_pendientes: finances.invoices.filter((i) => i.status !== "cobrada").map((i) => ({ numero: i.number, cliente: i.clientName, importe: i.amount, vence: i.due_date })),
       };
+    },
+  }),
+  tool({
+    name: "ver_idea",
+    description:
+      "Una idea de proyecto: título, descripción, las notas del usuario (1–10) en los 7 criterios con su peso, la nota ponderada y la valoración anterior si la hay. Solo lectura.",
+    input: z.object({ idea_id: id }),
+    run: async ({ idea_id }) => {
+      const idea = await getIdea(idea_id);
+      if (!idea) return { error: "Idea no encontrada" };
+      return {
+        id: idea.id,
+        titulo: idea.title,
+        descripcion: idea.description,
+        notas: Object.fromEntries(IDEA_CRITERIA.map((c) => [c.key, idea[c.key]])),
+        criterios: IDEA_CRITERIA.map((c) => ({ clave: c.key, nombre: c.label, peso: c.weight })),
+        nota: idea.score,
+        convertida_en_proyecto: Boolean(idea.project_id),
+        valoracion_anterior: idea.claude_review
+          ? { texto: idea.claude_review, notas: parseClaudeScores(idea.claude_scores), fecha: idea.claude_review_at }
+          : null,
+      };
+    },
+  }),
+  tool({
+    name: "guardar_valoracion_idea",
+    description:
+      "Guarda tu valoración de una idea de proyecto (sustituye la anterior) y avisa al móvil. valoracion: Markdown con ## Puntos fuertes, ## Riesgos, ## Competencia, ## Cómo validarla y ## Veredicto. " +
+      "notas: tu nota del 1 al 10 en los 7 criterios; 10 es siempre lo mejor (en «Poca competencia», 10 = casi no hay; en «MVP rápido», 10 = se hace muy rápido). " +
+      "No cambia las notas del usuario: las aplica él en la app. Lee antes ver_idea.",
+    input: z.object({ idea_id: id, valoracion: IdeaReviewText, notas: IdeaScoresInput }),
+    run: async ({ idea_id, valoracion, notas }) => {
+      const idea = await getIdea(idea_id);
+      if (!idea) return { error: "Idea no encontrada" };
+      const result = await saveIdeaReview(idea_id, valoracion, notas);
+      if (result?.error) return result;
+      const { supabase } = await requireUser();
+      await notify(supabase, {
+        kind: "claude",
+        title: `Claude ha valorado tu idea «${idea.title}»`,
+        body: `Nota de Claude: ${formatScore(ideaScore(notas))}. Ábrela en Ideas para leer el análisis.`,
+        url: "/proyectos/ideas",
+      });
+      return { mensaje: "Valoración guardada: está en Proyectos › Ideas y le ha llegado un aviso. Si no la ve, que salga y vuelva a la app." };
     },
   }),
   tool({

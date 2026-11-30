@@ -199,7 +199,8 @@ la pantalla sale ya con datos.
   - `…_fase5.sql`: `topics.summary`, ajustes, suscripciones push y revisiones semanales;
   - `…_fase6.sql`: texto de los archivos (`study_files.content_md`), tipos de ejercicio, tandas y ejercicios de práctica;
   - `…_fase7.sql`: tareas del plan de exámenes (`study_tasks`) y avisos (`notifications`);
-  - `…_fase8.sql`: `settings.mcp_secret`, el conector de Claude de cada usuario.
+  - `…_fase8.sql`: `settings.mcp_secret`, el conector de Claude de cada usuario;
+  - `…_valoracion_ideas.sql`: la valoración de Claude en `ideas` (las features que no son una fase llevan nombre descriptivo).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos) y `{user_id}/education/…`. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - Las flashcards guardan el estado FSRS completo en `fsrs` (jsonb) y la próxima fecha en `due`.
 
@@ -250,6 +251,9 @@ la pantalla sale ya con datos.
   - facturas.
 - **€/hora real** = ingresos ÷ horas. Los ingresos son lo facturado, o el presupuesto si aún no hay facturas (`projectIncome` en logic.ts).
 - **Ideas**: 7 criterios del 1 al 10 (`IDEA_CRITERIA` en constants, con peso 3 o 2). La nota es la media ponderada (`ideaScore`). "Convertir en proyecto" crea un proyecto en estado "propuesta".
+- **Valoración de Claude** (spec 001): cada idea guardada tiene «Pedir a Claude» (`ideaReviewPrompt`). Claude lee con `ver_idea` y guarda con `guardar_valoracion_idea`: análisis en Markdown y 7 notas (`review.ts`), con aviso.
+  - Columnas `claude_review`, `claude_scores` (jsonb), `claude_review_at` y `claude_review_basis` en `ideas`; solo se guarda la última.
+  - Las notas de Claude **no cuentan** en la nota ni en el orden hasta pulsar «Aplicar notas de Claude». Si cambian el título o la descripción, la tarjeta avisa (`isReviewStale`).
 - **Finanzas**: facturado, cobrado, por cobrar, gastos, beneficio, horas y €/hora del periodo (mes, trimestre o año, con `?periodo=`).
   - Las facturas **solo se registran**, no se generan PDF.
   - **Sin IVA ni IRPF**: el usuario no es autónomo. Si se da de alta, hay que añadir las estimaciones de los modelos 303 y 130.

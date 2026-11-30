@@ -5,6 +5,7 @@ import { CLAUDE_PROMPTS } from "@/features/estudios/logic";
 import { StudyTaskInput } from "@/features/estudios/plan";
 import { ExerciseTypeInput, PracticeItemInput } from "@/features/estudios/practice";
 import { MCP_TOOLS } from "@/features/mcp/tools";
+import { ideaReviewPrompt } from "@/features/proyectos/logic";
 
 describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
   it("nombres únicos en snake_case, con descripción y entrada z.object", () => {
@@ -31,6 +32,21 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
       ["crear_plan_estudio", "crear_practica", "guardar_guia", "guardar_tipos_ejercicio", "leer_archivo", "resultados_practica", "ver_calendario"],
     );
     for (const name of cited) expect(names, name).toContain(name);
+  });
+});
+
+describe("valoración de ideas (spec 001, CA-7)", () => {
+  it("las herramientas que cita el mensaje existen", () => {
+    const names = new Set(MCP_TOOLS.map((t) => t.name));
+    const cited = ideaReviewPrompt({ id: "x", title: "T" }).match(/\b[a-z]+(?:_[a-z]+)+\b/g)!;
+    for (const name of cited.filter((n) => n !== "idea_id")) expect(names, name).toContain(name);
+  });
+
+  it("guardar_valoracion_idea rechaza un idea_id que no es uuid", () => {
+    const tool = MCP_TOOLS.find((t) => t.name === "guardar_valoracion_idea")!;
+    const notas = { pain: 5, market: 5, monetization: 5, competition: 5, speed: 5, fit: 5, advantage: 5 };
+    expect(tool.input.safeParse({ idea_id: "123", valoracion: "ok", notas }).success).toBe(false);
+    expect(tool.input.safeParse({ idea_id: "0b8e7a0e-3f1c-4d8e-9a55-0b6a1f2c3d4e", valoracion: "ok", notas }).success).toBe(true);
   });
 });
 
