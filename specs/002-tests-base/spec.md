@@ -1,6 +1,6 @@
 # Spec 002 — Tests, la base: vitest, Supabase local y Playwright
 
-> Estado: implementada (pendiente de verificar CI: CA-64) · Fecha: 2026-11-29 · Backlog: #2 · Rama: `feat/002-tests-base` · Bloquea a: specs 003 y 001
+> Estado: implementada (CI en verde; falta la comprobación en rojo de CA-64) · Fecha: 2026-11-29 · Backlog: #2 · Rama: `feat/002-tests-base` · Bloquea a: specs 003 y 001
 
 ## 1. Resumen
 

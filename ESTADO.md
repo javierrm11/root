@@ -4,8 +4,8 @@ Orden: 002 → 003 → 001 (D-008).
 
 | Spec | Título | Fase | Siguiente paso |
 |------|--------|------|----------------|
-| 002 | Tests, la base | implementada en `feat/002-tests-base`, sin commit | Commit y push para comprobar el CI (CA-64: un test roto lo pone en rojo y luego en verde) |
-| 003 | Tests de los flujos clave | pendiente de spec | `/factory:spec` |
+| 002 | Tests, la base | fusionada en `main`; CI en verde | Pendiente solo la comprobación en rojo de CA-64 |
+| 003 | Tests de los flujos clave | en spec | Revisar y aprobar la spec |
 | 001 | Valorar una idea de proyecto con Claude | spec aprobada | En espera: va después de la 003 (`/factory:plan 001`) |
 
 ## Última verificación (2026-11-30, local)
