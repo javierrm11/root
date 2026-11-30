@@ -19,6 +19,7 @@ import {
 } from "@/lib/constants";
 import { coverFields, oneOf, optInt, optNumber, optText, text, uploadedFile } from "@/lib/form";
 import { removePaths, removeRowFile } from "@/lib/storage";
+import { figurePaths } from "./figures";
 import type { Db } from "@/lib/supabase/server";
 import { readFileText } from "./file-text";
 import { NEXT_FILE_STATUS, isReadable, passed } from "./logic";
@@ -62,7 +63,8 @@ export async function deleteSubject(id: string) {
       supabase.from("subjects").select("cover_path").eq("id", id).single(),
       supabase.from("study_files").select("storage_path").eq("subject_id", id),
     ]);
-    await removePaths(supabase, [subject?.cover_path, ...(files ?? []).map((f) => f.storage_path)]);
+    const figures = await figurePaths(supabase, "subject", id);
+    await removePaths(supabase, [subject?.cover_path, ...(files ?? []).map((f) => f.storage_path), ...figures]);
     return supabase.from("subjects").delete().eq("id", id);
   });
   if (result?.error) return result;
@@ -83,7 +85,7 @@ export async function addTopic(subjectId: string, fd: FormData) {
 export async function deleteTopic(id: string) {
   return mutate(async ({ supabase }) => {
     const { data: files } = await supabase.from("study_files").select("storage_path").eq("topic_id", id);
-    await removePaths(supabase, (files ?? []).map((f) => f.storage_path));
+    await removePaths(supabase, [...(files ?? []).map((f) => f.storage_path), ...(await figurePaths(supabase, "topic", id))]);
     return supabase.from("topics").delete().eq("id", id);
   });
 }
@@ -184,6 +186,7 @@ export async function deleteExerciseType(typeId: string) {
   const result = await mutate(async ({ supabase }) => {
     const { data } = await supabase.from("exercise_types").select("topics(subject_id)").eq("id", typeId).single();
     subjectId = (data?.topics as unknown as { subject_id: string } | null)?.subject_id ?? "";
+    await removePaths(supabase, await figurePaths(supabase, "type", typeId));
     return supabase.from("exercise_types").delete().eq("id", typeId);
   });
   if (result?.error) return result;

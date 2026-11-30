@@ -11,3 +11,5 @@ Orden acordado: #2 → #3 → #1 (D-007, D-008).
 | 5 | Pasar axe por las pantallas que visitan los flujos (ficha de asignatura, repaso, tanda, entreno, vídeo, proyecto) | — | pendiente | Spec 003 (DP-7) |
 | 6 | La URL del conector en Ajustes sale con `https` en local (`x-forwarded-proto ?? "https"`). En Vercel está bien | — | pendiente | Hallazgo de la 003 |
 | 7 | Hoy calcula `inboxCount` y no lo enseña: añadir el contador de la bandeja o quitar el cálculo | — | pendiente | Hallazgo de la 003 |
+| 8 | Imágenes de Claude en guías y ejercicios (recorte del boletín y dibujo propio, en PNG) | `specs/004-figuras-ejercicios` | implementada | Falta CI y migración |
+| 9 | Registrar el tiempo de estudio por asignatura y tema, con métricas | — | pendiente de spec | Idea del usuario (2026-11-30) |

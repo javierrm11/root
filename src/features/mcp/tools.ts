@@ -23,6 +23,8 @@ import {
   toggleStudyTask,
 } from "@/features/estudios/actions";
 import { StudyTaskInput } from "@/features/estudios/plan";
+import { CropInput, DescriptionInput, SvgInput } from "@/features/estudios/figure-input";
+import { saveCrop, saveDrawing, viewPage } from "@/features/estudios/figures";
 import { fileTextForClaude } from "@/features/estudios/file-text";
 import { ExerciseTypeInput, PracticeItemInput, loadExerciseType, practiceHistory } from "@/features/estudios/practice";
 import { startAdvice } from "@/features/estudios/logic";
@@ -139,6 +141,27 @@ export const MCP_TOOLS: ToolDef[] = [
       "Si es largo devuelve un trozo: vuelve a llamar con desde_pagina para seguir. Los ids salen de la herramienta asignatura.",
     input: z.object({ file_id: id, desde_pagina: z.number().int().min(1).default(1) }),
     run: ({ file_id, desde_pagina }) => fileTextForClaude(file_id, desde_pagina),
+  }),
+  tool({
+    name: "ver_pagina",
+    description:
+      "Enseña una página de un PDF (o una foto) como imagen, para ver sus figuras antes de recortarlas con guardar_figura_recorte. Para leer texto usa leer_archivo.",
+    input: z.object({ file_id: id, pagina: z.number().int().min(1) }),
+    run: ({ file_id, pagina }) => viewPage(file_id, pagina),
+  }),
+  tool({
+    name: "guardar_figura_recorte",
+    description:
+      "Recorta una figura de una página (mírala antes con ver_pagina) y la guarda en un tipo de ejercicio. Devuelve un texto Markdown: pégalo en la guía o en los ejercicios donde deba salir.",
+    input: z.object({ exercise_type_id: id, file_id: id, pagina: z.number().int().min(1), recorte: CropInput, descripcion: DescriptionInput }),
+    run: ({ exercise_type_id, file_id, pagina, recorte, descripcion }) => saveCrop(exercise_type_id, file_id, pagina, recorte, descripcion),
+  }),
+  tool({
+    name: "guardar_figura_dibujo",
+    description:
+      "Convierte tu dibujo SVG (grafo, árbol, gráfica, esquema) en una imagen y la guarda en un tipo de ejercicio. Devuelve un texto Markdown: pégalo en la guía o en los ejercicios. Las fórmulas van en el Markdown, no en el dibujo.",
+    input: z.object({ exercise_type_id: id, svg: SvgInput, descripcion: DescriptionInput }),
+    run: ({ exercise_type_id, svg, descripcion }) => saveDrawing(exercise_type_id, svg, descripcion),
   }),
   tool({
     name: "guardar_tipos_ejercicio",

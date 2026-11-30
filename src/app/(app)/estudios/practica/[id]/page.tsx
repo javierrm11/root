@@ -30,19 +30,20 @@ async function Practice({ params }: { params: Params }) {
 async function PracticeView({ id }: { id: string }) {
   "use cache: private";
   screenCache();
-  const { set, items, type, topic, next } = await getPracticeView(id);
+  const { set, items, type, topic, next, figures } = await getPracticeView(id);
+  const md = (text: string) => <Markdown figures={figures}>{text}</Markdown>;
   const ctx = { subject: topic.subjectName, topic: topic.title, topicId: topic.id, typeId: type.id, typeName: type.name };
   const typeHref = `/estudios/ejercicio/${type.id}`;
 
   // El Markdown (con fórmulas) se pinta aquí y llega hecho al componente de cliente.
   const live: LiveItem[] = items.map((i) => ({
     id: i.id,
-    question: <Markdown>{i.question}</Markdown>,
-    options: i.options?.map((o, n) => <Markdown key={n}>{o}</Markdown>) ?? null,
+    question: md(i.question),
+    options: i.options?.map((o, n) => <Markdown key={n} figures={figures}>{o}</Markdown>) ?? null,
     correctOption: i.correct_option,
-    answer: i.answer ? <Markdown>{i.answer}</Markdown> : null,
-    hint: i.hint ? <Markdown>{i.hint}</Markdown> : null,
-    solution: <Markdown>{i.solution}</Markdown>,
+    answer: i.answer ? md(i.answer) : null,
+    hint: i.hint ? md(i.hint) : null,
+    solution: md(i.solution),
     chosen: i.chosen_option,
     correct: i.correct,
   }));

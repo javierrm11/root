@@ -7,6 +7,7 @@ export const PALETTES = [
   { id: "oceano", name: "Océano y menta", dark: "#1A2129", light: "#F3F6F8", accent: "#5FE0C1" },
   { id: "bosque", name: "Bosque y ámbar", dark: "#1E2220", light: "#F5F4EF", accent: "#F2B544" },
   { id: "ciruela", name: "Ciruela y coral", dark: "#221E25", light: "#F8F5F6", accent: "#FF8A6B" },
+  { id: "rosa", name: "Rosa", dark: "#241A1F", light: "#FDF1F6", accent: "#D6336C" },
 ] as const;
 
 export type PaletteId = (typeof PALETTES)[number]["id"];

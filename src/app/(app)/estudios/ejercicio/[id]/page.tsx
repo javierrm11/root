@@ -37,7 +37,7 @@ async function ExerciseTypeView({ params }: { params: Params }) {
 async function ExerciseTypeViewView({ id }: { id: string }) {
   "use cache: private";
   screenCache();
-  const { type, topic, sets, next } = await getExerciseTypeView(id);
+  const { type, topic, sets, next, figures } = await getExerciseTypeView(id);
   const ctx = { subject: topic.subjectName, topic: topic.title, topicId: topic.id, typeId: type.id, typeName: type.name };
 
   return (
@@ -68,7 +68,7 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
 
       <Section title="Cómo se resuelve" aside={type.guide_at && <span className="text-[13px] text-muted">{formatShortDay(type.guide_at.slice(0, 10))}</span>}>
         {type.guide ? (
-          <Markdown>{type.guide}</Markdown>
+          <Markdown figures={figures}>{type.guide}</Markdown>
         ) : (
           <EmptyState icon="lightbulb" title="Sin guía todavía">
             Pídele a Claude un poco de teoría, los pasos para resolverlo y un ejemplo resuelto. La guardará aquí.

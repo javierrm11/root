@@ -20,6 +20,11 @@ const handler = createMcpHandler(
             return { ...text(`Error: ${String(result.error)}`), isError: true };
           }
           if (result === undefined) return text("Hecho.");
+          // Herramientas que devuelven una imagen (ver_pagina): Claude la ve junto a su texto.
+          if (result && typeof result === "object" && "imagen" in result) {
+            const { text: caption, imagen } = result as { text: string; imagen: { data: string; mimeType: string } };
+            return { content: [{ type: "text" as const, text: caption }, { type: "image" as const, ...imagen }] };
+          }
           return text(typeof result === "string" ? result : JSON.stringify(result));
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);

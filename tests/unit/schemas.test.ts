@@ -29,7 +29,18 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
     const cited = new Set(prompts.match(/\b[a-z]+(?:_[a-z]+)+\b/g)?.filter((n) => !n.endsWith("_id")));
     const names = new Set(MCP_TOOLS.map((t) => t.name));
     expect([...cited].sort()).toEqual(
-      ["crear_plan_estudio", "crear_practica", "guardar_guia", "guardar_tipos_ejercicio", "leer_archivo", "resultados_practica", "ver_calendario"],
+      [
+        "crear_plan_estudio",
+        "crear_practica",
+        "guardar_figura_dibujo",
+        "guardar_figura_recorte",
+        "guardar_guia",
+        "guardar_tipos_ejercicio",
+        "leer_archivo",
+        "resultados_practica",
+        "ver_calendario",
+        "ver_pagina",
+      ],
     );
     for (const name of cited) expect(names, name).toContain(name);
   });

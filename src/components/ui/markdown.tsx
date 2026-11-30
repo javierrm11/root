@@ -1,18 +1,37 @@
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import "katex/dist/katex.min.css";
 import { cn } from "@/lib/cn";
+import { figureId } from "@/features/estudios/figure-input";
 
 /**
  * Markdown con tablas y fórmulas LaTeX ($…$ y $$…$$), para guías, ejercicios y resúmenes.
  * Es un Server Component: se pinta en el servidor y se puede pasar ya hecho a un Client Component.
+ * `figures` (id → URL) resuelve las imágenes `figura:<id>`; si falta una, se lee su descripción.
  */
-export function Markdown({ children, className }: { children: string; className?: string }) {
+export function Markdown({ children, className, figures }: { children: string; className?: string; figures?: Record<string, string> }) {
   return (
     <div className={cn("md", className)}>
-      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[rehypeKatex]}
+        urlTransform={(url) => {
+          const id = figureId(url);
+          return id === null ? defaultUrlTransform(url) : (figures?.[id] ?? "");
+        }}
+        components={{
+          img: ({ src, alt }) =>
+            src ? (
+              // URL firmada y temporal de Storage: next/image no aporta nada aquí.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={src as string} alt={alt ?? ""} loading="lazy" />
+            ) : (
+              <span className="text-muted">[{alt || "imagen"}]</span>
+            ),
+        }}
+      >
         {children}
       </ReactMarkdown>
     </div>

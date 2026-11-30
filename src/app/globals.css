@@ -105,6 +105,19 @@
   --study: #1f5fc9; --work: #8f5400; --content: #8e2fa3; --gym: #0c6e53;
 }
 
+[data-palette="rosa"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #241a1f; --surface: #2f2228; --surface2: #3a2a32; --line: #4a3640;
+  --text: #f7ecf1; --muted: #c0a5b2; --accent: #ff8fb8; --ink: #3a0a1f; --acc: #ff9ec2;
+  --study: #8db6ff; --work: #f6c05c; --content: #e3a0f2; --gym: #7ed8b8;
+}
+[data-palette="rosa"][data-mode="light"] {
+  color-scheme: light;
+  --bg: #fdf1f6; --surface: #ffffff; --surface2: #fbe3ed; --line: #f2d0df;
+  --text: #2a1520; --muted: #735362; --accent: #d6336c; --ink: #ffffff; --acc: #b0215a;
+  --study: #1f5fc9; --work: #8f5400; --content: #8e2fa3; --gym: #0c6e53;
+}
+
 /* ─── Base: sensación de app nativa en iPhone ─────────────────────── */
 @layer base {
   html,
@@ -161,6 +174,8 @@
   .md { font-size: 16px; line-height: 1.75; overflow-wrap: break-word; }
   .md > * + * { margin-top: 1em; }
   .md > :first-child { margin-top: 0; }
+  /* Figuras: sobre blanco también en modo oscuro, porque los dibujos usan trazos oscuros */
+  .md img { display: block; max-width: 100%; height: auto; margin-inline: auto; border-radius: 12px; background: white; }
   /* Apartados (Teoría, Pasos, Ejemplo…): separados por una línea y bien visibles */
   .md h1, .md h2 {
     font-size: 19px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3;

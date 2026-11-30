@@ -81,6 +81,8 @@ export function nextExerciseType<T extends { id: string; status: ExerciseStatus 
 }
 
 // Textos para copiar y pegar en Claude: le dicen qué herramientas del MCP de root usar.
+const FIGURES =
+  " Si hay alguna figura (grafo, árbol, gráfica, esquema…), ponla: recórtala del boletín con ver_pagina y guardar_figura_recorte, o dibújala con guardar_figura_dibujo, y pega el texto que te devuelva.";
 type PromptCtx = { subject: string; topic: string; topicId: string };
 type TypeCtx = PromptCtx & { typeId: string; typeName: string };
 
@@ -90,9 +92,9 @@ export const CLAUDE_PROMPTS = {
   types: (c: PromptCtx) =>
     `Con root: lee los boletines del tema «${c.topic}» de ${c.subject} (topic_id ${c.topicId}) con leer_archivo y dime cuántos tipos de ejercicio hay y cuáles (con los números de ejercicio de cada uno). Después guárdalos con guardar_tipos_ejercicio.`,
   guide: (c: TypeCtx) =>
-    `Con root: explícame cómo resolver los ejercicios de tipo «${c.typeName}» del tema «${c.topic}» de ${c.subject} (exercise_type_id ${c.typeId}). Lee la teoría y el boletín con leer_archivo. Quiero un poco de teoría, los pasos para resolverlo y un ejemplo resuelto. Guárdalo con guardar_guia.`,
+    `Con root: explícame cómo resolver los ejercicios de tipo «${c.typeName}» del tema «${c.topic}» de ${c.subject} (exercise_type_id ${c.typeId}). Lee la teoría y el boletín con leer_archivo. Quiero un poco de teoría, los pasos para resolverlo y un ejemplo resuelto. Guárdalo con guardar_guia.${FIGURES}`,
   practice: (c: TypeCtx, mode: PracticeMode) =>
-    `Con root: hazme una tanda de ${PRACTICE_SIZE} ejercicios ${mode === "test" ? "tipo test" : "de desarrollo"} del tipo «${c.typeName}» del tema «${c.topic}» de ${c.subject} (exercise_type_id ${c.typeId}), con pista y solución paso a paso. Mira antes resultados_practica para centrarte en lo que he fallado y guárdala con crear_practica.`,
+    `Con root: hazme una tanda de ${PRACTICE_SIZE} ejercicios ${mode === "test" ? "tipo test" : "de desarrollo"} del tipo «${c.typeName}» del tema «${c.topic}» de ${c.subject} (exercise_type_id ${c.typeId}), con pista y solución paso a paso. Mira antes resultados_practica para centrarte en lo que he fallado y guárdala con crear_practica.${FIGURES}`,
 };
 
 // ─── Plan de exámenes ───────────────────────────────────────────────

@@ -170,7 +170,7 @@ la pantalla sale ya con datos.
   - `Section` es una tarjeta (`bg-surface`, `rounded-[22px]`, `shadow-[var(--shadow)]`) con el título en 17 px.
   - `StatRow` son mini widgets; `TopNav` es un control segmentado (la pestaña activa en blanco sobre gris); `LinkPills` son pastillas redondas.
   - **Brote** (`components/ui/brote.tsx`) es la mascota: un brote con hojas, con tres ánimos (`feliz`, `celebra`, `piensa`). Sale en la cabecera de Hoy (abre el menú), en el menú lateral, en los avisos vacíos y en el icono de la app (`lib/app-icon.tsx`). Nada de estilo terminal (`>_`): no es legible para el usuario.
-- **Paletas**: la de por defecto es **azul en modo claro** (`azul`, igual que el prototipo). Siguen las otras 5 (grafito, índigo, océano, bosque, ciruela), cada una con claro y oscuro. `--shadow` solo existe en claro. Se aplican como `data-palette` y `data-mode` en `<html>`; el script de `lib/theme.ts` las pone antes del primer pintado. Ajustes cambia la paleta y `ThemeToggle` (sol/luna, en Hoy y Calendario) cambia rápido entre claro y oscuro.
+- **Paletas**: la de por defecto es **azul en modo claro** (`azul`, igual que el prototipo). Siguen las otras 6 (grafito, índigo, océano, bosque, ciruela, rosa), cada una con claro y oscuro. `--shadow` solo existe en claro. Se aplican como `data-palette` y `data-mode` en `<html>`; el script de `lib/theme.ts` las pone antes del primer pintado. Ajustes cambia la paleta y `ThemeToggle` (sol/luna, en Hoy y Calendario) cambia rápido entre claro y oscuro.
 - Usa siempre tokens de Tailwind (`bg-bg`, `bg-surface`, `bg-surface-2`, `border-line`, `text-fg`, `text-muted`, `bg-accent`/`text-ink`, `text-acc`, `text-study|work|content|gym`) y tonos con `tone-*` + `.chip`/`.dot`/`.tinted`. **Nunca colores hex sueltos** (la única excepción es el rojo del contador de la campana).
 - Mobile-first para iPhone: áreas seguras (`env(safe-area-inset-*)`), inputs de 16px, zonas táctiles de 44px o más, `<dialog>` nativo para los sheets.
 - **Tablet y ordenador**:
@@ -200,7 +200,8 @@ la pantalla sale ya con datos.
   - `…_fase6.sql`: texto de los archivos (`study_files.content_md`), tipos de ejercicio, tandas y ejercicios de práctica;
   - `…_fase7.sql`: tareas del plan de exámenes (`study_tasks`) y avisos (`notifications`);
   - `…_fase8.sql`: `settings.mcp_secret`, el conector de Claude de cada usuario;
-  - `…_valoracion_ideas.sql`: la valoración de Claude en `ideas` (las features que no son una fase llevan nombre descriptivo).
+  - `…_valoracion_ideas.sql`: la valoración de Claude en `ideas` (las features que no son una fase llevan nombre descriptivo);
+  - `…_figuras.sql`: figuras de guías y ejercicios (`study_figures`).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos) y `{user_id}/education/…`. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - Las flashcards guardan el estado FSRS completo en `fsrs` (jsonb) y la próxima fecha en `due`.
 
@@ -226,6 +227,9 @@ la pantalla sale ya con datos.
   - Gemini solo puede detectar los tipos de un tema (`detectExerciseTypes` en `ai.ts`, si `settings.ai.practica` está activo). Las guías y las tandas son solo de Claude: el usuario no quiere botones de Gemini en el tipo de ejercicio ni en la tanda.
   - La app tiene botones "Pedir a Claude" que copian el mensaje que hay que pegarle (`CLAUDE_PROMPTS` en logic.ts).
   - `PracticeLive` guarda cada respuesta al momento. Al terminar, con un 80 % o más (`PASS_RATIO`) el tipo pasa a dominado y se propone el siguiente (`nextExerciseType`). El tema sugiere su dominio según los tipos dominados (`suggestedMastery`).
+- **Figuras** (spec 004, `figures.ts` y `figure-input.ts`): Claude pone PNG en guías y tandas con `ver_pagina` + `guardar_figura_recorte` (recorte del boletín) o `guardar_figura_dibujo` (SVG convertido a PNG).
+  - Tabla `study_figures`, archivos en `{user_id}/figuras/`; en el Markdown son `![desc](figura:<id>)` y `Markdown` recibe `figures` (id → URL firmada).
+  - Se convierten con `@napi-rs/canvas`; la fuente de los dibujos es la de `assets/fonts` (en Vercel no hay fuentes). Al borrar tipo, tema o asignatura se borran sus archivos.
 - **Markdown**: `components/ui/markdown.tsx` (react-markdown, GFM y KaTeX) con estilos `.md` en globals.css. Es un Server Component: en las pantallas de cliente se pasa ya pintado como `ReactNode`.
 
 ## Plan de exámenes, calendario y avisos (fase 7)

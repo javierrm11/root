@@ -55,6 +55,12 @@ export const MINIMAL_ROWS: Record<string, RowFactory> = {
   exercise_types: async (db) => ({ topic_id: await topic(db), name: "Tipo" }),
   practice_sets: async (db) => ({ exercise_type_id: await parent("exercise_types")(db), mode: "test" }),
   practice_items: async (db) => ({ set_id: await parent("practice_sets")(db), question: "¿?", solution: "Sí" }),
+  study_figures: async (db) => ({
+    exercise_type_id: await parent("exercise_types")(db),
+    storage_path: `x/${uid()}.png`,
+    description: "Figura",
+    source: "dibujo",
+  }),
   // fase 7
   study_tasks: async () => ({ day: DAY, title: "Estudiar" }),
   notifications: async () => ({ kind: "claude", title: "Aviso" }),
