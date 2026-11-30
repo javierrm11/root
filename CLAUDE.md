@@ -202,7 +202,8 @@ la pantalla sale ya con datos.
   - `…_fase8.sql`: `settings.mcp_secret`, el conector de Claude de cada usuario;
   - `…_valoracion_ideas.sql`: la valoración de Claude en `ideas` (las features que no son una fase llevan nombre descriptivo);
   - `…_figuras.sql`: figuras de guías y ejercicios (`study_figures`);
-  - `…_tiempo_estudio.sql`: tiempo de estudio (`study_sessions`).
+  - `…_tiempo_estudio.sql`: tiempo de estudio (`study_sessions`);
+  - `…_peticiones_claude.sql`: peticiones a Claude usadas (`claude_requests`).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos) y `{user_id}/education/…`. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - Las flashcards guardan el estado FSRS completo en `fsrs` (jsonb) y la próxima fecha en `due`.
 
@@ -226,7 +227,8 @@ la pantalla sale ya con datos.
 - **Método de estudio** (el del usuario): boletín → **tipos de ejercicio** (`exercise_types`) → **guía** de cada tipo (teoría, pasos y ejemplo resuelto, en Markdown) → **tandas** (`practice_sets` + `practice_items`, test o desarrollo, con pista y solución opcionales).
   - Lo genera Claude por MCP: `guardar_tipos_ejercicio`, `guardar_guia`, `crear_practica` y `resultados_practica`. Los esquemas compartidos están en `features/estudios/practice.ts`.
   - Gemini solo puede detectar los tipos de un tema (`detectExerciseTypes` en `ai.ts`, si `settings.ai.practica` está activo). Las guías y las tandas son solo de Claude: el usuario no quiere botones de Gemini en el tipo de ejercicio ni en la tanda.
-  - La app tiene botones "Pedir a Claude" que copian el mensaje que hay que pegarle (`CLAUDE_PROMPTS` en logic.ts).
+  - **«Pedir a Claude»** (spec 006, `AskClaude`): formulario con opciones y texto libre; monta el mensaje (`features/estudios/ask.ts`), lo copia y abre Claude con él escrito (`claude://` en ordenador, `claude.ai/new?q=` en iPad e iPhone). No se envía solo: automatizar claude.ai lo prohíben sus condiciones.
+  - Las 10 últimas peticiones de tipos, guías y tandas se guardan en `claude_requests` («Usados antes»). Ideas de proyecto sigue copiando el mensaje.
   - `PracticeLive` guarda cada respuesta al momento. Al terminar, con un 80 % o más (`PASS_RATIO`) el tipo pasa a dominado y se propone el siguiente (`nextExerciseType`). El tema sugiere su dominio según los tipos dominados (`suggestedMastery`).
 - **Figuras** (spec 004, `figures.ts` y `figure-input.ts`): Claude pone PNG en guías y tandas con `ver_pagina` + `guardar_figura_recorte` (recorte del boletín) o `guardar_figura_dibujo` (SVG convertido a PNG).
   - Tabla `study_figures`, archivos en `{user_id}/figuras/`; en el Markdown son `![desc](figura:<id>)` y `Markdown` recibe `figures` (id → URL firmada).
@@ -244,7 +246,7 @@ la pantalla sale ya con datos.
 
 - **Pantalla Hoy** (estilo 1): cabecera con Brote (abre el menú), fecha, sol/luna y campana con los no leídos; lo que dice Brote (lo siguiente del plan, las atrasadas o la cuenta atrás); la semana con puntos por área (enlaza al calendario); widgets (examen, racha, gym, contenido, hábitos); «Tu plan de hoy»; agenda; contenido; hábitos; freelance y objetivos.
 - **Plan de exámenes** (`study_tasks`, pestaña Estudios › Plan): tareas por día **sin horas**, cada una con tipo (`STUDY_TASK_KINDS`: estudiar, ejercicios, repasar, flashcards, simulacro, otro) y enlazada a su asignatura, tema o tipo de ejercicio.
-  - Lo crea Claude por MCP (`crear_plan_estudio`, con el prompt «Pedir el plan a Claude» de `CLAUDE_PROMPTS.plan`), o se añaden tareas a mano.
+  - Lo crea Claude por MCP (`crear_plan_estudio`, con «Pedir el plan a Claude»), o se añaden tareas a mano.
   - **Reorganizar lo atrasado** (`rescheduleOverdue` en logic.ts): cada tarea atrasada va al día con menos carga entre hoy y el día antes del examen de su asignatura (o la próxima semana si no hay examen).
   - Lo común a la app y al MCP está en `features/estudios/plan.ts`.
 - **Calendario global** (`/calendario`, `features/calendario/queries.ts`): `getCalendarItems(desde, hasta)` junta exámenes, tareas del plan, bloques de agenda, grabar/editar/publicar, entrenos, rutinas previstas, facturas que vencen y entregas de proyectos, con un área (`CALENDAR_AREAS`) cada uno. Lo usan la pantalla, la semana de Hoy y `ver_calendario`.

@@ -21,6 +21,8 @@ import { StartTimerButton, TimerCard } from "@/features/estudios/components/time
 import { StudyTracker } from "@/features/estudios/components/study-tracker";
 import { formatDuration } from "@/features/estudios/time";
 import { getSubjectTime } from "@/features/estudios/time-queries";
+import { getClaudeRequests } from "@/features/estudios/ask-queries";
+import { AskClaude } from "@/features/estudios/components/ask-claude";
 
 type Params = Promise<{ id: string }>;
 
@@ -49,10 +51,11 @@ async function Subject({ params }: { params: Params }) {
 async function SubjectView({ id }: { id: string }) {
   "use cache: private";
   screenCache();
-  const [{ userId, subject, coverUrl, generalFiles, topics, pct, fileCount, boletines, exams, nextExam }, settings, time] = await Promise.all([
+  const [{ userId, subject, coverUrl, generalFiles, topics, pct, fileCount, boletines, exams, nextExam }, settings, time, requests] = await Promise.all([
     getSubjectDetail(id),
     getSettings(),
     getSubjectTime(id),
+    getClaudeRequests(),
   ]);
   const ai = aiConfigured() ? settings.ai : null;
 
@@ -98,6 +101,11 @@ async function SubjectView({ id }: { id: string }) {
 
       <Columns>
       <div>
+      <Section title="Claude">
+        <p className="mb-3 text-[13px] text-muted">Pídele lo que quieras sobre esta asignatura.</p>
+        <AskClaude kind="subject" context={{ subject: subject.name, subjectId: subject.id }} label="Pedir a Claude" />
+      </Section>
+
       <Section title="Tiempo de estudio" aside={<Link href="/estudios/tiempo" className="text-[13px] font-bold text-acc">Ver todo</Link>}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm">
@@ -130,6 +138,7 @@ async function SubjectView({ id }: { id: string }) {
               ai={ai}
               seconds={time.byTopic.get(topic.id) ?? 0}
               canStart={!time.timer}
+              requests={requests}
             />
           ))}
         </div>

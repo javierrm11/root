@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { ActionButton } from "@/components/ui/action-button";
-import { CopyButton } from "@/components/ui/copy-button";
 import { Icon } from "@/components/ui/icon";
 import { InlineAdd } from "@/components/ui/inline-add";
 import { Chip } from "@/components/ui/primitives";
 import { EXERCISE_STATUS } from "@/lib/constants";
-import type { ExerciseType } from "@/lib/types";
+import type { ClaudeRequest, ExerciseType } from "@/lib/types";
 import { addExerciseType, setMastery } from "../actions";
 import { detectExerciseTypes } from "../ai";
-import { CLAUDE_PROMPTS, MAX_MASTERY, suggestedMastery } from "../logic";
+import { MAX_MASTERY, suggestedMastery } from "../logic";
 import { AiButton } from "./ai-button";
+import { AskClaude } from "./ask-claude";
 
 /** Detalle bajo el nombre de un tipo: cuántos hay en el boletín, cuáles y si tiene guía. */
 export const exerciseTypeMeta = (t: ExerciseType) =>
@@ -23,10 +23,12 @@ export function ExerciseTypes({
   topic,
   subjectName,
   gemini,
+  requests,
 }: {
   topic: { id: string; title: string; mastery: number; exerciseTypes: ExerciseType[] };
   subjectName: string;
   gemini: boolean;
+  requests: ClaudeRequest[];
 }) {
   const types = topic.exerciseTypes;
   const suggested = suggestedMastery(types.map((t) => t.status));
@@ -67,9 +69,11 @@ export function ExerciseTypes({
       )}
 
       <div className="flex flex-wrap gap-2">
-        <CopyButton
-          value={CLAUDE_PROMPTS.types({ subject: subjectName, topic: topic.title, topicId: topic.id })}
+        <AskClaude
+          kind="types"
+          context={{ subject: subjectName, topic: topic.title, topicId: topic.id }}
           label={types.length ? "Pedir más a Claude" : "Pedir a Claude"}
+          saved={requests}
         />
         {gemini && (
           <AiButton action={detectExerciseTypes.bind(null, topic.id)}>{types.length ? "Revisar con Gemini" : "Detectar con Gemini"}</AiButton>

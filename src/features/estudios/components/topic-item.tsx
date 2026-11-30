@@ -17,6 +17,7 @@ import { AiButton } from "./ai-button";
 import { ExerciseTypes } from "./exercise-types";
 import { formatDuration } from "../time";
 import { StartTimerButton } from "./time";
+import type { ClaudeRequest } from "@/lib/types";
 
 const ACCEPT_FILES = "application/pdf,image/*,.doc,.docx,.odt,.zip";
 
@@ -126,6 +127,7 @@ export function TopicItem({
   ai,
   seconds,
   canStart,
+  requests,
 }: {
   topic: TopicDetail;
   index: number;
@@ -139,6 +141,7 @@ export function TopicItem({
   seconds: number;
   /** Si no hay otro cronómetro en marcha. */
   canStart: boolean;
+  requests: ClaudeRequest[];
 }) {
   const status = topicStatus(topic.mastery, topic.files.length > 0);
   const done = topic.contents.filter((c) => c.done).length;
@@ -196,7 +199,7 @@ export function TopicItem({
         )}
 
         <SubHeading>Tipos de ejercicio</SubHeading>
-        <ExerciseTypes topic={topic} subjectName={subjectName} gemini={Boolean(ai?.practica)} />
+        <ExerciseTypes topic={topic} subjectName={subjectName} gemini={Boolean(ai?.practica)} requests={requests} />
 
         <SubHeading>Contenidos a estudiar</SubHeading>
         <div>

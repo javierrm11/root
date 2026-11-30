@@ -2,15 +2,15 @@ import { Suspense } from "react";
 import { screenCache } from "@/lib/cache";
 import { PageHeader } from "@/components/layout/page-header";
 import { ButtonLink } from "@/components/ui/button";
-import { CopyButton } from "@/components/ui/copy-button";
 import { Markdown } from "@/components/ui/markdown";
 import { Skeleton } from "@/components/ui/primitives";
 import { PRACTICE_MODES } from "@/lib/constants";
 import { PracticeLive, type LiveItem } from "@/features/estudios/components/practice-live";
-import { CLAUDE_PROMPTS } from "@/features/estudios/logic";
 import { getPracticeView } from "@/features/estudios/queries";
 import { StudyTracker } from "@/features/estudios/components/study-tracker";
 import { getSubjectTime } from "@/features/estudios/time-queries";
+import { getClaudeRequests } from "@/features/estudios/ask-queries";
+import { AskClaude } from "@/features/estudios/components/ask-claude";
 
 export const metadata = { title: "Práctica" };
 
@@ -33,7 +33,7 @@ async function PracticeView({ id }: { id: string }) {
   "use cache: private";
   screenCache();
   const { set, items, type, topic, next, figures } = await getPracticeView(id);
-  const time = await getSubjectTime(topic.subjectId);
+  const [time, requests] = await Promise.all([getSubjectTime(topic.subjectId), getClaudeRequests()]);
   const md = (text: string) => <Markdown figures={figures}>{text}</Markdown>;
   const ctx = { subject: topic.subjectName, topic: topic.title, topicId: topic.id, typeId: type.id, typeName: type.name };
   const typeHref = `/estudios/ejercicio/${type.id}`;
@@ -53,7 +53,7 @@ async function PracticeView({ id }: { id: string }) {
 
   const anotherSet = (
     <div className="flex flex-wrap gap-2">
-      <CopyButton value={CLAUDE_PROMPTS.practice(ctx, set.mode)} label="Pedir otra tanda a Claude" variant="primary" />
+      <AskClaude kind="practice" context={ctx} label="Pedir otra tanda a Claude" variant="primary" defaults={{ modalidad: set.mode }} saved={requests} />
     </div>
   );
   const outcome = {

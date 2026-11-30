@@ -171,7 +171,21 @@ export const MCP_TOOLS: ToolDef[] = [
       "Método de estudio, paso 1: guarda los tipos de ejercicio de un tema tras leer su boletín (los que se resuelven con el mismo método). " +
       "Si ya existe uno con el mismo nombre, lo actualiza. Devuelve los ids.",
     input: z.object({ topic_id: id, tipos: z.array(ExerciseTypeInput).min(1).max(20) }),
-    run: ({ topic_id, tipos }) => saveExerciseTypes(topic_id, tipos),
+    run: async ({ topic_id, tipos }) => {
+      const result = await saveExerciseTypes(topic_id, tipos);
+      if (result && "error" in result) return result;
+      const { supabase } = await requireUser();
+      const { data: topic } = await supabase.from("topics").select("title, subject_id").eq("id", topic_id).maybeSingle();
+      if (topic) {
+        await notify(supabase, {
+          kind: "claude",
+          title: `Claude ha separado los ejercicios de «${topic.title}»`,
+          body: `${plural(tipos.length, "tipo")} de ejercicio, listos en la asignatura.`,
+          url: `/estudios/asignatura/${topic.subject_id}`,
+        });
+      }
+      return result;
+    },
   }),
   tool({
     name: "guardar_guia",
@@ -179,7 +193,21 @@ export const MCP_TOOLS: ToolDef[] = [
       "Método de estudio, paso 2: guarda la explicación de un tipo de ejercicio en Markdown (fórmulas en LaTeX con $…$): " +
       "un poco de teoría (## Teoría), los pasos para resolverlo (## Pasos) y un ejemplo resuelto (## Ejemplo resuelto). Sustituye la anterior.",
     input: z.object({ exercise_type_id: id, guia: z.string().min(1) }),
-    run: ({ exercise_type_id, guia }) => saveGuide(exercise_type_id, guia),
+    run: async ({ exercise_type_id, guia }) => {
+      const result = await saveGuide(exercise_type_id, guia);
+      if (result?.error) return result;
+      const { supabase } = await requireUser();
+      const { data: type } = await supabase.from("exercise_types").select("name").eq("id", exercise_type_id).maybeSingle();
+      if (type) {
+        await notify(supabase, {
+          kind: "claude",
+          title: `Claude te ha explicado «${type.name}»`,
+          body: "La guía ya está en el tipo de ejercicio.",
+          url: `/estudios/ejercicio/${exercise_type_id}`,
+        });
+      }
+      return { mensaje: "Guía guardada y avisado al móvil." };
+    },
   }),
   tool({
     name: "crear_practica",

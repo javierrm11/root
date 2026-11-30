@@ -1,7 +1,7 @@
 // Esquemas zod y herramientas MCP: módulos con `server-only` (usa el stub de vitest).
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { CLAUDE_PROMPTS } from "@/features/estudios/logic";
+import { buildPrompt } from "@/features/estudios/ask";
 import { StudyTaskInput } from "@/features/estudios/plan";
 import { ExerciseTypeInput, PracticeItemInput } from "@/features/estudios/practice";
 import { MCP_TOOLS } from "@/features/mcp/tools";
@@ -20,12 +20,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
 
   it("las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
     const ctx = { subject: "Álgebra", topic: "Tema 1", topicId: "t", typeId: "x", typeName: "Tipo" };
-    const prompts = [
-      CLAUDE_PROMPTS.plan(),
-      CLAUDE_PROMPTS.types(ctx),
-      CLAUDE_PROMPTS.guide(ctx),
-      CLAUDE_PROMPTS.practice(ctx, "test"),
-    ].join(" ");
+    const prompts = (["plan", "types", "guide", "practice"] as const).map((kind) => buildPrompt(kind, ctx)).join(" ");
     const cited = new Set(prompts.match(/\b[a-z]+(?:_[a-z]+)+\b/g)?.filter((n) => !n.endsWith("_id")));
     const names = new Set(MCP_TOOLS.map((t) => t.name));
     expect([...cited].sort()).toEqual(
@@ -38,6 +33,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "guardar_tipos_ejercicio",
         "leer_archivo",
         "resultados_practica",
+        "tiempo_estudio",
         "ver_calendario",
         "ver_pagina",
       ],

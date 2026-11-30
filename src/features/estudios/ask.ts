@@ -1,0 +1,136 @@
+// «Pedir a Claude» en Estudios: qué se puede elegir, el mensaje que se monta y el enlace que abre Claude.
+// Puro (se usa en el navegador y en el servidor). Los mensajes nombran las herramientas del MCP de root.
+import { z } from "zod";
+import { formatShortDay } from "@/lib/dates";
+import { plural } from "@/lib/format";
+
+export type AskKind = "types" | "guide" | "practice" | "plan" | "subject";
+/** Dónde se pide: nombres e ids que van en el mensaje (no se guardan con la petición). */
+export type AskContext = { subject?: string; subjectId?: string; topic?: string; topicId?: string; typeName?: string; typeId?: string };
+
+/** Peticiones que se guardan para repetirlas: las de tipos de ejercicio y las de tandas. */
+export const SAVED_KINDS = ["types", "guide", "practice"] as const;
+export type SavedKind = (typeof SAVED_KINDS)[number];
+export const isSavedKind = (kind: AskKind): kind is SavedKind => (SAVED_KINDS as readonly string[]).includes(kind);
+export const SAVED_LIMIT = 10;
+
+/** Tope del texto libre: el enlace de Claude admite unas 14 000 letras en total. */
+export const MAX_EXTRA = 4000;
+export const MAX_MESSAGE = 14_000;
+
+export type AskField = { name: string; label: string; default: string } & (
+  | { type: "select"; options: Array<{ value: string; label: string }> }
+  | { type: "text"; placeholder: string }
+  | { type: "date" }
+);
+
+const select = (name: string, label: string, fallback: string, options: Record<string, string>): AskField => ({
+  type: "select",
+  name,
+  label,
+  default: fallback,
+  options: Object.entries(options).map(([value, text]) => ({ value, label: text })),
+});
+
+const FIGURES_FIELD = select("figuras", "Figuras", "si", { si: "Con figuras si hacen falta", no: "Sin figuras" });
+
+export const ASK_FIELDS: Record<AskKind, AskField[]> = {
+  types: [{ type: "text", name: "ejercicios", label: "Qué mirar (opcional)", default: "", placeholder: "Boletín 3, ejercicios 1 a 10" }],
+  guide: [
+    select("nivel", "Cómo de explicada", "normal", { resumida: "Resumida", normal: "Normal", detallada: "Muy explicada" }),
+    select("ejemplos", "Ejemplos resueltos", "1", { "1": "1", "2": "2", "3": "3" }),
+    FIGURES_FIELD,
+  ],
+  practice: [
+    select("modalidad", "Modalidad", "test", { test: "Test", desarrollo: "Desarrollo" }),
+    select("cantidad", "Cuántos ejercicios", "5", Object.fromEntries(Array.from({ length: 15 }, (_, i) => [String(i + 1), String(i + 1)]))),
+    select("dificultad", "Dificultad", "normal", { facil: "Fácil", normal: "Normal", dificil: "Difícil", examen: "Como en el examen" }),
+    select("fallos", "Mis fallos", "si", { si: "Centrarse en lo que he fallado", no: "Un poco de todo" }),
+    FIGURES_FIELD,
+  ],
+  plan: [
+    { type: "date", name: "desde", label: "Desde qué día (opcional)", default: "" },
+    select("descanso", "Días libres", "ninguno", { ninguno: "Ninguno", domingos: "Los domingos", finde: "Fines de semana" }),
+    select("carga", "Carga por día", "normal", { suave: "Suave", normal: "Normal", intensa: "Intensa" }),
+  ],
+  subject: [],
+};
+
+export type AskValues = Record<string, string>;
+
+/** Valores válidos para ese tipo de petición: lo desconocido se cambia por el valor por defecto. */
+export function cleanValues(kind: AskKind, values: AskValues = {}): AskValues {
+  return Object.fromEntries(
+    ASK_FIELDS[kind].map((field) => {
+      const value = (values[field.name] ?? field.default).trim().slice(0, 300);
+      const valid = field.type !== "select" || field.options.some((o) => o.value === value);
+      return [field.name, valid ? value : field.default];
+    }),
+  );
+}
+
+const LEVEL = {
+  resumida: "Hazla resumida y directa.",
+  normal: "Quiero un poco de teoría, los pasos para resolverlo y un ejemplo resuelto.",
+  detallada: "Explícalo muy despacio, paso a paso y sin dar nada por sabido.",
+};
+const DIFFICULTY = { facil: "fáciles", normal: "de dificultad normal", dificil: "difíciles", examen: "del nivel del examen" };
+const REST = { ninguno: "", domingos: " Deja libres los domingos.", finde: " Deja libres los fines de semana." };
+const LOAD = { suave: " Con una carga suave cada día.", normal: "", intensa: " Con una carga intensa cada día." };
+const FIGURES =
+  " Si hay alguna figura (grafo, árbol, gráfica, esquema…), ponla: recórtala del boletín con ver_pagina y guardar_figura_recorte, o dibújala con guardar_figura_dibujo, y pega el texto que te devuelva.";
+
+/** El mensaje que se le manda a Claude. */
+export function buildPrompt(kind: AskKind, context: AskContext, values: AskValues = {}, extra = "") {
+  const v = cleanValues(kind, values);
+  const c = context;
+  const topic = `del tema «${c.topic}» de ${c.subject}`;
+  const figures = v.figuras === "si" ? FIGURES : "";
+  const base: Record<AskKind, () => string> = {
+    types: () =>
+      `Con root: lee los boletines ${topic} (topic_id ${c.topicId}) con leer_archivo y dime cuántos tipos de ejercicio hay y cuáles (con los números de ejercicio de cada uno).${v.ejercicios ? ` Mira sobre todo: ${v.ejercicios}.` : ""} Después guárdalos con guardar_tipos_ejercicio.`,
+    guide: () =>
+      `Con root: explícame cómo resolver los ejercicios de tipo «${c.typeName}» ${topic} (exercise_type_id ${c.typeId}). Lee la teoría y el boletín con leer_archivo. ${LEVEL[v.nivel as keyof typeof LEVEL]} Pon ${plural(Number(v.ejemplos), "ejemplo resuelto", "ejemplos resueltos")}. Guárdalo con guardar_guia.${figures}`,
+    practice: () =>
+      `Con root: hazme una tanda de ${plural(Number(v.cantidad), "ejercicio")} ${v.modalidad === "test" ? "tipo test" : "de desarrollo"}, ${DIFFICULTY[v.dificultad as keyof typeof DIFFICULTY]}, del tipo «${c.typeName}» ${topic} (exercise_type_id ${c.typeId}), con pista y solución paso a paso.${v.fallos === "si" ? " Mira antes resultados_practica para centrarte en lo que he fallado." : ""} Guárdala con crear_practica.${figures}`,
+    plan: () =>
+      `Con root: mira mis asignaturas, temas, dominio, tipos de ejercicio y exámenes (y ver_calendario para ver lo que ya tengo, y tiempo_estudio para ver cuánto he estudiado), y hazme un plan día a día hasta cada examen, sin horas${v.desde ? `, empezando el ${formatShortDay(v.desde)} (${v.desde})` : ""}. Cada día: qué tema estudiar, qué ejercicios del boletín hacer y qué repasar, con un simulacro antes de cada examen y días de repaso al final.${REST[v.descanso as keyof typeof REST]}${LOAD[v.carga as keyof typeof LOAD]} Guárdalo con crear_plan_estudio.`,
+    subject: () => `Con root: sobre mi asignatura ${c.subject} (subject_id ${c.subjectId}). Mírala con la herramienta asignatura.`,
+  };
+  const more = extra.trim().slice(0, MAX_EXTRA);
+  return more ? `${base[kind]()} ${kind === "subject" ? "Lo que necesito:" : "Además:"} ${more}` : base[kind]();
+}
+
+/** Resumen corto de una petición guardada: «Test · 10 · Difícil · lo de la pila». */
+export function describeRequest(kind: AskKind, values: AskValues, extra: string) {
+  const v = cleanValues(kind, values);
+  const parts = ASK_FIELDS[kind].flatMap((field) => {
+    const value = v[field.name];
+    if (field.type !== "select") return value ? [value] : [];
+    // Se omite lo que está por defecto, salvo la modalidad y la cantidad, que identifican la tanda.
+    if (value === field.default && !["modalidad", "cantidad", "nivel"].includes(field.name)) return [];
+    const label = field.options.find((o) => o.value === value)!.label;
+    if (field.name === "cantidad") return [plural(Number(value), "ejercicio")];
+    if (field.name === "ejemplos") return [plural(Number(value), "ejemplo")];
+    return [label];
+  });
+  return [...parts, extra.trim()].filter(Boolean).join(" · ") || "Como siempre";
+}
+
+export type Device = "desktop" | "mobile";
+
+/** El iPad se identifica como un Mac: se distingue porque es táctil. */
+export function deviceOf(userAgent: string, touchPoints: number): Device {
+  if (/iPhone|iPad|iPod|Android/i.test(userAgent) || (/Macintosh/i.test(userAgent) && touchPoints > 1)) return "mobile";
+  return "desktop";
+}
+
+/** En ordenador abre Claude de escritorio; en iPad e iPhone, claude.ai. En los dos con el mensaje escrito. */
+export const claudeUrl = (message: string, device: Device) =>
+  `${device === "desktop" ? "claude://claude.ai/new" : "https://claude.ai/new"}?q=${encodeURIComponent(message.slice(0, MAX_MESSAGE))}`;
+
+export const SaveRequestInput = z.object({
+  kind: z.enum(SAVED_KINDS),
+  options: z.record(z.string(), z.string()),
+  extra: z.string().max(MAX_EXTRA),
+});

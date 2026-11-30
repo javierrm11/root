@@ -27,6 +27,7 @@ const DELETABLE = [
   "practice_sets",
   "study_tasks",
   "study_sessions",
+  "claude_requests",
   "notifications",
 ] as const;
 export type DeletableTable = (typeof DELETABLE)[number];

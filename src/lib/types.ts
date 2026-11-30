@@ -319,6 +319,13 @@ export type PracticeItem = Owned & {
 };
 
 // ─── Fase 7 · Plan de exámenes y avisos ─────────────────────────────
+export type ClaudeRequest = Owned & {
+  kind: "types" | "guide" | "practice";
+  options: Record<string, string>;
+  extra: string;
+  used_at: string;
+};
+
 export type StudySession = Owned & {
   subject_id: string;
   topic_id: string | null;

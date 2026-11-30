@@ -3,7 +3,6 @@ import { screenCache } from "@/lib/cache";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActionButton } from "@/components/ui/action-button";
-import { CopyButton } from "@/components/ui/copy-button";
 import { Icon } from "@/components/ui/icon";
 import { Markdown } from "@/components/ui/markdown";
 import { Chip, Columns, EmptyState, Row, RowList, Section, Skeleton } from "@/components/ui/primitives";
@@ -14,10 +13,12 @@ import { plural } from "@/lib/format";
 import { deleteRow } from "@/features/common/actions";
 import { deleteExerciseType, setExerciseStatus } from "@/features/estudios/actions";
 import { exerciseTypeMeta } from "@/features/estudios/components/exercise-types";
-import { CLAUDE_PROMPTS, passed } from "@/features/estudios/logic";
+import { passed } from "@/features/estudios/logic";
 import { getExerciseTypeView } from "@/features/estudios/queries";
 import { StudyTracker } from "@/features/estudios/components/study-tracker";
 import { getSubjectTime } from "@/features/estudios/time-queries";
+import { getClaudeRequests } from "@/features/estudios/ask-queries";
+import { AskClaude } from "@/features/estudios/components/ask-claude";
 
 export const metadata = { title: "Tipo de ejercicio" };
 
@@ -40,7 +41,7 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
   "use cache: private";
   screenCache();
   const { type, topic, sets, next, figures } = await getExerciseTypeView(id);
-  const time = await getSubjectTime(topic.subjectId);
+  const [time, requests] = await Promise.all([getSubjectTime(topic.subjectId), getClaudeRequests()]);
   const ctx = { subject: topic.subjectName, topic: topic.title, topicId: topic.id, typeId: type.id, typeName: type.name };
 
   return (
@@ -79,7 +80,7 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
           </EmptyState>
         )}
         <div className="mt-4 flex flex-wrap gap-2">
-          <CopyButton value={CLAUDE_PROMPTS.guide(ctx)} label={type.guide ? "Pedir otra a Claude" : "Pedir a Claude"} />
+          <AskClaude kind="guide" context={ctx} label={type.guide ? "Pedir otra a Claude" : "Pedir a Claude"} saved={requests} />
         </div>
       </Section>
 
@@ -94,7 +95,7 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
                     <span className="block text-[13px] text-muted">{PRACTICE_MODES[mode].short}</span>
                   </span>
                   <span className="flex flex-wrap gap-2">
-                    <CopyButton value={CLAUDE_PROMPTS.practice(ctx, mode)} label="Pedir a Claude" />
+                    <AskClaude kind="practice" context={ctx} label="Pedir a Claude" defaults={{ modalidad: mode }} saved={requests} />
                   </span>
                 </div>
               ))}

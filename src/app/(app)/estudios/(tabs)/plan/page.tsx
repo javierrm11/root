@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { screenCache } from "@/lib/cache";
 import { ActionButton } from "@/components/ui/action-button";
-import { CopyButton } from "@/components/ui/copy-button";
 import { Icon } from "@/components/ui/icon";
 import { EmptyState, LinkPills, ProgressBar, Section, Skeleton } from "@/components/ui/primitives";
 import { EXAM_KINDS } from "@/lib/constants";
@@ -9,8 +8,8 @@ import { capitalize, countdown, formatDay, formatLongDay } from "@/lib/dates";
 import { plural } from "@/lib/format";
 import { reorganizeOverdue } from "@/features/estudios/actions";
 import { AddStudyTaskSheet, StudyTaskRow } from "@/features/estudios/components/plan";
-import { CLAUDE_PROMPTS } from "@/features/estudios/logic";
 import { getStudyPlan } from "@/features/estudios/queries";
+import { AskClaude } from "@/features/estudios/components/ask-claude";
 
 export const metadata = { title: "Plan de exámenes" };
 
@@ -59,7 +58,7 @@ async function PlanView({ ver }: { ver?: string }) {
             Claude mira tus temas, tu dominio y las fechas de examen, y te reparte el estudio día a día: qué tema, qué ejercicios y qué repasar.
           </EmptyState>
           <div className="flex flex-wrap gap-2">
-            <CopyButton value={CLAUDE_PROMPTS.plan()} label="Pedir el plan a Claude" variant="primary" />
+            <AskClaude kind="plan" context={{}} label="Pedir el plan a Claude" variant="primary" />
             <AddStudyTaskSheet today={plan.today} subjects={plan.subjects} />
           </div>
         </Section>
@@ -67,7 +66,7 @@ async function PlanView({ ver }: { ver?: string }) {
         <>
           <LinkPills items={Object.entries(RANGES).map(([key, label]) => ({ href: `?ver=${key}`, label, active: key === range }))} />
           <div className="mb-3.5 flex flex-wrap gap-2">
-            <CopyButton value={CLAUDE_PROMPTS.plan()} label="Rehacer con Claude" />
+            <AskClaude kind="plan" context={{}} label="Rehacer con Claude" />
             <AddStudyTaskSheet today={plan.today} subjects={plan.subjects} />
           </div>
 
