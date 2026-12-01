@@ -15,4 +15,4 @@ Orden: 002 → 003 → 001 (D-008).
 
 | Fix | Fase | Siguiente paso |
 |-----|------|----------------|
-| Brote cambia de color con la paleta (`specs/fixes/2026-12-01-brote-color-paleta.md`) | en `fix/brote-color-paleta`: revisión aprobada, sin push; tests bloqueados | Verlo en la app, liberar el candado, fusionar en `main` y subir |
+| Brote cambia de color con la paleta (`specs/fixes/2026-12-01-brote-color-paleta.md`) | hecha: en `main`; lint, tipos y unit en verde en local; integración y e2e sin ejecutar (D-020) | Ver Brote en el iPhone con varias paletas (Bosque, Rosa y Ciruela) |
