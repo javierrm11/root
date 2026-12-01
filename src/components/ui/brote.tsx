@@ -4,11 +4,19 @@
 export type BroteMood = "feliz" | "celebra" | "piensa";
 
 const INK = "#1F2430";
-const LEAF = "#5DBB63";
-const LEAF_DARK = "#3E9A4A";
-const BODY = "#8FD694";
 
-export function Brote({ size = 48, mood = "feliz", label }: { size?: number; mood?: BroteMood; label?: string }) {
+type BroteColors = { body: string; leaf: string; leafDark: string };
+
+// Del acento de la paleta activa. El cuerpo lleva más blanco para que la cara se vea.
+const THEME_COLORS: BroteColors = {
+  body: "color-mix(in srgb, var(--accent) 45%, white)",
+  leaf: "color-mix(in srgb, var(--accent) 75%, white)",
+  leafDark: "var(--accent)",
+};
+
+type BroteProps = { size?: number; mood?: BroteMood; label?: string; colors?: BroteColors };
+
+export function Brote({ size = 48, mood = "feliz", label, colors = THEME_COLORS }: BroteProps) {
   const eyes =
     mood === "celebra" ? (
       <>
@@ -42,10 +50,10 @@ export function Brote({ size = 48, mood = "feliz", label }: { size?: number; moo
       aria-hidden={label ? undefined : true}
       style={{ flexShrink: 0 }}
     >
-      <path d="M60 34 C 50 12, 26 10, 24 28 C 36 36, 50 37, 60 34 Z" fill={LEAF} />
-      <path d="M60 34 C 70 10, 96 10, 96 28 C 84 37, 70 37, 60 34 Z" fill={LEAF_DARK} />
-      <path d="M60 34 L60 44" stroke={LEAF_DARK} strokeWidth="4" strokeLinecap="round" />
-      <path d="M60 42 C 88 42, 102 62, 100 82 C 98 104, 80 114, 60 114 C 40 114, 22 104, 20 82 C 18 62, 32 42, 60 42 Z" fill={BODY} />
+      <path d="M60 34 C 50 12, 26 10, 24 28 C 36 36, 50 37, 60 34 Z" style={{ fill: colors.leaf }} />
+      <path d="M60 34 C 70 10, 96 10, 96 28 C 84 37, 70 37, 60 34 Z" style={{ fill: colors.leafDark }} />
+      <path d="M60 34 L60 44" style={{ stroke: colors.leafDark }} strokeWidth="4" strokeLinecap="round" />
+      <path d="M60 42 C 88 42, 102 62, 100 82 C 98 104, 80 114, 60 114 C 40 114, 22 104, 20 82 C 18 62, 32 42, 60 42 Z" style={{ fill: colors.body }} />
       <ellipse cx="44" cy="58" rx="9" ry="5" fill="#FFFFFF" opacity="0.35" />
       {eyes}
       <ellipse cx="38" cy="88" rx="6.5" ry="3.8" fill="#FF8FA3" opacity="0.75" />
@@ -59,8 +67,8 @@ export function Brote({ size = 48, mood = "feliz", label }: { size?: number; moo
       )}
       {mood === "piensa" && (
         <>
-          <circle cx="102" cy="30" r="4" fill={LEAF} />
-          <circle cx="110" cy="18" r="6" fill={LEAF} />
+          <circle cx="102" cy="30" r="4" style={{ fill: colors.leaf }} />
+          <circle cx="110" cy="18" r="6" style={{ fill: colors.leaf }} />
         </>
       )}
     </svg>
