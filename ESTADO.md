@@ -10,3 +10,9 @@ Orden: 002 → 003 → 001 (D-008).
 | 004 | Imágenes de Claude en guías y ejercicios (+ tema rosa) | hecha: en `main`, CI completo en verde | Reconectar el conector y probar una figura en producción |
 | 005 | Registro y métricas del tiempo de estudio | en `main`; integración y e2e sin ejecutar (D-020) | Probarlo en el iPhone |
 | 006 | Pedir a Claude con formulario, abrirlo y reutilizar peticiones | en `main`; integración y e2e sin ejecutar (D-020) | Probar el botón en Windows y iPad |
+
+## Fixes
+
+| Fix | Fase | Siguiente paso |
+|-----|------|----------------|
+| Brote cambia de color con la paleta (`specs/fixes/2026-12-01-brote-color-paleta.md`) | en `fix/brote-color-paleta`: revisión aprobada, sin push; tests bloqueados | Verlo en la app, liberar el candado, fusionar en `main` y subir |
