@@ -5,7 +5,7 @@ import { groupBy } from "@/lib/collections";
 import { addDays, formatShortDay, todayISO, weekStart, weekdayMonday } from "@/lib/dates";
 import { signPaths } from "@/lib/storage";
 import { must, requireUser } from "@/lib/supabase/server";
-import type { BodyMetric, Exercise, ProgressPhoto, Routine, RoutineExercise, Workout, WorkoutSet } from "@/lib/types";
+import type { BodyMetric, Exercise, ProgressPhoto, Routine, RoutineExercise, RoutineSet, Workout, WorkoutSet } from "@/lib/types";
 import { bestSet, formatSet } from "./logic";
 
 const HISTORY_DAYS = 180;
@@ -14,10 +14,11 @@ const HISTORY_DAYS = 180;
 const loadGym = cache(async () => {
   const { supabase, userId } = await requireUser();
   const today = todayISO();
-  const [exercises, routines, routineItems, workouts] = await Promise.all([
+  const [exercises, routines, routineItems, routineSets, workouts] = await Promise.all([
     supabase.from("exercises").select("*").order("name").then(must<Exercise[]>),
     supabase.from("routines").select("*").order("created_at").then(must<Routine[]>),
     supabase.from("routine_exercises").select("*").order("position").then(must<RoutineExercise[]>),
+    supabase.from("routine_sets").select("*").order("set_no").then(must<RoutineSet[]>),
     supabase.from("workouts").select("*").gte("day", addDays(today, -HISTORY_DAYS)).order("day", { ascending: false }).then(must<Workout[]>),
   ]);
   const sets = workouts.length
@@ -25,13 +26,14 @@ const loadGym = cache(async () => {
     : [];
   const exerciseName = (id: string) => exercises.find((e) => e.id === id)?.name ?? "Ejercicio";
   const itemsBy = groupBy(routineItems, (i) => i.routine_id);
+  const planBy = groupBy(routineSets, (s) => s.routine_exercise_id);
   return {
     supabase,
     userId,
     today,
     exercises,
     exerciseName,
-    routines: routines.map((r) => ({ ...r, items: (itemsBy.get(r.id) ?? []).map((i) => ({ ...i, name: exerciseName(i.exercise_id) })) })),
+    routines: routines.map((r) => ({ ...r, items: (itemsBy.get(r.id) ?? []).map((i) => ({ ...i, name: exerciseName(i.exercise_id), planSets: planBy.get(i.id) ?? [] })) })),
     workouts,
     setsByWorkout: groupBy(sets, (s) => s.workout_id),
     setsByExercise: groupBy(sets, (s) => s.exercise_id),
@@ -116,7 +118,7 @@ export async function getProgress(exerciseId?: string) {
         const end = addDays(start, 7);
         const inWeek = (setsByExercise.get(selected.id) ?? []).filter((s) => {
           const day = dayOf.get(s.workout_id);
-          return s.done && day && day >= start && day < end;
+          return s.done && s.kind !== "calentamiento" && day && day >= start && day < end;
         });
         const top = Math.max(0, ...inWeek.map((s) => Number(s.weight_kg ?? 0)));
         return { label: i === 7 ? "Esta" : formatShortDay(start).split(" ")[0], value: top, start };
@@ -167,7 +169,7 @@ export async function getBody() {
 /** Mejor peso levantado en un ejercicio (para objetivos). */
 export async function exerciseRecord(exerciseId: string) {
   const { setsByExercise } = await loadGym();
-  return Math.max(0, ...(setsByExercise.get(exerciseId) ?? []).filter((s) => s.done).map((s) => Number(s.weight_kg ?? 0)));
+  return Math.max(0, ...(setsByExercise.get(exerciseId) ?? []).filter((s) => s.done && s.kind !== "calentamiento").map((s) => Number(s.weight_kg ?? 0)));
 }
 
 export async function getExercises() {

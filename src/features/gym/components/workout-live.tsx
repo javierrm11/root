@@ -5,13 +5,14 @@ import { ActionButton } from "@/components/ui/action-button";
 import { Icon } from "@/components/ui/icon";
 import { ProgressBar } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
+import { SET_KINDS, type SetKind } from "@/lib/constants";
 import type { WorkoutSet } from "@/lib/types";
 import { useRefreshOnLeave } from "@/lib/use-refresh-on-leave";
-import { addSet, saveSet } from "../actions";
+import { addSet, deleteSet, saveSet } from "../actions";
 
 type LiveSet = WorkoutSet & { prev: string };
 type LiveExercise = { exerciseId: string; name: string; sets: LiveSet[] };
-type SetState = { weight: string; reps: string; done: boolean };
+type SetState = { weight: string; reps: string; done: boolean; kind: SetKind };
 
 const toNumber = (value: string) => {
   const n = Number(value.replace(",", "."));
@@ -25,13 +26,13 @@ export function WorkoutLive({ workoutId, exercises }: { workoutId: string; exerc
   const [, startTransition] = useTransition();
   const markChanged = useRefreshOnLeave();
   const current = (set: LiveSet): SetState =>
-    edits[set.id] ?? { weight: set.weight_kg?.toString() ?? "", reps: set.reps?.toString() ?? "", done: set.done };
+    edits[set.id] ?? { weight: set.weight_kg?.toString() ?? "", reps: set.reps?.toString() ?? "", done: set.done, kind: set.kind };
   const all = exercises.flatMap((e) => e.sets).map(current);
   const done = all.filter((s) => s.done).length;
 
   const persist = (id: string, next: SetState) =>
     startTransition(async () => {
-      await saveSet(id, toNumber(next.weight), toNumber(next.reps), next.done);
+      await saveSet(id, toNumber(next.weight), toNumber(next.reps), next.done, next.kind);
       markChanged();
     });
 
@@ -56,19 +57,33 @@ export function WorkoutLive({ workoutId, exercises }: { workoutId: string; exerc
       {exercises.map((exercise) => (
         <section key={exercise.exerciseId} className="border-t border-line py-4 first:border-t-0">
           <h2 className="mb-2 text-[15px] font-semibold">{exercise.name}</h2>
-          <div className="grid grid-cols-[28px_minmax(0,1fr)_64px_52px_40px] items-center gap-2 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
+          <div className="grid grid-cols-[32px_minmax(0,1fr)_64px_52px_40px_32px] items-center gap-2 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
             <span>Serie</span>
             <span>Anterior</span>
             <span>Kg</span>
             <span>Reps</span>
             <span />
+            <span />
           </div>
           {exercise.sets.map((set) => {
             const s = current(set);
             return (
-              <div key={set.id} className="grid min-h-12 grid-cols-[28px_minmax(0,1fr)_64px_52px_40px] items-center gap-2 border-t border-line">
-                <span className="font-mono text-[13px] text-muted">{set.set_no}</span>
-                <span className="font-mono text-[13px] text-muted">{set.prev}</span>
+              <div key={set.id} className="grid min-h-12 grid-cols-[32px_minmax(0,1fr)_64px_52px_40px_32px] items-center gap-2 border-t border-line">
+                <button
+                  type="button"
+                  aria-label={`Serie ${set.set_no}: ${SET_KINDS[s.kind].label.toLowerCase()}. Tocar para cambiar el tipo`}
+                  onClick={() => update(set, { kind: s.kind === "calentamiento" ? "normal" : "calentamiento" }, true)}
+                  className={cn(
+                    "grid size-8 place-items-center rounded-lg font-mono text-[13px]",
+                    s.kind === "calentamiento" ? "tinted tone-work font-bold" : "text-muted",
+                  )}
+                >
+                  {s.kind === "calentamiento" ? "C" : set.set_no}
+                </button>
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-mono text-[13px] text-muted">{set.prev}</span>
+                  {set.target_reps && <span className="truncate text-[11px] font-semibold text-muted">Obj. {set.target_reps}</span>}
+                </span>
                 <input
                   aria-label={`Kilos, serie ${set.set_no}`}
                   inputMode="decimal"
@@ -97,6 +112,14 @@ export function WorkoutLive({ workoutId, exercises }: { workoutId: string; exerc
                 >
                   <Icon name="check" size={16} />
                 </button>
+                <ActionButton
+                  action={() => deleteSet(set.id)}
+                  confirm={s.done ? "¿Quitar esta serie ya hecha?" : undefined}
+                  label={`Quitar serie ${set.set_no}`}
+                  className="grid size-8 place-items-center text-muted"
+                >
+                  <Icon name="x" size={15} />
+                </ActionButton>
               </div>
             );
           })}

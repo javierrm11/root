@@ -25,6 +25,7 @@ const PAIRS: Record<string, readonly string[]> = {
   exercise_status: C.keysOf(C.EXERCISE_STATUS),
   practice_mode: C.keysOf(C.PRACTICE_MODES),
   study_task_kind: C.keysOf(C.STUDY_TASK_KINDS),
+  set_kind: C.keysOf(C.SET_KINDS),
 };
 /** Enums internos que no tienen catálogo en la app (no se eligen en ninguna pantalla). */
 const INTERNAL = new Set(["file_text_source"]);

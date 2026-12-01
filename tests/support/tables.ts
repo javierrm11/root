@@ -42,6 +42,7 @@ export const MINIMAL_ROWS: Record<string, RowFactory> = {
   exercises: async () => ({ name: `Sentadilla ${uid()}` }),
   routines: async () => ({ name: "Pierna" }),
   routine_exercises: async (db) => ({ routine_id: await parent("routines")(db), exercise_id: await parent("exercises")(db) }),
+  routine_sets: async (db) => ({ routine_exercise_id: await parent("routine_exercises")(db), set_no: 1 }),
   workouts: async () => ({ day: DAY }),
   workout_sets: async (db) => ({ workout_id: await parent("workouts")(db), exercise_id: await parent("exercises")(db), set_no: 1 }),
   body_metrics: async () => ({ day: DAY }),

@@ -162,6 +162,12 @@ export const PHOTO_ANGLES = catalog({
   espalda: { label: "Espalda" },
 });
 
+/** Tipo de serie. El calentamiento no cuenta para récords, progreso ni objetivos. */
+export const SET_KINDS = catalog({
+  normal: { label: "Normal" },
+  calentamiento: { label: "Calentamiento", tone: "work" },
+});
+
 /** De dónde sale el progreso de cada objetivo (se calcula solo, salvo "manual"). */
 export const GOAL_METRICS = catalog({
   manual: { label: "Lo actualizo a mano", tone: "mut" },
@@ -224,6 +230,7 @@ export type StudyTaskKind = keyof typeof STUDY_TASK_KINDS;
 export type CalendarArea = keyof typeof CALENDAR_AREAS;
 
 export type PhotoAngle = keyof typeof PHOTO_ANGLES;
+export type SetKind = keyof typeof SET_KINDS;
 export type GoalMetric = keyof typeof GOAL_METRICS;
 export type NotificationKind = keyof typeof NOTIFICATIONS;
 

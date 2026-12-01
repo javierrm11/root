@@ -37,6 +37,7 @@ import { getFinances, getIdea, getProjectsOverview } from "@/features/proyectos/
 import { IdeaReviewText, IdeaScoresInput, parseClaudeScores } from "@/features/proyectos/review";
 import { replaceWindows, saveContentIdea } from "@/features/contenido/actions";
 import { getContentCalendar, getPipeline } from "@/features/contenido/queries";
+import { planForClaude } from "@/features/gym/logic";
 import { getGymToday } from "@/features/gym/queries";
 import { getGoals } from "@/features/objetivos/queries";
 import { getWeekReview } from "@/features/revision/queries";
@@ -480,12 +481,12 @@ export const MCP_TOOLS: ToolDef[] = [
   }),
   tool({
     name: "gym",
-    description: "Rutina de hoy, semana de entrenos y récords personales.",
+    description: "Rutina de hoy (cada ejercicio con su plan serie a serie: kg, repeticiones y tipo), semana de entrenos y récords personales.",
     input: z.object({}),
     run: async () => {
       const g = await getGymToday();
       return {
-        hoy: g.routinesToday.map((r) => ({ rutina: r.name, ejercicios: r.items.map((i) => `${i.name} ${i.sets}×${i.reps}`) })),
+        hoy: g.routinesToday.map((r) => ({ rutina: r.name, ejercicios: r.items.map((i) => ({ ejercicio: i.name, descanso_s: i.rest_s, ...planForClaude(i.planSets) })) })),
         semana: g.week.map((d) => ({ dia: d.day, plan: d.planned, hecho: d.done })),
         records: g.records.map((r) => ({ ejercicio: r.exercise.name, peso: r.best.set.weight_kg, reps: r.best.set.reps, rm_estimado: Math.round(r.best.max) })),
       };

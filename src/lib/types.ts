@@ -23,6 +23,7 @@ import type {
   ExerciseStatus,
   PracticeMode,
   StudyTaskKind,
+  SetKind,
 } from "./constants";
 
 type Owned = { id: string; user_id: string; created_at: string };
@@ -222,9 +223,16 @@ export type RoutineExercise = Owned & {
   routine_id: string;
   exercise_id: string;
   position: number;
-  sets: number;
-  reps: string;
   rest_s: number | null;
+};
+
+/** Plan de una serie de un ejercicio de rutina. */
+export type RoutineSet = Owned & {
+  routine_exercise_id: string;
+  set_no: number;
+  weight_kg: number | null;
+  reps: string;
+  kind: SetKind;
 };
 
 export type Workout = Owned & {
@@ -242,6 +250,9 @@ export type WorkoutSet = Owned & {
   weight_kg: number | null;
   reps: number | null;
   done: boolean;
+  kind: SetKind;
+  /** Repeticiones objetivo del plan («8», «6-8», «fallo»), si venía de una rutina. */
+  target_reps: string | null;
 };
 
 export type BodyMetric = Owned & {

@@ -6,8 +6,9 @@ import { Icon } from "@/components/ui/icon";
 import { Chip, EmptyState, Row, RowList, Section, Skeleton } from "@/components/ui/primitives";
 import { WEEKDAYS } from "@/lib/constants";
 import { deleteRow } from "@/features/common/actions";
-import { addRoutineExercise, saveRoutine, startWorkout } from "@/features/gym/actions";
+import { addRoutineExercise, saveRoutine, saveRoutineExercise, startWorkout } from "@/features/gym/actions";
 import { RoutineExerciseFields, RoutineFields } from "@/features/gym/components/fields";
+import { summarizePlan } from "@/features/gym/logic";
 import { getRoutines } from "@/features/gym/queries";
 
 export const metadata = { title: "Rutinas" };
@@ -45,11 +46,19 @@ async function Routines() {
               <Row
                 key={item.id}
                 title={item.name}
-                subtitle={`${item.sets} × ${item.reps}${item.rest_s ? ` · descanso ${item.rest_s} s` : ""}`}
+                subtitle={`${summarizePlan(item.planSets)}${item.rest_s ? ` · descanso ${item.rest_s} s` : ""}`}
                 trailing={
-                  <ActionButton action={deleteRow.bind(null, "routine_exercises", item.id)} label="Quitar de la rutina" className="grid size-8 place-items-center text-muted">
-                    <Icon name="x" size={15} />
-                  </ActionButton>
+                  <span className="flex items-center">
+                    <FormSheet title={`Editar ${item.name}`} trigger={{ label: `Editar ${item.name}`, icon: "pencil", variant: "icon" }} action={saveRoutineExercise.bind(null, item.id)}>
+                      <RoutineExerciseFields
+                        exercises={exercises}
+                        item={{ rest_s: item.rest_s, sets: item.planSets.map((s) => ({ weight: s.weight_kg === null ? "" : String(Number(s.weight_kg)), reps: s.reps, kind: s.kind })) }}
+                      />
+                    </FormSheet>
+                    <ActionButton action={deleteRow.bind(null, "routine_exercises", item.id)} label="Quitar de la rutina" className="grid size-8 place-items-center text-muted">
+                      <Icon name="x" size={15} />
+                    </ActionButton>
+                  </span>
                 }
               />
             ))}

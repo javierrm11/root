@@ -202,7 +202,9 @@ la pantalla sale ya con datos.
   - `…_valoracion_ideas.sql`: la valoración de Claude en `ideas` (las features que no son una fase llevan nombre descriptivo);
   - `…_figuras.sql`: figuras de guías y ejercicios (`study_figures`);
   - `…_tiempo_estudio.sql`: tiempo de estudio (`study_sessions`);
-  - `…_peticiones_claude.sql`: peticiones a Claude usadas (`claude_requests`).
+  - `…_peticiones_claude.sql`: peticiones a Claude usadas (`claude_requests`);
+  - `…_quitar_flashcards.sql`: quita el tipo «flashcards» del plan (la tabla `flashcards` se queda sin uso);
+  - `…_series_personalizadas.sql`: plan serie a serie de las rutinas (`routine_sets`) y tipo y objetivo en `workout_sets`.
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos) y `{user_id}/education/…`. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - La tabla `flashcards` sigue en la base de datos pero sin uso: las flashcards se quitaron (spec 008, D-026).
 
@@ -286,8 +288,8 @@ la pantalla sale ya con datos.
 
 ## Gym y objetivos (fase 4)
 
-- **Rutinas**: cada una tiene sus días de la semana (`weekdays`, con lunes = 0) y sus ejercicios (series, repeticiones y descanso). Los ejercicios se crean por nombre, con `exerciseId()` en actions.
-- **Entreno**: `startWorkout` copia las series de la rutina con el peso de la última vez. En `/gym/entreno/[id]`, `WorkoutLive` guarda cada serie al marcarla o al salir del campo (`saveSet`, sin refrescar la pantalla).
+- **Rutinas**: cada una tiene sus días de la semana (`weekdays`, con lunes = 0) y sus ejercicios. Cada ejercicio tiene su **plan serie a serie** (`routine_sets`: peso opcional, repeticiones «10», «6-8» o «fallo», y tipo normal o calentamiento, de 1 a 20 series) y un descanso. Se edita en una hoja con `SetsEditor` (`features/gym/components/sets-editor.tsx`); `readSetRows` y `summarizePlan` están en `logic.ts`. Los ejercicios se crean por nombre, con `exerciseId()` en actions.
+- **Entreno**: `startWorkout` copia el plan de la rutina: el peso es el de la rutina y, si está vacío, el de la última vez de esa serie; las repeticiones, el número de la rutina (en un rango, el primero) y, con «fallo», las de la última vez; cada serie guarda su tipo y su objetivo (`target_reps`). En directo se pueden añadir series (`addSet`), quitarlas (`deleteSet`, renumera) y pasarlas a calentamiento tocando su número. El calentamiento no cuenta para récords, progreso ni objetivos. En `/gym/entreno/[id]`, `WorkoutLive` guarda cada serie al marcarla o al salir del campo (`saveSet`, sin refrescar la pantalla).
 - **Récords**: mejor 1RM estimado con la fórmula de Epley (`estimatedMax`).
 - **Progreso**: mejor peso por semana de las últimas 8, con `BarChart` (una sola serie y base en 0).
 - **Cuerpo**: peso, medidas y fotos privadas en `{user_id}/gym/`.

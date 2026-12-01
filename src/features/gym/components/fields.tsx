@@ -2,6 +2,7 @@
 import { ChoicePills, Field, FieldRow, Input } from "@/components/ui/field";
 import { PHOTO_ANGLES, WEEKDAYS, toOptions } from "@/lib/constants";
 import type { Exercise, Routine } from "@/lib/types";
+import { SetsEditor, type SetDraft } from "./sets-editor";
 
 const weekdayOptions = WEEKDAYS.map((label, i) => ({ value: String(i), label: label.slice(0, 3) }));
 
@@ -19,28 +20,26 @@ export function RoutineFields({ routine }: { routine?: Routine }) {
   );
 }
 
-/** Ejercicio de una rutina. El nombre sugiere los que ya existen (o crea uno nuevo). */
-export function RoutineExerciseFields({ exercises }: { exercises: Exercise[] }) {
+/** Series de partida de un ejercicio nuevo: tres de 8 repeticiones, sin peso. */
+const NEW_SETS: SetDraft[] = [1, 2, 3].map(() => ({ weight: "", reps: "8", kind: "normal" }));
+
+/** Ejercicio de una rutina: su plan serie a serie y el descanso. */
+export function RoutineExerciseFields({ exercises, item }: { exercises: Exercise[]; item?: { rest_s: number | null; sets: SetDraft[] } }) {
   return (
     <>
-      <Field label="Ejercicio">
-        <Input name="name" required list="exercise-names" placeholder="Press banca" autoComplete="off" />
-        <datalist id="exercise-names">
-          {exercises.map((e) => (
-            <option key={e.id} value={e.name} />
-          ))}
-        </datalist>
-      </Field>
-      <FieldRow>
-        <Field label="Series">
-          <Input name="sets" type="number" inputMode="numeric" min={1} max={20} defaultValue={3} />
+      {!item && (
+        <Field label="Ejercicio">
+          <Input name="name" required list="exercise-names" placeholder="Press banca" autoComplete="off" />
+          <datalist id="exercise-names">
+            {exercises.map((e) => (
+              <option key={e.id} value={e.name} />
+            ))}
+          </datalist>
         </Field>
-        <Field label="Repeticiones" hint="«6-8», «10» o «fallo»">
-          <Input name="reps" defaultValue="8" />
-        </Field>
-      </FieldRow>
+      )}
+      <SetsEditor defaultSets={item?.sets ?? NEW_SETS} />
       <Field label="Descanso (segundos)">
-        <Input name="rest_s" type="number" inputMode="numeric" min={0} max={900} placeholder="90" />
+        <Input name="rest_s" type="number" inputMode="numeric" min={0} max={900} placeholder="90" defaultValue={item?.rest_s ?? ""} />
       </Field>
     </>
   );
