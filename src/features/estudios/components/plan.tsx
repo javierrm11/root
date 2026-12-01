@@ -9,7 +9,7 @@ import { addStudyTask, toggleStudyTask } from "../actions";
 import type { PlanTask } from "../queries";
 
 /** Tarea del plan: check para marcarla y flecha para ir a su asignatura o tipo de ejercicio. */
-export function StudyTaskRow({ task, showDay }: { task: PlanTask; showDay?: string }) {
+export function StudyTaskRow({ task, showDay, round }: { task: PlanTask; showDay?: string; round?: boolean }) {
   const kind = STUDY_TASK_KINDS[task.kind];
   return (
     <div className="flex min-h-14 items-center gap-1">
@@ -20,7 +20,8 @@ export function StudyTaskRow({ task, showDay }: { task: PlanTask; showDay?: stri
       >
         <span
           className={cn(
-            "grid size-6 shrink-0 place-items-center rounded-lg border-2",
+            "grid shrink-0 place-items-center border-2",
+            round ? "size-7 rounded-full" : "size-6 rounded-lg",
             task.done ? "border-accent bg-accent text-ink" : "border-line text-transparent",
           )}
         >

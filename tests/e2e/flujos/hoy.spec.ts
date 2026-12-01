@@ -48,12 +48,11 @@ test("un hábito nuevo se marca en Hoy y suma racha (CA-7)", async ({ page }) =>
   await ir(page, "Hoy");
   const habits = seccion(page, "Hábitos");
   const check = habits.getByRole("button", { name });
-  const widget = (label: string) => page.getByRole("link", { name: new RegExp(`${label}$`) });
+  const streak = habits.getByRole("link", { name: /Racha/ });
   const expectDone = async (done: boolean) => {
     await expect(check).toHaveAttribute("aria-pressed", String(done));
     await expect(habits.getByRole("link", { name: `${done ? 1 : 0} de 1` })).toBeVisible();
-    await expect(widget("Hábitos de hoy")).toContainText(done ? "1/1" : "0/1");
-    await expect(widget("Racha")).toContainText(done ? "1 día" : "0 días");
+    await expect(streak).toContainText(done ? "1 día" : "0 días");
   };
 
   await expectDone(false);

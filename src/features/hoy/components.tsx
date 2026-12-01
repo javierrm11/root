@@ -1,14 +1,90 @@
+import Link from "next/link";
 import { ActionButton } from "@/components/ui/action-button";
 import { ChoicePills, Field, FieldRow, Input, Textarea } from "@/components/ui/field";
 import { FormSheet } from "@/components/ui/form-sheet";
-import { Icon } from "@/components/ui/icon";
-import { TimelineItem } from "@/components/ui/primitives";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { IconBadge, TimelineItem } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
-import { AGENDA_CATEGORIES, INBOX_KINDS, toOptions } from "@/lib/constants";
-import { formatTime } from "@/lib/dates";
+import { AGENDA_CATEGORIES, CALENDAR_AREAS, INBOX_KINDS, toOptions, type AgendaCategory } from "@/lib/constants";
+import { formatLongDay, formatTime } from "@/lib/dates";
 import type { AgendaItem } from "@/lib/types";
 import { deleteRow, setFlag } from "@/features/common/actions";
 import { createAgendaItem, createInboxItem } from "./actions";
+import type { getToday } from "./queries";
+
+const WEEK_LETTERS = ["L", "M", "X", "J", "V", "S", "D"];
+
+/** La semana con un punto por área y cada día enlazado al calendario. Con `card`, dentro de una tarjeta. */
+export function WeekStrip({ week, today, card, className }: { week: Awaited<ReturnType<typeof getToday>>["week"]; today: string; card?: boolean; className?: string }) {
+  return (
+    <section
+      aria-label="Esta semana"
+      className={cn("grid grid-cols-7 gap-1 text-center", card && "rounded-[22px] bg-surface px-2.5 py-3.5 shadow-[var(--shadow)]", className)}
+    >
+      {week.map(({ day, areas }, i) => (
+        <Link key={day} href={`/calendario?dia=${day}`} className="flex flex-col items-center gap-1 py-0.5" aria-label={formatLongDay(day)}>
+          <span className="text-xs font-bold text-muted">{WEEK_LETTERS[i]}</span>
+          <span
+            className={cn(
+              "grid place-items-center",
+              card ? "size-9 rounded-xl text-[15px]" : "size-10 rounded-[14px] text-base",
+              day === today ? "bg-accent font-extrabold text-ink" : "font-bold",
+              day < today && "text-muted",
+            )}
+          >
+            {Number(day.slice(8))}
+          </span>
+          <span className="flex h-1.5 gap-0.5">
+            {areas.slice(0, 3).map((a) => (
+              <span key={a} className={cn("size-1.5 rounded-full bg-[var(--c)]", `tone-${CALENDAR_AREAS[a].tone}`)} />
+            ))}
+          </span>
+        </Link>
+      ))}
+    </section>
+  );
+}
+
+const AGENDA_ICONS: Record<AgendaCategory, IconName> = { estudio: "book", contenido: "video", gym: "gym", freelance: "work", personal: "calendar" };
+
+/** Agenda del día para una lista agrupada: icono del área, título, hora y categoría. Tocar un bloque lo marca como hecho. */
+export function AgendaRows({ items, now }: { items: AgendaItem[]; now: string }) {
+  return (
+    <>
+      {items.map((item) => {
+        const start = formatTime(item.start_time);
+        const end = formatTime(item.end_time);
+        const isNow = Boolean(start && end && start <= now && now < end && !item.done);
+        const category = AGENDA_CATEGORIES[item.category];
+        return (
+          <div key={item.id} className="flex min-h-14 items-center gap-1">
+            <ActionButton
+              action={setFlag.bind(null, "agenda_items", item.id, !item.done)}
+              pressed={item.done}
+              className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left"
+            >
+              <IconBadge icon={AGENDA_ICONS[item.category]} tone={category.tone} className={cn(isNow && "ring-2 ring-[var(--c)]")} />
+              <span className="min-w-0 flex-1">
+                <span className={cn("block text-base leading-snug font-bold", isNow && "text-acc", item.done && "text-muted line-through")}>{item.title}</span>
+                <span className="block text-[13px] leading-snug font-semibold text-muted">
+                  {[start && (end ? `${start}–${end}` : start), category.label, item.notes].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+            </ActionButton>
+            <ActionButton
+              action={deleteRow.bind(null, "agenda_items", item.id)}
+              confirm="¿Quitar este bloque de la agenda?"
+              label="Quitar bloque"
+              className="grid size-10 shrink-0 place-items-center text-muted"
+            >
+              <Icon name="x" size={15} />
+            </ActionButton>
+          </div>
+        );
+      })}
+    </>
+  );
+}
 
 /** Formulario para añadir un bloque a la agenda. */
 export function AddAgendaSheet({ today }: { today: string }) {

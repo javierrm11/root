@@ -35,7 +35,10 @@ function withPathname(View: (props: ViewProps) => ReactNode) {
 /** Barra inferior estilo app (solo móvil): 5 módulos con icono y etiqueta. */
 export const BottomNav = withPathname(function BottomNavView({ items, pathname }) {
   return (
-    <nav aria-label="Navegación principal" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[var(--nav-inset)] md:hidden">
+    <nav
+      aria-label="Navegación principal"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/90 pb-[var(--nav-inset)] backdrop-blur-xl md:hidden"
+    >
       <div className="mx-auto grid h-14 max-w-[480px] grid-cols-5 px-1.5">
         {items.map((item) => {
           const active = isActive(pathname, item);
@@ -46,7 +49,16 @@ export const BottomNav = withPathname(function BottomNavView({ items, pathname }
               aria-current={active ? "page" : undefined}
               className={cn("flex flex-col items-center justify-center gap-0.5 text-[11px]", active ? "font-extrabold text-acc" : "font-semibold text-muted")}
             >
-              {item.icon && <Icon name={item.icon} size={22} />}
+              {item.icon && (
+                <span
+                  className={cn(
+                    "grid h-[30px] w-[52px] place-items-center rounded-full transition-colors",
+                    active && "bg-[color-mix(in_srgb,var(--accent)_15%,transparent)]",
+                  )}
+                >
+                  <Icon name={item.icon} size={22} />
+                </span>
+              )}
               {item.label}
             </Link>
           );

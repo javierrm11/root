@@ -38,6 +38,48 @@ export function Section({
   );
 }
 
+/**
+ * Lista agrupada estilo app (la usa Hoy): el título va fuera y el contenido en un único bloque
+ * redondeado. Para filas, mételas en <GroupRows>; para contenido libre, ponle tu propio padding.
+ */
+export function Group({
+  title,
+  aside,
+  className,
+  children,
+}: {
+  title?: ReactNode;
+  aside?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={cn("mt-7", className)}>
+      {(title || aside) && (
+        <div className="mx-1 mb-2.5 flex min-h-8 items-center justify-between gap-3">
+          {title && <h2 className="text-[17px] font-extrabold tracking-[-0.01em]">{title}</h2>}
+          {aside}
+        </div>
+      )}
+      <div className="overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow)]">{children}</div>
+    </section>
+  );
+}
+
+/** Filas de un <Group> separadas por líneas finas que empiezan tras el margen izquierdo. */
+export function GroupRows({ children }: { children: ReactNode }) {
+  return <div className="divide-y divide-line pl-4 [&>*]:pr-3.5">{children}</div>;
+}
+
+/** Icono con fondo del color de su área, para el inicio de una fila. */
+export function IconBadge({ icon, tone = "acc", className }: { icon: IconName; tone?: Tone; className?: string }) {
+  return (
+    <span className={cn("tinted grid size-10 shrink-0 place-items-center rounded-[13px]", `tone-${tone}`, className)}>
+      <Icon name={icon} size={20} />
+    </span>
+  );
+}
+
 export function ProgressBar({ value, tone, className }: { value: number; tone?: Tone; className?: string }) {
   const pct = Math.max(0, Math.min(100, value));
   return (
@@ -71,6 +113,7 @@ export function Row({
   subtitle,
   trailing,
   href,
+  large,
   className,
 }: {
   leading?: ReactNode;
@@ -78,13 +121,15 @@ export function Row({
   subtitle?: ReactNode;
   trailing?: ReactNode;
   href?: string;
+  /** Título de 16 px en negrita, para las listas agrupadas de Hoy. */
+  large?: boolean;
   className?: string;
 }) {
   return (
-    <div className={cn("flex min-h-13 w-full items-center gap-3 py-2 text-left", href && "relative", className)}>
+    <div className={cn("flex w-full items-center gap-3 py-2 text-left", large ? "min-h-14" : "min-h-13", href && "relative", className)}>
       {leading}
       <span className="min-w-0 flex-1">
-        <span className="block text-sm leading-snug font-semibold">
+        <span className={cn("block leading-snug", large ? "text-base font-bold" : "text-sm font-semibold")}>
           {href ? (
             <Link href={href} prefetch className="after:absolute after:inset-0">
               {title}

@@ -244,7 +244,7 @@ la pantalla sale ya con datos.
 
 ## Plan de exámenes, calendario y avisos (fase 7)
 
-- **Pantalla Hoy** (estilo 1): cabecera con Brote (abre el menú), fecha, sol/luna y campana con los no leídos; lo que dice Brote (lo siguiente del plan, las atrasadas o la cuenta atrás); la semana con puntos por área (enlaza al calendario); widgets (examen, racha, gym, contenido, hábitos); «Tu plan de hoy»; agenda; contenido; hábitos; freelance y objetivos.
+- **Pantalla Hoy** (diseño «A2 · Lista estilo app», D-025): cabecera con Brote (abre el menú), fecha, sol/luna y campana con los no leídos; un resumen grande arriba (`data-brote`: lo siguiente del plan, las atrasadas o la cuenta atrás); la semana con puntos por área (enlaza al calendario); y listas agrupadas con `Group` + `GroupRows` + `IconBadge` (primitivas): «Tu plan de hoy», agenda (`AgendaRows`), gym, contenido, hábitos en círculos con la racha, freelance y objetivos. Sin widgets sueltos. En ordenador, plan y agenda a la izquierda; semana, hábitos, freelance y objetivos a la derecha.
 - **Plan de exámenes** (`study_tasks`, pestaña Estudios › Plan): tareas por día **sin horas**, cada una con tipo (`STUDY_TASK_KINDS`: estudiar, ejercicios, repasar, flashcards, simulacro, otro) y enlazada a su asignatura, tema o tipo de ejercicio.
   - Lo crea Claude por MCP (`crear_plan_estudio`, con «Pedir el plan a Claude»), o se añaden tareas a mano.
   - **Reorganizar lo atrasado** (`rescheduleOverdue` en logic.ts): cada tarea atrasada va al día con menos carga entre hoy y el día antes del examen de su asignatura (o la próxima semana si no hay examen).

@@ -113,8 +113,8 @@ export async function abrirTema(page: Page, title: string) {
   return page.locator("[data-topic-id]").filter({ visible: true });
 }
 
-/** Lo que dice Brote en Hoy. */
-export const brote = (page: Page) => page.locator("p").filter({ hasText: "Brote dice:" });
+/** El resumen de arriba de Hoy: lo siguiente que toca, las atrasadas o la cuenta atrás. */
+export const brote = (page: Page) => page.locator("[data-brote]");
 
 /** Pulsa una pastilla (radio oculto) por su texto, dentro de un sheet. */
 export const pastilla = (scope: Page | Locator, label: string) => scope.getByText(label, { exact: true }).click();
