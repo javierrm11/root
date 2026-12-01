@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
  * Cabecera de acento a todo el ancho de las fichas (asignatura, tipo de ejercicio): volver, título,
  * una cifra grande y los botones. Va la primera de la página: sube hasta arriba del marco, y la
  * sombra pinta el color hasta los lados (clip-path la recorta arriba y abajo). Lo que vaya debajo
- * (las pestañas) monta sobre ella con `-mt-3.5` y mide como mucho 828 px.
+ * (las pestañas) monta sobre ella con `-mt-3.5` y mide como mucho 828 px, salvo con `fullWidth`.
  */
 export function AccentHeader({
   back,
@@ -15,6 +15,7 @@ export function AccentHeader({
   subtitle,
   stat,
   wide,
+  fullWidth,
   children,
 }: {
   back: { href: string; label: string };
@@ -24,11 +25,13 @@ export function AccentHeader({
   stat?: { value: ReactNode; label: string } | null;
   /** Para títulos y descripciones largos: en el móvil la cifra baja a otra línea. */
   wide?: boolean;
+  /** Ocupa todo el ancho del contenido, sin el tope de 828 px. */
+  fullWidth?: boolean;
   children?: ReactNode;
 }) {
   return (
     <header className="-mt-[calc(env(safe-area-inset-top)+20px)] bg-accent pt-[calc(env(safe-area-inset-top)+24px)] pb-7 text-ink shadow-[0_0_0_100vmax_var(--accent)] [clip-path:inset(0_-100vmax)] md:-mt-[calc(env(safe-area-inset-top)+32px)]">
-      <div className="mx-auto flex max-w-[828px] flex-col gap-4">
+      <div className={cn("mx-auto flex flex-col gap-4", !fullWidth && "max-w-[828px]")}>
         <Link href={back.href} className="inline-flex min-h-8 items-center self-start text-sm font-bold">
           ‹ {back.label}
         </Link>

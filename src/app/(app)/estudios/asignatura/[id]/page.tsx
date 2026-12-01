@@ -114,6 +114,7 @@ async function SubjectView({ id }: { id: string }) {
   return (
     <div className="flex flex-col">
       <AccentHeader
+        fullWidth
         back={{ href: "/estudios", label: "Asignaturas" }}
         title={subject.name}
         subtitle={
@@ -135,7 +136,7 @@ async function SubjectView({ id }: { id: string }) {
       </AccentHeader>
 
       {/* Las pestañas montan sobre la cabecera. */}
-      <div className="relative mx-auto -mt-3.5 w-full max-w-[828px]">
+      <div className="relative -mt-3.5 w-full">
         <Tabs
           label="Secciones de la asignatura"
           items={[
@@ -146,8 +147,8 @@ async function SubjectView({ id }: { id: string }) {
         />
       </div>
 
-      {subject.description && <p className="mx-auto mt-6 w-full max-w-[828px] text-sm text-muted">{subject.description}</p>}
-      <div className="mx-auto mt-6 flex w-full max-w-[828px] flex-wrap items-center justify-between gap-3 [&>p]:mb-0">
+      {subject.description && <p className="mt-6 text-sm text-muted">{subject.description}</p>}
+      <div className="mt-6 flex w-full flex-wrap items-center justify-between gap-3 [&>p]:mb-0">
         <StudyTracker subjectId={subject.id} todaySeconds={time.today} timerRunning={Boolean(time.timer)} />
         <div className="ml-auto flex items-center gap-5">
           <FormSheet
