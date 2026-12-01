@@ -1,0 +1,15 @@
+{
+  "spec": "fix-brote-color-paleta",
+  "commit": "4c36aa579b8c2cbd31f39e1a15f23117ff41d972",
+  "globs": [
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/__tests__/**",
+    "**/tests/**",
+    "**/e2e/**",
+    "**/vitest.config.*",
+    "**/vitest.workspace.*",
+    "**/playwright.config.*"
+  ],
+  "fecha": "2026-12-01T09:03:29.390Z"
+}
