@@ -1,0 +1,21 @@
+La IA no me falla al responder. Me falla al recordar.
+
+Le pido un plan de estudio y me lo da. Le pido ideas y me da diez buenas.
+Tres semanas después necesito esa respuesta y no sé en qué chat está.
+
+Me di cuenta de que un chat es el sitio equivocado para guardar algo importante:
+→ no tiene orden
+→ no se conecta con nada más
+→ no te avisa cuando toca hacerlo
+
+Un buen consejo que no sabes dónde está es casi como no haberlo recibido.
+
+Por eso dejé de usar los chats como archivo y empecé a usarlos como lo que son: una conversación. Lo que vale la pena guardar tiene que vivir en un sitio con estructura, con fechas y con avisos.
+
+Esa fue la razón de construirme mi propia app, root 🌱 (la de la imagen). Lo demás es detalle.
+
+Me pregunto cuánta gente está en lo mismo: usando IA cada día y perdiendo la mitad de lo que le sale bien.
+
+¿A ti te pasa? ¿Dónde guardas lo que te da la IA y quieres conservar?
+
+#InteligenciaArtificial #Claude #Productividad #BuildInPublic #AprendizajeContinuo
