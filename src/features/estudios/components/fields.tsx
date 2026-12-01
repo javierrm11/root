@@ -78,22 +78,6 @@ export function ExamFields({
   );
 }
 
-export function FlashcardFields({ subjects, subjectId }: { subjects: Pick<Subject, "id" | "name">[]; subjectId?: string }) {
-  return (
-    <>
-      <Field label="Asignatura">
-        <Select name="subject_id" required defaultValue={subjectId ?? ""} placeholder="Elige asignatura" options={subjectOptions(subjects)} />
-      </Field>
-      <Field label="Pregunta">
-        <Textarea name="front" required placeholder="¿Qué diferencia hay entre while y do-while?" />
-      </Field>
-      <Field label="Respuesta">
-        <Textarea name="back" required />
-      </Field>
-    </>
-  );
-}
-
 export function EducationFields({ item }: { item?: Education }) {
   return (
     <>

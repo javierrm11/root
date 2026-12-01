@@ -14,3 +14,4 @@ Orden acordado: #2 → #3 → #1 (D-007, D-008).
 | 8 | Imágenes de Claude en guías y ejercicios (recorte del boletín y dibujo propio, en PNG) | `specs/004-figuras-ejercicios` | hecha | En `main` |
 | 9 | Registrar el tiempo de estudio por asignatura y tema, con métricas | `specs/005-tiempo-estudio` | hecha | En `main`; integración y e2e sin ejecutar |
 | 10 | «Pedir a Claude» con formulario, que abre Claude y guarda las peticiones usadas | `specs/006-pedir-a-claude` | hecha | Idea del usuario (2026-11-30) |
+| 11 | Quitar las flashcards (pestaña, repaso, tabla, tipo de tarea del plan y `ts-fsrs`) | `specs/008-quitar-flashcards` | hecha | Petición del usuario (2026-12-01); la tabla se dejó sin usar |

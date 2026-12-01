@@ -2,7 +2,6 @@
 
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { createEmptyCard, fsrs, type CardInput, type Grade } from "ts-fsrs";
 import { invalid, mutate, upsert } from "@/lib/actions";
 import {
   EDUCATION_KINDS,
@@ -25,8 +24,6 @@ import { readFileText } from "./file-text";
 import { NEXT_FILE_STATUS, isReadable, passed } from "./logic";
 import { insertStudyTasks, rescheduleOverdueTasks, type StudyTaskInput } from "./plan";
 import { insertPractice, upsertExerciseTypes, type ExerciseTypeInput, type PracticeItemInput } from "./practice";
-
-const scheduler = fsrs();
 
 /** Siguiente posición al final de una lista ordenada. */
 async function nextPosition(table: string, column: string, value: string, supabase: Db) {
@@ -321,32 +318,6 @@ export async function saveExam(id: string | null, fd: FormData) {
     };
     return upsert(supabase, "exams", id, fields);
   });
-}
-
-// ─── Flashcards (FSRS) ──────────────────────────────────────────────
-export async function createFlashcard(fd: FormData) {
-  return mutate(({ supabase }) => {
-    const front = text(fd, "front");
-    const back = text(fd, "back");
-    const subjectId = text(fd, "subject_id");
-    if (!front || !back || !subjectId) return invalid("Rellena asignatura, pregunta y respuesta");
-    const card = createEmptyCard();
-    return supabase.from("flashcards").insert({ subject_id: subjectId, front, back, fsrs: card, due: card.due.toISOString() });
-  });
-}
-
-/** Puntúa una tarjeta durante el repaso. No refresca la ruta para no cortar la sesión. */
-export async function reviewFlashcard(id: string, grade: Grade) {
-  return mutate(
-    async ({ supabase }) => {
-      const { data, error } = await supabase.from("flashcards").select("fsrs").eq("id", id).single();
-      if (error) return { error };
-      const current = (data.fsrs as CardInput | null) ?? createEmptyCard();
-      const { card } = scheduler.next(current, new Date(), grade);
-      return supabase.from("flashcards").update({ fsrs: card, due: card.due.toISOString() }).eq("id", id);
-    },
-    { refreshRoute: false },
-  );
 }
 
 // ─── Historial académico ────────────────────────────────────────────

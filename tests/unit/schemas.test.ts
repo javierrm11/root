@@ -3,9 +3,26 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { buildPrompt } from "@/features/estudios/ask";
 import { StudyTaskInput } from "@/features/estudios/plan";
+import { STUDY_TASK_KINDS, keysOf } from "@/lib/constants";
 import { ExerciseTypeInput, PracticeItemInput } from "@/features/estudios/practice";
 import { MCP_TOOLS } from "@/features/mcp/tools";
 import { ideaReviewPrompt } from "@/features/proyectos/logic";
+
+describe("sin flashcards (spec 008, CA-5, CA-7, CA-8)", () => {
+  it("el tipo «flashcards» ya no es un tipo de tarea del plan", () => {
+    expect(keysOf(STUDY_TASK_KINDS)).not.toContain("flashcards");
+    const task = { dia: "2026-12-10", titulo: "Repasar", tipo: "flashcards" };
+    expect(StudyTaskInput.safeParse(task).success).toBe(false);
+    expect(StudyTaskInput.safeParse({ ...task, tipo: "repasar" }).success).toBe(true);
+  });
+
+  it("ni «Pedir el plan» ni la herramienta del plan hablan de flashcards", () => {
+    const ctx = { subject: "Álgebra", topic: "Tema 1", topicId: "t", typeId: "x", typeName: "Tipo" };
+    expect(buildPrompt("plan", ctx).toLowerCase()).not.toContain("flashcard");
+    const tool = MCP_TOOLS.find((t) => t.name === "crear_plan_estudio");
+    expect(tool?.description.toLowerCase()).not.toContain("flashcard");
+  });
+});
 
 describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
   it("nombres únicos en snake_case, con descripción y entrada z.object", () => {

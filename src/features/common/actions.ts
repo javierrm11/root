@@ -6,7 +6,6 @@ import { mutate } from "@/lib/actions";
 const DELETABLE = [
   "topic_contents",
   "exams",
-  "flashcards",
   "habits",
   "agenda_items",
   "inbox_items",

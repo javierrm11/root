@@ -207,7 +207,6 @@ export const STUDY_TASK_KINDS = catalog({
   estudiar: { label: "Estudiar", tone: "study" },
   ejercicios: { label: "Ejercicios", tone: "acc" },
   repasar: { label: "Repasar", tone: "gym" },
-  flashcards: { label: "Flashcards", tone: "content" },
   simulacro: { label: "Simulacro", tone: "work" },
   otro: { label: "Otro", tone: "mut" },
 });

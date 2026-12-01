@@ -12,7 +12,7 @@ PWA personal del dueño (en iPhone), que también puede usar **otra persona con 
 | 2 | **Proyectos** y freelance: proyectos con features por columnas, horas apuntadas a mano, ideas puntuadas, clientes, facturas registradas, gastos, €/hora real | ✅ hecha |
 | 3 | **Contenido** (solo TikTok, nicho programación e IA): calendario de grabar, editar y publicar; pipeline; guion; ideas; ventanas de publicación. Sin métricas ni puntuación de ideas | ✅ hecha |
 | 4 | **Gym** (entreno en directo, rutinas, progreso, cuerpo) + **Objetivos** del trimestre conectados a los módulos | ✅ hecha |
-| 5 | **IA**: Gemini (resumen y flashcards por tema, revisión semanal), **servidor MCP** para Claude, **notificaciones push** con resumen diario, Ajustes | ✅ hecha |
+| 5 | **IA**: **servidor MCP** para Claude, **notificaciones push** con resumen diario, Ajustes | ✅ hecha |
 | 6 | **Estudiar con Claude**: Claude lee los PDF por MCP (`leer_archivo`) y prepara tipos de ejercicio, guías y tandas de práctica que se hacen en la app | ✅ hecha |
 | 7 | **Rediseño «Widgets suaves»** + **calendario global** + **plan de exámenes** + **avisos** (campana, mañana y tarde) + herramientas MCP para planificar | ✅ hecha |
 | — | Alarma nativa (Capacitor + AlarmKit en iOS) | descartada por ahora |
@@ -24,7 +24,7 @@ Las siete fases están implementadas. El prototipo de diseño de todas las panta
 - **Next.js 16.4** (App Router, Turbopack) con `cacheComponents` y `partialPrefetching`. Lee `node_modules/next/dist/docs/` antes de usar APIs de Next: hay cambios importantes respecto a versiones anteriores (`proxy.ts` en vez de `middleware.ts`, `refresh()` de `next/cache`, reglas de `<Suspense>`).
 - **React 19.3**, **TypeScript** estricto, **Tailwind CSS 4** (tokens en `src/app/globals.css`).
 - **Supabase**: Postgres + Auth (email y contraseña) + Storage (bucket privado `files`). Cliente `@supabase/ssr`.
-- **ts-fsrs** para la repetición espaciada de las flashcards. **lucide-react** para iconos. **unpdf** para sacar el texto de los PDF y **react-markdown + KaTeX** para el Markdown con fórmulas.
+- **lucide-react** para iconos. **unpdf** para sacar el texto de los PDF y **react-markdown + KaTeX** para el Markdown con fórmulas.
 - No se usa shadcn/ui: hay primitivas propias en `src/components/ui`.
 
 ## Comandos
@@ -96,9 +96,8 @@ src/app/
   offline/                página que sirve el service worker sin conexión
   (app)/                  todo lo que va tras login, con bottom nav + botón +
     page.tsx              Hoy
-    estudios/(tabs)/      Asignaturas · Plan · Exámenes · Flashcards · Historial (TopNav)
+    estudios/(tabs)/      Asignaturas · Plan · Exámenes · Tiempo · Historial (TopNav)
     estudios/asignatura/[id]   dentro de una asignatura (temas tipo Moodle)
-    estudios/repasar/[id]      sesión de flashcards
     estudios/ejercicio/[id]    tipo de ejercicio: guía y tandas
     estudios/practica/[id]     tanda de práctica (PracticeLive)
     proyectos/(tabs)/     Proyectos · Ideas · Clientes · Finanzas (TopNav)
@@ -135,7 +134,7 @@ la pantalla sale ya con datos.
 - Los enlaces a fichas concretas (asignatura, proyecto, tipo de ejercicio, vídeo, y `Row` con `href`) llevan `prefetch` para precargar también sus datos.
 - No hay que invalidar nada a mano: `mutate()` hace `updateTag(SCREEN_TAG)` + `refresh()` tras cada acción. **Sin la etiqueta, `next dev` enseña la versión vieja tras una acción** (guarda estas cachés entre peticiones y las regenera en segundo plano), así que nunca llames a `cacheLife` a pelo: usa `screenCache()`.
 - `RefreshOnReturn` (en `(app)/layout.tsx`) recarga al volver a la app tras más de 1 min fuera, para ver lo que haya cambiado Claude por MCP.
-- Las sesiones en directo (repaso, entreno, práctica) guardan con `refreshRoute: false` y usan `useRefreshOnLeave` (lib): si se guardó algo, refrescan al salir.
+- Las sesiones en directo (entreno, práctica) guardan con `refreshRoute: false` y usan `useRefreshOnLeave` (lib): si se guardó algo, refrescan al salir.
 - `experimental.staleTimes` mantiene además 5 min las páginas ya visitadas.
 - Las consultas de `features/*/queries.ts` **no** llevan la caché: las reutilizan el MCP y el cron.
 
@@ -205,7 +204,7 @@ la pantalla sale ya con datos.
   - `…_tiempo_estudio.sql`: tiempo de estudio (`study_sessions`);
   - `…_peticiones_claude.sql`: peticiones a Claude usadas (`claude_requests`).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos) y `{user_id}/education/…`. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
-- Las flashcards guardan el estado FSRS completo en `fsrs` (jsonb) y la próxima fecha en `due`.
+- La tabla `flashcards` sigue en la base de datos pero sin uso: las flashcards se quitaron (spec 008, D-026).
 
 ## Estudios (cómo funciona)
 
@@ -238,14 +237,14 @@ la pantalla sale ya con datos.
 ## Tiempo de estudio (spec 005)
 
 - Tabla `study_sessions`. Reglas puras en `features/estudios/time.ts`; escrituras en `time-actions.ts` y lecturas en `time-queries.ts`.
-- **Automático:** `StudyTracker` en asignatura, tipo de ejercicio, tanda y repaso. Cuenta con la app a la vista y manda un latido cada 30 s y al salir (`studyBeat`, sin repintar). Para tras 15 min sin tocar la app. En la asignatura, el tiempo va al tema que esté a la vista (`data-topic-id`).
+- **Automático:** `StudyTracker` en asignatura, tipo de ejercicio y tanda. Cuenta con la app a la vista y manda un latido cada 30 s y al salir (`studyBeat`, sin repintar). Para tras 15 min sin tocar la app. En la asignatura, el tiempo va al tema que esté a la vista (`data-topic-id`).
 - **Cronómetro** («Empezar a estudiar»): uno a la vez, sigue aunque se cierre la app, tope de 4 h. Mientras corre, lo automático no suma.
 - **Métricas:** pestaña Estudios › Tiempo, cada asignatura y tema, y Hoy. Claude las lee con `tiempo_estudio`.
 
 ## Plan de exámenes, calendario y avisos (fase 7)
 
 - **Pantalla Hoy** (diseño «A2 · Lista estilo app», D-025): cabecera con Brote (abre el menú), fecha, sol/luna y campana con los no leídos; un resumen grande arriba (`data-brote`: lo siguiente del plan, las atrasadas o la cuenta atrás); la semana con puntos por área (enlaza al calendario); y listas agrupadas con `Group` + `GroupRows` + `IconBadge` (primitivas): «Tu plan de hoy», agenda (`AgendaRows`), gym, contenido, hábitos en círculos con la racha, freelance y objetivos. Sin widgets sueltos. En ordenador, plan y agenda a la izquierda; semana, hábitos, freelance y objetivos a la derecha.
-- **Plan de exámenes** (`study_tasks`, pestaña Estudios › Plan): tareas por día **sin horas**, cada una con tipo (`STUDY_TASK_KINDS`: estudiar, ejercicios, repasar, flashcards, simulacro, otro) y enlazada a su asignatura, tema o tipo de ejercicio.
+- **Plan de exámenes** (`study_tasks`, pestaña Estudios › Plan): tareas por día **sin horas**, cada una con tipo (`STUDY_TASK_KINDS`: estudiar, ejercicios, repasar, simulacro, otro) y enlazada a su asignatura, tema o tipo de ejercicio.
   - Lo crea Claude por MCP (`crear_plan_estudio`, con «Pedir el plan a Claude»), o se añaden tareas a mano.
   - **Reorganizar lo atrasado** (`rescheduleOverdue` en logic.ts): cada tarea atrasada va al día con menos carga entre hoy y el día antes del examen de su asignatura (o la próxima semana si no hay examen).
   - Lo común a la app y al MCP está en `features/estudios/plan.ts`.

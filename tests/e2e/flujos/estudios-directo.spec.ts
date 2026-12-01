@@ -1,39 +1,18 @@
-// Estudios en directo: repaso de flashcards y tanda de práctica (CA-14 a CA-18).
-import { expect, seccion, sheet, test } from "../support/fixtures";
+// Estudios en directo: tanda de práctica (CA-16 a CA-18) y adiós a las flashcards (spec 008).
+import { expect, seccion, test } from "../support/fixtures";
 import { unique } from "../support/seed";
 
-test("tarjeta nueva y repaso: al salir, la baraja está al día (CA-14, CA-15)", async ({ page, sembrar }) => {
-  const name = unique("Redes");
-  const subject = await sembrar("subjects", { name });
+test("las flashcards ya no existen: sin pestaña y con la dirección vieja «no encontrada» (CA-1, CA-2)", async ({ page, sembrar }) => {
+  const subject = await sembrar("subjects", { name: unique("Redes") });
+  await page.goto("/estudios");
+  const tabs = page.getByRole("navigation", { name: "Secciones de estudios" }).filter({ visible: true });
+  await expect(tabs.getByRole("link", { name: "Plan" })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Flashcards" })).toHaveCount(0);
 
-  await page.goto("/estudios/flashcards");
-  await page.getByRole("button", { name: "Nueva tarjeta" }).click();
-  const form = sheet(page, "Nueva tarjeta");
-  await form.getByLabel("Asignatura").selectOption({ label: name });
-  await form.getByLabel("Pregunta").fill("¿Qué hace ARP?");
-  await form.getByLabel("Respuesta").fill("Traduce IP a MAC");
-  await form.getByRole("button", { name: "Crear" }).click();
-  const deck = page.getByRole("link", { name: new RegExp(name) });
-  await expect(deck).toContainText("1 para hoy");
-  await expect(deck).toContainText("1 tarjeta");
-
-  await deck.click();
-  await expect(page.getByText("Tarjeta 1 de 1")).toBeVisible();
-  await page.getByRole("button", { name: "Mostrar respuesta" }).click();
-  await expect(page.getByText("Traduce IP a MAC")).toBeVisible();
-  await page.getByRole("button", { name: /Fácil/ }).click();
-  await expect(page.getByText("¡Al día!")).toBeVisible();
-
-  await page.getByRole("link", { name: "Volver a las barajas" }).click();
-  const check = async () => {
-    await expect(seccion(page, "Barajas")).toContainText("Al día");
-    await expect(deck).toHaveCount(0);
-  };
-  await check();
-  await page.reload();
-  await check();
-  await page.goto(`/estudios/repasar/${subject.id}`);
-  await expect(page.getByText("¡Al día!")).toBeVisible();
+  for (const url of ["/estudios/flashcards", `/estudios/repasar/${subject.id}`]) {
+    const response = await page.goto(url);
+    expect(response?.status()).toBe(404);
+  }
 });
 
 test("tanda de práctica: guarda a medias, suspende y domina (CA-16, CA-17, CA-18)", async ({ page, sembrar }) => {

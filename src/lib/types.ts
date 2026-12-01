@@ -86,6 +86,7 @@ export type Exam = Owned & {
   notes: string | null;
 };
 
+/** Tabla sin uso desde la spec 008 (se dejó en la base de datos); ya no la lee ni la escribe la app. */
 export type Flashcard = Owned & {
   subject_id: string;
   topic_id: string | null;

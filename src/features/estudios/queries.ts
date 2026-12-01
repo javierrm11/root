@@ -5,7 +5,7 @@ import { requireUser, must, type Db } from "@/lib/supabase/server";
 import { signPaths } from "@/lib/storage";
 import { groupBy } from "@/lib/collections";
 import { addDays, addMonths, daysBetween, monthStart, todayISO } from "@/lib/dates";
-import type { Education, Exam, ExerciseType, Flashcard, PracticeItem, PracticeSet, StudyFile, StudyTask, Subject, Topic, TopicContent } from "@/lib/types";
+import type { Education, Exam, ExerciseType, PracticeItem, PracticeSet, StudyFile, StudyTask, Subject, Topic, TopicContent } from "@/lib/types";
 import { masteryPct, nextExerciseType, priorityScore } from "./logic";
 import { figureUrls } from "./figures";
 import { loadExerciseType } from "./practice";
@@ -251,37 +251,6 @@ export async function getExamsView(month?: string) {
       masteries: (topicsBySubject.get(e.subject_id) ?? []).map((t) => t.mastery),
     })),
   };
-}
-
-/** Pestaña Flashcards: una baraja por asignatura con las tarjetas pendientes hoy. */
-export async function getDecks() {
-  const { supabase, subjects } = await loadStudyBase();
-  const cards = await supabase.from("flashcards").select("subject_id, due").then(must<Pick<Flashcard, "subject_id" | "due">[]>);
-  const now = new Date().toISOString();
-  const bySubject = groupBy(cards, (c) => c.subject_id);
-  return {
-    subjects,
-    decks: subjects.map((s) => {
-      const list = bySubject.get(s.id) ?? [];
-      return { subject: s, total: list.length, due: list.filter((c) => c.due <= now).length };
-    }),
-  };
-}
-
-/** Tarjetas a repasar ahora de una asignatura. */
-export async function getDueCards(subjectId: string) {
-  const { supabase } = await requireUser();
-  const subject = await supabase.from("subjects").select("id, name").eq("id", subjectId).maybeSingle().then(must<Pick<Subject, "id" | "name"> | null>);
-  if (!subject) notFound();
-  const cards = await supabase
-    .from("flashcards")
-    .select("*")
-    .eq("subject_id", subjectId)
-    .lte("due", new Date().toISOString())
-    .order("due")
-    .limit(100)
-    .then(must<Flashcard[]>);
-  return { subject, cards };
 }
 
 /** Pestaña Historial: formación y cursos con su certificado. */

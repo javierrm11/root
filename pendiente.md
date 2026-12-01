@@ -15,4 +15,3 @@
 
 - **PDF original para Claude** (opción A): probar si claude.ai acepta el PDF incrustado en el resultado de una herramienta MCP. Así Claude vería las imágenes y los dibujos, no solo el texto.
 - **Hoy**: mostrar "Toca practicar: tipo X" para el tema prioritario.
-- **Flashcards de los fallos**: convertir los ejercicios fallados en flashcards con un botón.

@@ -269,7 +269,7 @@ export const MCP_TOOLS: ToolDef[] = [
     name: "crear_plan_estudio",
     description:
       "Plan de exámenes: guarda de golpe las tareas de estudio día a día (sin horas). Cada tarea: día, qué hacer en concreto, tipo " +
-      "(estudiar, ejercicios, repasar, flashcards, simulacro u otro) y, si se puede, la asignatura, el tema y el tipo de ejercicio (ids de la herramienta asignatura). " +
+      "(estudiar, ejercicios, repasar, simulacro u otro) y, si se puede, la asignatura, el tema y el tipo de ejercicio (ids de la herramienta asignatura). " +
       "Reparte 2–4 tareas por día, deja días de repaso y un simulacro antes de cada examen. Con reemplazar_desde, primero borra las pendientes desde ese día (de esas asignaturas).",
     input: z.object({ tareas: z.array(StudyTaskInput).min(1).max(300), reemplazar_desde: day.optional() }),
     run: async ({ tareas, reemplazar_desde }) => {

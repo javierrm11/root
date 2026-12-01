@@ -98,6 +98,7 @@ describe("upsert, borrado y flags (CA-43, CA-44)", () => {
     expect(await as(b, () => deleteRow("inbox_items", other.id))).toBeUndefined();
     expect(await rows(a, "inbox_items", "id", other.id)).toHaveLength(1);
     expect(await as(a, () => deleteRow("subjects" as never, other.id))).toEqual({ error: "Tabla no permitida" });
+    expect(await as(a, () => deleteRow("flashcards" as never, other.id))).toEqual({ error: "Tabla no permitida" });
   });
 
   it("setFlag marca la fila y rechaza otras tablas", async () => {

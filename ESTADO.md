@@ -10,6 +10,7 @@ Orden: 002 → 003 → 001 (D-008).
 | 004 | Imágenes de Claude en guías y ejercicios (+ tema rosa) | hecha: en `main`, CI completo en verde | Reconectar el conector y probar una figura en producción |
 | 005 | Registro y métricas del tiempo de estudio | en `main`; integración y e2e sin ejecutar (D-020) | Probarlo en el iPhone |
 | 006 | Pedir a Claude con formulario, abrirlo y reutilizar peticiones | en `main`; integración y e2e sin ejecutar (D-020) | Probar el botón en Windows y iPad |
+| 008 | Quitar las flashcards | en el árbol de trabajo, sin commit; lint y tipos en verde; migración, integración y e2e sin ejecutar | Probar la migración con `npm run db:reset` y desplegar el código antes de aplicarla en Supabase |
 
 ## Fixes
 
