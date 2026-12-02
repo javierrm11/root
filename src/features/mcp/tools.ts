@@ -86,12 +86,14 @@ export const MCP_TOOLS: ToolDef[] = [
   tool({
     name: "asignatura",
     description:
-      "Temas de una asignatura con su dominio (0–5), contenidos, archivos (con su id para leer_archivo), tipos de ejercicio, resúmenes y exámenes.",
+      "Una asignatura: sus archivos generales (guía docente y otros, con su id para leer_archivo), temas con su dominio (0–5), contenidos, archivos, tipos de ejercicio, resúmenes y exámenes.",
     input: z.object({ subject_id: id }),
     run: async ({ subject_id }) => {
       const d = await getSubjectDetail(subject_id);
       return {
         asignatura: d.subject.name,
+        // Sección General de la asignatura (guía docente…): archivos sin tema.
+        general: d.generalFiles.map((f) => ({ id: f.id, nombre: f.name, tipo: f.kind, leido: Boolean(f.content_source) })),
         temas: d.topics.map((t) => ({
           id: t.id,
           titulo: t.title,

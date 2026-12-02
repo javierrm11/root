@@ -73,6 +73,23 @@ describe("herramientas (CA-48, CA-49)", () => {
   });
 });
 
+describe("asignatura", () => {
+  it("incluye los archivos de General (guía docente), con su id para leer_archivo", async () => {
+    const subject = (await ownerDb.from("subjects").insert({ name: `Con guía ${tag}` }).select("id").single()).data!;
+    const topic = (await ownerDb.from("topics").insert({ subject_id: subject.id, title: "Tema 1" }).select("id").single()).data!;
+    const guia = (
+      await ownerDb.from("study_files").insert({ subject_id: subject.id, name: `Guía docente ${tag}.pdf`, kind: "general", storage_path: `x/${tag}-guia.pdf` }).select("id").single()
+    ).data!;
+    await ownerDb.from("study_files").insert({ subject_id: subject.id, topic_id: topic.id, name: `Boletín ${tag}.pdf`, kind: "boletin", storage_path: `x/${tag}-bol.pdf` });
+
+    const result = await mcpClient(POST, env.MCP_SECRET!).call("asignatura", { subject_id: subject.id });
+    expect(result.isError).toBe(false);
+    const data = JSON.parse(result.text) as { general: Array<{ id: string; nombre: string }>; temas: Array<{ archivos: Array<{ nombre: string }> }> };
+    expect(data.general).toEqual([expect.objectContaining({ id: guia.id, nombre: `Guía docente ${tag}.pdf` })]);
+    expect(data.temas[0].archivos.map((f) => f.nombre)).toEqual([`Boletín ${tag}.pdf`]);
+  });
+});
+
 describe("enviar_aviso (CA-50, CA-51)", () => {
   const parejaCount = async () => (await parejaDb.from("notifications").select("id", { count: "exact", head: true })).count;
 
