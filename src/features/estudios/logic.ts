@@ -65,14 +65,10 @@ export const PASS_RATIO = 0.8;
 
 export const passed = (correct: number, total: number) => total > 0 && correct / total >= PASS_RATIO;
 
-/** Dominio del tema (0–5) que sugieren sus tipos de ejercicio dominados. */
-export function suggestedMastery(statuses: ExerciseStatus[]) {
-  if (!statuses.length) return null;
-  return Math.round((statuses.filter((s) => s === "dominado").length / statuses.length) * MAX_MASTERY);
-}
-
 // ─── Dominio automático y temas del examen (spec 010) ──────────────
-// STUB del paso de tests: solo las firmas del plan («Contratos para los tests»). Lanzan hasta que se implementen (T2).
+
+/** Peso de cada señal en el dominio calculado (D-029). */
+export const MASTERY_WEIGHTS = { types: 3, sets: 3, contents: 2, files: 2 } as const;
 
 /** Señales de un tema para calcular su dominio. */
 export type MasterySignals = {
@@ -91,19 +87,76 @@ export type MasteryBreakdown = {
   files?: { done: number; inProgress: number; total: number };
 };
 
-const notImplemented = (name: string) => (): never => {
-  throw new Error(`sin implementar: ${name}`);
-};
+/**
+ * Dominio calculado (0–5): media ponderada de las señales que tiene el tema; las que no tiene
+ * no cuentan. Un tipo sin tanda terminada (o con una tanda sin ejercicios) cuenta 0 en las tandas.
+ */
+export function computeMastery(signals: MasterySignals): { value: number; breakdown: MasteryBreakdown } {
+  const breakdown: MasteryBreakdown = {};
+  let score = 0;
+  let weight = 0;
+  const add = (value: number, w: number) => {
+    score += value * w;
+    weight += w;
+  };
 
-export const computeMastery: (signals: MasterySignals) => { value: number; breakdown: MasteryBreakdown } =
-  notImplemented("computeMastery");
+  const { types, contents, files } = signals;
+  if (types.length) {
+    const dominated = types.filter((t) => t.status === "dominado").length;
+    const sets =
+      types.reduce((sum, t) => sum + (t.lastSet && t.lastSet.total > 0 ? t.lastSet.correct / t.lastSet.total : 0), 0) /
+      types.length;
+    breakdown.types = { dominated, total: types.length };
+    breakdown.sets = sets;
+    add(dominated / types.length, MASTERY_WEIGHTS.types);
+    add(sets, MASTERY_WEIGHTS.sets);
+  }
+  if (contents.total > 0) {
+    breakdown.contents = { done: contents.done, total: contents.total };
+    add(contents.done / contents.total, MASTERY_WEIGHTS.contents);
+  }
+  if (files.length) {
+    const done = files.filter((f) => f === "hecho").length;
+    const inProgress = files.filter((f) => f === "en_curso").length;
+    breakdown.files = { done, inProgress, total: files.length };
+    add((done + inProgress / 2) / files.length, MASTERY_WEIGHTS.files);
+  }
 
-export const masteryBreakdownLabel: (breakdown: MasteryBreakdown) => string = notImplemented("masteryBreakdownLabel");
+  const value = weight ? Math.round((MAX_MASTERY * score) / weight) : 0;
+  return { value, breakdown };
+}
 
-export const examTopics: <T extends { id: string; subject_id: string }>(
+/** Dominio que usa la app: el fijado a mano o, en automático, el calculado. */
+export function effectiveMastery(topic: { mastery: number; mastery_manual: boolean }, computed: number) {
+  return topic.mastery_manual ? topic.mastery : computed;
+}
+
+/** El desglose en una línea: «2/4 tipos · tandas 65 % · 3/5 contenidos · 1/2 boletines». */
+export function masteryBreakdownLabel(breakdown: MasteryBreakdown) {
+  const { types, sets, contents, files } = breakdown;
+  return [
+    types && `${types.dominated}/${types.total} tipos`,
+    sets !== undefined && `tandas ${Math.round(sets * 100)} %`,
+    contents && `${contents.done}/${contents.total} contenidos`,
+    files && `${files.done}/${files.total} boletines`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * Temas de un examen: los marcados que existen y son de su asignatura, en el orden de `topics`.
+ * Si no queda ninguno, todos los de la asignatura (`all: true`).
+ */
+export function examTopics<T extends { id: string; subject_id: string }>(
   exam: { subject_id: string; topic_ids: string[] },
   topics: T[],
-) => { topics: T[]; all: boolean } = notImplemented("examTopics");
+): { topics: T[]; all: boolean } {
+  const ofSubject = topics.filter((t) => t.subject_id === exam.subject_id);
+  const marked = new Set(exam.topic_ids);
+  const chosen = ofSubject.filter((t) => marked.has(t.id));
+  return chosen.length ? { topics: chosen, all: false } : { topics: ofSubject, all: true };
+}
 
 /** Siguiente tipo por practicar del tema (en orden), sin contar el actual. */
 export function nextExerciseType<T extends { id: string; status: ExerciseStatus }>(types: T[], currentId: string) {
@@ -118,21 +171,22 @@ export function nextExerciseType<T extends { id: string; status: ExerciseStatus 
 const RESCHEDULE_WINDOW = 7;
 
 /**
- * Reparte las tareas atrasadas entre hoy y el día antes del examen de su asignatura
- * (o la próxima semana si no hay examen), poniendo cada una en el día con menos carga.
+ * Reparte las tareas atrasadas entre hoy y el día antes de su examen, poniendo cada una en el día
+ * con menos carga. Su examen es el más cercano que incluye su tema (`examByTopic`); si no tiene tema
+ * o su tema no está en ningún examen, el de su asignatura; y si tampoco hay, la próxima semana.
  */
 export function rescheduleOverdue(
   overdue: Array<{ id: string; subject_id: string | null; topic_id?: string | null }>,
   load: Map<string, number>,
   examBySubject: Map<string, string>,
   today: string,
-  examByTopic?: Map<string, string>,
+  examByTopic: Map<string, string> = new Map(),
 ) {
-  // STUB del paso de tests (spec 010): el examen por tema aún no está implementado (T2).
-  if (examByTopic?.size) throw new Error("sin implementar: rescheduleOverdue con examByTopic");
   const moves: Array<{ id: string; day: string }> = [];
   for (const task of overdue) {
-    const exam = task.subject_id ? examBySubject.get(task.subject_id) : undefined;
+    const exam =
+      (task.topic_id ? examByTopic.get(task.topic_id) : undefined) ??
+      (task.subject_id ? examBySubject.get(task.subject_id) : undefined);
     let last = exam ? addDays(exam, -1) : addDays(today, RESCHEDULE_WINDOW - 1);
     if (last < today) last = today;
     let best = today;

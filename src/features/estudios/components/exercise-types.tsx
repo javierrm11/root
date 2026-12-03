@@ -1,11 +1,9 @@
 import Link from "next/link";
-import { ActionButton } from "@/components/ui/action-button";
 import { InlineAdd } from "@/components/ui/inline-add";
 import { cn } from "@/lib/cn";
 import { EXERCISE_STATUS } from "@/lib/constants";
 import type { ClaudeRequest, ExerciseType } from "@/lib/types";
-import { addExerciseType, setMastery } from "../actions";
-import { MAX_MASTERY, suggestedMastery } from "../logic";
+import { addExerciseType } from "../actions";
 import { AskClaude } from "./ask-claude";
 
 /** Detalle bajo el nombre de un tipo: cuántos hay en el boletín, cuáles y si tiene guía. */
@@ -21,13 +19,11 @@ export function ExerciseTypes({
   subjectName,
   requests,
 }: {
-  topic: { id: string; title: string; mastery: number; exerciseTypes: ExerciseType[] };
+  topic: { id: string; title: string; exerciseTypes: ExerciseType[] };
   subjectName: string;
   requests: ClaudeRequest[];
 }) {
   const types = topic.exerciseTypes;
-  const suggested = suggestedMastery(types.map((t) => t.status));
-  const dominated = types.filter((t) => t.status === "dominado").length;
 
   return (
     <div className="flex flex-col">
@@ -50,17 +46,6 @@ export function ExerciseTypes({
         <p className="py-3 text-sm text-muted">
           Pídele a Claude que lea el boletín y separe los ejercicios por tipos: luego cada tipo tiene su guía y sus tandas.
         </p>
-      )}
-
-      {suggested !== null && suggested !== topic.mastery && (
-        <div className="flex items-center justify-between gap-3 py-2 text-[13px] text-muted">
-          <span>
-            {dominated}/{types.length} tipos dominados · dominio sugerido {suggested}/{MAX_MASTERY}
-          </span>
-          <ActionButton action={setMastery.bind(null, topic.id, suggested)} className="min-h-9 font-semibold text-acc">
-            Aplicar
-          </ActionButton>
-        </div>
       )}
 
       <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4">

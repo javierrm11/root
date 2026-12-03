@@ -3,7 +3,7 @@ import { z } from "zod";
 import { STUDY_TASK_KINDS, keysOf } from "@/lib/constants";
 import { todayISO } from "@/lib/dates";
 import type { Db } from "@/lib/supabase/server";
-import { rescheduleOverdue } from "./logic";
+import { examTopics, rescheduleOverdue } from "./logic";
 
 // Plan de exámenes: lo común a la app y al MCP (Claude crea, consulta y reorganiza el plan).
 
@@ -48,17 +48,31 @@ export async function insertStudyTasks(supabase: Db, tasks: StudyTaskInput[], re
 /** Mueve las tareas atrasadas a los próximos días (ver `rescheduleOverdue`). Devuelve cuántas. */
 export async function rescheduleOverdueTasks(supabase: Db) {
   const today = todayISO();
-  const [{ data: overdue }, { data: pending }, { data: exams }] = await Promise.all([
-    supabase.from("study_tasks").select("id, subject_id").eq("done", false).lt("day", today).order("day").order("position"),
+  const [{ data: overdue }, { data: pending }, { data: exams }, { data: topics }] = await Promise.all([
+    supabase
+      .from("study_tasks")
+      .select("id, subject_id, topic_id")
+      .eq("done", false)
+      .lt("day", today)
+      .order("day")
+      .order("position"),
     supabase.from("study_tasks").select("day").eq("done", false).gte("day", today),
-    supabase.from("exams").select("subject_id, exam_date").gte("exam_date", today).order("exam_date"),
+    supabase.from("exams").select("subject_id, exam_date, topic_ids").gte("exam_date", today).order("exam_date"),
+    supabase.from("topics").select("id, subject_id"),
   ]);
   if (!overdue?.length) return 0;
   const load = new Map<string, number>();
   (pending ?? []).forEach((t) => load.set(t.day, (load.get(t.day) ?? 0) + 1));
+  // Los exámenes vienen por fecha: el primero que se apunta es el más cercano.
   const examBySubject = new Map<string, string>();
-  (exams ?? []).forEach((e) => examBySubject.has(e.subject_id) || examBySubject.set(e.subject_id, e.exam_date));
-  const moves = rescheduleOverdue(overdue, load, examBySubject, today);
+  const examByTopic = new Map<string, string>();
+  for (const exam of exams ?? []) {
+    if (!examBySubject.has(exam.subject_id)) examBySubject.set(exam.subject_id, exam.exam_date);
+    for (const topic of examTopics(exam, topics ?? []).topics) {
+      if (!examByTopic.has(topic.id)) examByTopic.set(topic.id, exam.exam_date);
+    }
+  }
+  const moves = rescheduleOverdue(overdue, load, examBySubject, today, examByTopic);
   for (const move of moves) {
     const { error } = await supabase.from("study_tasks").update({ day: move.day }).eq("id", move.id);
     if (error) throw new Error(error.message);
