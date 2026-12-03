@@ -6,29 +6,43 @@ import { signPaths } from "@/lib/storage";
 import { groupBy } from "@/lib/collections";
 import { addDays, addMonths, daysBetween, monthStart, todayISO } from "@/lib/dates";
 import type { Education, Exam, ExerciseType, PracticeItem, PracticeSet, StudyFile, StudyTask, Subject, Topic, TopicContent } from "@/lib/types";
-import { masteryPct, nextExerciseType, priorityScore, type MasteryBreakdown } from "./logic";
+import { examTopics, masteryPct, nextExerciseType, priorityScore, type MasteryBreakdown } from "./logic";
 import { figureUrls } from "./figures";
 import { loadExerciseType } from "./practice";
 import { loadMasteries, withMastery } from "./mastery";
 
 type ExamWithDays = Exam & { days: number };
 
+/** Lo que entra en un examen (spec 010): ids de sus temas, sus títulos y si entran todos. */
+export type ExamTopicsInfo = { topicIds: string[]; topics: Array<{ id: string; title: string }>; allTopics: boolean };
+
+/**
+ * Resuelve los temas de un examen contra los temas de su asignatura con `examTopics`:
+ * los ids borrados o de otra asignatura se ignoran y, si no queda ninguno, entran todos.
+ */
+function withExamTopics<E extends Exam>(exam: E, subjectTopics: Array<Pick<Topic, "id" | "subject_id" | "title">>): E & ExamTopicsInfo {
+  const { topics, all } = examTopics(exam, subjectTopics);
+  return { ...exam, topicIds: topics.map((t) => t.id), topics: topics.map((t) => ({ id: t.id, title: t.title })), allTopics: all };
+}
+
 /**
  * Datos comunes: asignaturas, sus temas y los próximos exámenes (una vez por petición).
- * El `mastery` de cada tema ya es el efectivo (spec 010), así que todo lo que lo lee lo usa.
+ * El `mastery` de cada tema ya es el efectivo (spec 010), así que todo lo que lo lee lo usa,
+ * y cada examen lleva ya resueltos los temas que entran.
  */
 const loadStudyBase = cache(async () => {
   const { supabase, userId } = await requireUser();
   const today = todayISO();
   const [subjects, rawTopics, exams] = await Promise.all([
     supabase.from("subjects").select("*").order("position").order("created_at").then(must<Subject[]>),
-    supabase.from("topics").select("*").order("position").then(must<Topic[]>),
+    supabase.from("topics").select("*").order("position").order("created_at").then(must<Topic[]>),
     supabase.from("exams").select("*").gte("exam_date", today).order("exam_date").then(must<Exam[]>),
   ]);
   const masteries = await loadMasteries(supabase, rawTopics);
   const topics = rawTopics.map((t) => withMastery(t, masteries));
-  const withDays = exams.map((e) => ({ ...e, days: daysBetween(today, e.exam_date) }));
-  return { supabase, userId, today, subjects, topicsBySubject: groupBy(topics, (t) => t.subject_id), exams: withDays };
+  const topicsBySubject = groupBy(topics, (t) => t.subject_id);
+  const withDays = exams.map((e) => withExamTopics({ ...e, days: daysBetween(today, e.exam_date) }, topicsBySubject.get(e.subject_id) ?? []));
+  return { supabase, userId, today, subjects, topics, topicsBySubject, exams: withDays };
 });
 
 export type SubjectSummary = Subject & {
@@ -55,32 +69,41 @@ export async function getSubjectsOverview() {
   return { userId, subjects: list };
 }
 
-/** Próximo examen de cualquier asignatura (para Hoy y la cabecera de Estudios). */
+/** Dominio (efectivo) de los temas que entran en un examen. */
+const examMasteries = (exam: ExamTopicsInfo & Pick<Exam, "subject_id">, topicsBySubject: Map<string, Array<Pick<Topic, "id" | "mastery">>>) => {
+  const ids = new Set(exam.topicIds);
+  return (topicsBySubject.get(exam.subject_id) ?? []).filter((t) => ids.has(t.id)).map((t) => t.mastery);
+};
+
+/** Próximo examen de cualquier asignatura (para Hoy y la cabecera de Estudios); el % es el de sus temas. */
 export async function getNextExam() {
   const { subjects, topicsBySubject, exams } = await loadStudyBase();
   const exam = exams[0];
   if (!exam) return null;
   const subject = subjects.find((s) => s.id === exam.subject_id);
-  const topics = topicsBySubject.get(exam.subject_id) ?? [];
-  return { ...exam, subjectName: subject?.name ?? "", pct: masteryPct(topics.map((t) => t.mastery)) };
+  return { ...exam, subjectName: subject?.name ?? "", pct: masteryPct(examMasteries(exam, topicsBySubject)) };
 }
 
-/** Temas más urgentes: poco dominio y examen cerca. */
+/**
+ * Temas más urgentes: poco dominio y examen cerca. Cada tema usa el examen próximo más cercano
+ * que lo incluye; un tema que no entra en ningún examen próximo no sale.
+ */
 export async function getPriorityTopics(limit = 3) {
-  const { subjects, topicsBySubject, exams } = await loadStudyBase();
-  const firstExam = new Map<string, ExamWithDays>();
-  exams.forEach((e) => firstExam.has(e.subject_id) || firstExam.set(e.subject_id, e));
-  return [...firstExam.values()]
-    .flatMap((exam) =>
-      (topicsBySubject.get(exam.subject_id) ?? [])
-        .filter((t) => t.mastery < 5)
-        .map((t) => ({
-          ...t,
-          subjectName: subjects.find((s) => s.id === t.subject_id)?.name ?? "",
-          examDays: exam.days,
-          score: priorityScore(t.mastery, exam.days),
-        })),
-    )
+  const { subjects, topics, exams } = await loadStudyBase();
+  // Los exámenes vienen por fecha: el primero que incluye un tema es el más cercano.
+  const examByTopic = new Map<string, ExamWithDays>();
+  for (const exam of exams) for (const id of exam.topicIds) if (!examByTopic.has(id)) examByTopic.set(id, exam);
+  return topics
+    .filter((t) => examByTopic.has(t.id) && t.mastery < 5)
+    .map((t) => {
+      const exam = examByTopic.get(t.id)!;
+      return {
+        ...t,
+        subjectName: subjects.find((s) => s.id === t.subject_id)?.name ?? "",
+        examDays: exam.days,
+        score: priorityScore(t.mastery, exam.days),
+      };
+    })
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 }
@@ -128,7 +151,8 @@ export async function getSubjectDetail(id: string) {
   const typesByTopic = groupBy(exerciseTypes, (t) => t.topic_id);
   const filesByTopic = groupBy(signed, (f) => f.topic_id);
   const boletines = signed.filter((f) => f.kind === "boletin");
-  const withDays = exams.map((e) => ({ ...e, days: daysBetween(today, e.exam_date) }));
+  // Cada examen (también los pasados) con los temas que entran, resueltos contra los de la asignatura.
+  const withDays = exams.map((e) => withExamTopics({ ...e, days: daysBetween(today, e.exam_date) }, rawTopics));
 
   return {
     userId,
@@ -242,7 +266,10 @@ export async function getTodayPlan() {
   };
 }
 
-/** Pestaña Exámenes: calendario del mes, próximos exámenes y días con estudio planificado. */
+/**
+ * Pestaña Exámenes: calendario del mes, próximos exámenes (con los temas que entran y su dominio)
+ * y días con estudio planificado. `topicOptions` son todos los temas, en orden, para elegir los de un examen.
+ */
 export async function getExamsView(month?: string) {
   const { supabase, today, subjects, topicsBySubject, exams } = await loadStudyBase();
   const start = monthStart(month && /^\d{4}-\d{2}$/.test(month) ? month : today);
@@ -260,8 +287,9 @@ export async function getExamsView(month?: string) {
     upcoming: exams.map((e) => ({
       ...e,
       subjectName: subjects.find((s) => s.id === e.subject_id)?.name ?? "",
-      masteries: (topicsBySubject.get(e.subject_id) ?? []).map((t) => t.mastery),
+      masteries: examMasteries(e, topicsBySubject),
     })),
+    topicOptions: subjects.flatMap((s) => (topicsBySubject.get(s.id) ?? []).map((t) => ({ id: t.id, subject_id: t.subject_id, title: t.title }))),
   };
 }
 
