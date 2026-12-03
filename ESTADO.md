@@ -12,7 +12,7 @@ Orden: 002 → 003 → 001 (D-008).
 | 006 | Pedir a Claude con formulario, abrirlo y reutilizar peticiones | en `main`; integración y e2e sin ejecutar (D-020) | Probar el botón en Windows y iPad |
 | 008 | Quitar las flashcards | en el árbol de trabajo, sin commit; lint y tipos en verde; migración, integración y e2e sin ejecutar | Probar la migración con `npm run db:reset` y desplegar el código antes de aplicarla en Supabase |
 | 009 | Series personalizadas en el gym | en el árbol de trabajo, sin commit; lint y tipos en verde; migración, integración y e2e sin ejecutar | Probar la migración con `npm run db:reset` y desplegar justo después de aplicarla (se quitan las columnas viejas) |
-| 010 | Temas de cada examen y dominio automático | implementada en la rama `feat/010-examenes-por-temas-y-dominio-auto` (T1–T8); lint, tipos y unit en verde; migración, integración y e2e sin ejecutar (sin Docker) | Revisar (`/factory:revisar 010`), actualizar CLAUDE.md y aplicar la migración en Supabase al desplegar |
+| 010 | Temas de cada examen y dominio automático | hecha: en `main`, migración aplicada en producción; lint, tipos y unit en verde; integración y e2e sin ejecutar (D-020) | Probarlo en el iPhone: elegir temas en un examen y ver el dominio «auto» |
 
 ## Fixes
 
