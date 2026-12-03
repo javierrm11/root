@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   NEXT_FILE_STATUS,
+  computeMastery,
+  examTopics,
+  masteryBreakdownLabel,
   masteryPct,
   nextExerciseType,
   passed,
@@ -8,8 +11,8 @@ import {
   rescheduleOverdue,
   startAdvice,
   studyDaysNeeded,
-  suggestedMastery,
   topicStatus,
+  type MasterySignals,
 } from "./logic";
 
 describe("startAdvice (CA-13, CA-14)", () => {
@@ -116,13 +119,6 @@ describe("práctica (CA-18, CA-19, CA-20)", () => {
     expect(passed(0, 0)).toBe(false);
   });
 
-  it("suggestedMastery", () => {
-    expect(suggestedMastery([])).toBeNull();
-    expect(suggestedMastery(["dominado", "pendiente", "practicando"])).toBe(2);
-    expect(suggestedMastery(["dominado", "pendiente"])).toBe(3);
-    expect(suggestedMastery(["dominado", "dominado"])).toBe(5);
-  });
-
   it("nextExerciseType sigue el orden, da la vuelta y salta los dominados", () => {
     const types = [
       { id: "a", status: "dominado" as const },
@@ -144,5 +140,158 @@ describe("práctica (CA-18, CA-19, CA-20)", () => {
     expect(NEXT_FILE_STATUS.pendiente).toBe("en_curso");
     expect(NEXT_FILE_STATUS.en_curso).toBe("hecho");
     expect(NEXT_FILE_STATUS.hecho).toBe("pendiente");
+  });
+});
+
+// ─── Spec 010: dominio automático y temas de cada examen ────────────
+
+describe("computeMastery (spec 010)", () => {
+  const none: MasterySignals = { types: [], contents: { done: 0, total: 0 }, files: [] };
+  const type = (status: MasterySignals["types"][number]["status"], lastSet: [number, number] | null) => ({
+    status,
+    lastSet: lastSet && { correct: lastSet[0], total: lastSet[1] },
+  });
+
+  it("CA-1: sin ninguna señal da 0", () => {
+    expect(computeMastery(none)).toEqual({ value: 0, breakdown: {} });
+  });
+
+  it("CA-1: solo con contenidos 3/5 da 3", () => {
+    expect(computeMastery({ ...none, contents: { done: 3, total: 5 } })).toEqual({
+      value: 3,
+      breakdown: { contents: { done: 3, total: 5 } },
+    });
+  });
+
+  it("CA-1: 4 tipos (2 dominados) con últimas tandas 100 %, 90 %, 50 % y ninguna, y 1 boletín hecho de 2, da 3", () => {
+    // round(5 × (0,5·3 + 0,6·3 + 0,5·2) / 8) = round(2,6875) = 3. Sin contenidos: no cuentan.
+    const result = computeMastery({
+      types: [type("dominado", [10, 10]), type("dominado", [9, 10]), type("practicando", [5, 10]), type("pendiente", null)],
+      contents: { done: 0, total: 0 },
+      files: ["hecho", "pendiente"],
+    });
+    expect(result.value).toBe(3);
+    expect(result.breakdown).toEqual({
+      types: { dominated: 2, total: 4 },
+      sets: expect.closeTo(0.6, 5),
+      files: { done: 1, inProgress: 0, total: 2 },
+    });
+    expect(result.breakdown).not.toHaveProperty("contents");
+  });
+
+  it("CA-1: un boletín en curso cuenta la mitad", () => {
+    // (1 + ½) / 2 = 0,75 → round(3,75) = 4
+    expect(computeMastery({ ...none, files: ["hecho", "en_curso"] })).toEqual({
+      value: 4,
+      breakdown: { files: { done: 1, inProgress: 1, total: 2 } },
+    });
+  });
+
+  it("CA-1: una tanda terminada sin ejercicios (total 0) vale 0", () => {
+    // tipos 2/2 → 1·3; tandas (0 + 1) / 2 = 0,5 → 0,5·3; round(5 × 4,5 / 6) = round(3,75) = 4
+    const result = computeMastery({ ...none, types: [type("dominado", [0, 0]), type("dominado", [10, 10])] });
+    expect(result.value).toBe(4);
+    expect(result.breakdown.sets).toBeCloseTo(0.5, 5);
+  });
+
+  it("CA-2: sin boletines ni contenidos y con todos sus tipos dominados al 100 % da 5 (lo que falta no resta)", () => {
+    const result = computeMastery({ ...none, types: [type("dominado", [10, 10]), type("dominado", [8, 8])] });
+    expect(result.value).toBe(5);
+    expect(result.breakdown).toEqual({ types: { dominated: 2, total: 2 }, sets: 1 });
+  });
+});
+
+describe("masteryBreakdownLabel (apoyo de CA-6)", () => {
+  it("CA-6: una línea con solo las señales que existen", () => {
+    expect(
+      masteryBreakdownLabel({
+        types: { dominated: 2, total: 4 },
+        sets: 0.65,
+        contents: { done: 3, total: 5 },
+        files: { done: 1, inProgress: 0, total: 2 },
+      }),
+    ).toBe("2/4 tipos · tandas 65 % · 3/5 contenidos · 1/2 boletines");
+    expect(masteryBreakdownLabel({ contents: { done: 3, total: 5 } })).toBe("3/5 contenidos");
+  });
+
+  it("CA-6: los boletines en curso no salen en el texto (DP-P7)", () => {
+    expect(masteryBreakdownLabel({ files: { done: 1, inProgress: 1, total: 2 } })).toBe("1/2 boletines");
+  });
+});
+
+describe("examTopics (spec 010)", () => {
+  const topic = (id: string, subject_id: string) => ({ id, subject_id, title: id.toUpperCase() });
+  const topics = [topic("a", "s1"), topic("b", "s1"), topic("c", "s1"), topic("x", "s2")];
+  const ids = (r: { topics: Array<{ id: string }> }) => r.topics.map((t) => t.id);
+
+  it("CA-9: con temas marcados que existen, son esos", () => {
+    const result = examTopics({ subject_id: "s1", topic_ids: ["a", "b"] }, topics);
+    expect(ids(result)).toEqual(["a", "b"]);
+    expect(result.all).toBe(false);
+  });
+
+  it("CA-9: un tema borrado o de otra asignatura se ignora", () => {
+    const result = examTopics({ subject_id: "s1", topic_ids: ["a", "borrado", "x"] }, topics);
+    expect(ids(result)).toEqual(["a"]);
+    expect(result.all).toBe(false);
+  });
+
+  it("CA-9: sin ninguno marcado, todos los de la asignatura", () => {
+    const result = examTopics({ subject_id: "s1", topic_ids: [] }, topics);
+    expect(ids(result)).toEqual(["a", "b", "c"]);
+    expect(result.all).toBe(true);
+  });
+
+  it("CA-9: si no queda ninguno válido, todos los de la asignatura", () => {
+    const result = examTopics({ subject_id: "s1", topic_ids: ["borrado", "x"] }, topics);
+    expect(ids(result)).toEqual(["a", "b", "c"]);
+    expect(result.all).toBe(true);
+  });
+});
+
+describe("rescheduleOverdue con el examen de cada tema (spec 010)", () => {
+  const today = "2026-11-29";
+  const parcial = "2026-11-30"; // mañana, temas 1–2
+  const final = "2026-12-19"; // dentro de 20 días, todos los temas
+  const busy = () =>
+    new Map([
+      [today, 3],
+      [parcial, 3],
+    ]);
+
+  it("CA-14: una tarea atrasada del tema 3 va entre hoy y el día antes del final, no del parcial", () => {
+    const [move] = rescheduleOverdue(
+      [{ id: "t", subject_id: "s1", topic_id: "tema-3" }],
+      busy(),
+      new Map([["s1", parcial]]),
+      today,
+      new Map([
+        ["tema-1", parcial],
+        ["tema-2", parcial],
+        ["tema-3", final],
+        ["tema-4", final],
+      ]),
+    );
+    expect(move.id).toBe("t");
+    expect(move.day > parcial).toBe(true);
+    expect(move.day < final).toBe(true);
+  });
+
+  it("CA-14: sin tema, o con un tema que no está en ningún examen, sigue el examen de su asignatura", () => {
+    const moves = rescheduleOverdue(
+      [
+        { id: "sin-tema", subject_id: "s1", topic_id: null },
+        { id: "otro-tema", subject_id: "s1", topic_id: "tema-suelto" },
+      ],
+      busy(),
+      new Map([["s1", parcial]]),
+      today,
+      new Map([["tema-3", final]]),
+    );
+    // El parcial es mañana: el último día posible es hoy.
+    expect(moves).toEqual([
+      { id: "sin-tema", day: today },
+      { id: "otro-tema", day: today },
+    ]);
   });
 });

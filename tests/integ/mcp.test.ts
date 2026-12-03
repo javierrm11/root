@@ -1,6 +1,7 @@
 // Servidor MCP: secretos, lista de herramientas, separación de cuentas y avisos (CA-47 a CA-51).
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { addDays, todayISO } from "@/lib/dates";
 import { mcpClient } from "../support/mcp";
 import { adminClient, signedIn } from "../support/users";
 
@@ -120,5 +121,86 @@ describe("enviar_aviso (CA-50, CA-51)", () => {
     expect(new Date(data!.send_at).toISOString()).toBe(cuando);
     expect(data!.sent_at).toBeNull();
     expect(push.sendNotification).not.toHaveBeenCalled();
+  });
+});
+
+describe("dominio automático y temas del examen (spec 010)", () => {
+  type TopicOut = { id: string; dominio: number; dominio_calculado: number; dominio_automatico: boolean };
+  type ExamOut = { id?: string; tipo: string; temas: Array<{ id: string; titulo: string }>; todos_los_temas: boolean };
+
+  const insert = async (table: string, fields: Record<string, unknown>) => {
+    const { data, error } = await ownerDb.from(table).insert(fields).select("id").single();
+    if (error) throw new Error(`No se pudo crear ${table}: ${error.message}`);
+    return data as { id: string };
+  };
+  const day = (offset: number) => addDays(todayISO(), offset);
+
+  it("CA-7: asignatura trae dominio, dominio_calculado y dominio_automatico; con mastery null vuelve a automático", async () => {
+    const client = mcpClient(POST, env.MCP_SECRET!);
+    const subject = await insert("subjects", { name: `Dominio ${tag}` });
+    const topic = await insert("topics", { subject_id: subject.id, title: "Tema" });
+    for (let i = 0; i < 5; i++) await insert("topic_contents", { topic_id: topic.id, title: `C${i}`, done: i < 3, position: i }); // calculado 3
+
+    const read = async () => {
+      const result = await client.call("asignatura", { subject_id: subject.id });
+      expect(result.isError).toBe(false);
+      return (JSON.parse(result.text) as { temas: TopicOut[] }).temas.find((t) => t.id === topic.id);
+    };
+
+    expect(await read()).toMatchObject({ dominio: 3, dominio_calculado: 3, dominio_automatico: true });
+
+    expect((await client.call("actualizar_dominio_tema", { topic_id: topic.id, mastery: 4 })).isError).toBe(false);
+    expect(await read()).toMatchObject({ dominio: 4, dominio_calculado: 3, dominio_automatico: false });
+
+    const reset = await client.call("actualizar_dominio_tema", { topic_id: topic.id, mastery: null });
+    expect(reset.isError, reset.text).toBe(false);
+    expect(await read()).toMatchObject({ dominio: 3, dominio_calculado: 3, dominio_automatico: true });
+  });
+
+  it("CA-18: crear_examen guarda los temas, y estudios y asignatura devuelven temas y todos_los_temas", async () => {
+    const client = mcpClient(POST, env.MCP_SECRET!);
+    const subject = await insert("subjects", { name: `Examen ${tag}` });
+    const [a, b] = [await insert("topics", { subject_id: subject.id, title: "Tema A", position: 0 }), await insert("topics", { subject_id: subject.id, title: "Tema B", position: 1 })];
+    await insert("topics", { subject_id: subject.id, title: "Tema C", position: 2 });
+
+    const parcial = await client.call("crear_examen", { subject_id: subject.id, exam_date: day(10), kind: "parcial", temas: [a.id, b.id] });
+    expect(parcial.isError, parcial.text).toBe(false);
+    const final = await client.call("crear_examen", { subject_id: subject.id, exam_date: day(30), kind: "final" });
+    expect(final.isError, final.text).toBe(false);
+
+    const { data: rows } = await ownerDb.from("exams").select("*").eq("subject_id", subject.id);
+    const byKind = new Map((rows ?? []).map((r) => [r.kind as string, r as { id: string; topic_ids: string[] }]));
+    expect([...(byKind.get("parcial")?.topic_ids ?? [])].sort()).toEqual([a.id, b.id].sort());
+    expect(byKind.get("final")?.topic_ids).toEqual([]);
+
+    const titles = (e: ExamOut | undefined) => e?.temas.map((t) => ({ id: t.id, titulo: t.titulo }));
+    const expectedTemas = [
+      { id: a.id, titulo: "Tema A" },
+      { id: b.id, titulo: "Tema B" },
+    ];
+
+    const estudios = JSON.parse((await client.call("estudios")).text) as { examenes: ExamOut[] };
+    const inEstudios = (kind: string) => estudios.examenes.find((e) => e.id === byKind.get(kind)?.id);
+    expect(titles(inEstudios("parcial"))).toEqual(expectedTemas);
+    expect(inEstudios("parcial")?.todos_los_temas).toBe(false);
+    expect(inEstudios("final")?.todos_los_temas).toBe(true);
+
+    const asignatura = JSON.parse((await client.call("asignatura", { subject_id: subject.id })).text) as { examenes: ExamOut[] };
+    const inAsignatura = (kind: string) => asignatura.examenes.find((e) => e.tipo === kind);
+    expect(titles(inAsignatura("parcial"))).toEqual(expectedTemas);
+    expect(inAsignatura("parcial")?.todos_los_temas).toBe(false);
+    expect(inAsignatura("final")?.todos_los_temas).toBe(true);
+  });
+
+  it("CA-10: crear_examen con un tema de otra asignatura da el error y no guarda el examen", async () => {
+    const client = mcpClient(POST, env.MCP_SECRET!);
+    const subject = await insert("subjects", { name: `Sin ajenos ${tag}` });
+    const other = await insert("subjects", { name: `Ajena ${tag}` });
+    const foreign = await insert("topics", { subject_id: other.id, title: "De otra" });
+
+    const result = await client.call("crear_examen", { subject_id: subject.id, exam_date: day(10), kind: "parcial", temas: [foreign.id] });
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(/El tema .+ no es de esta asignatura/);
+    expect((await ownerDb.from("exams").select("id").eq("subject_id", subject.id)).data).toEqual([]);
   });
 });

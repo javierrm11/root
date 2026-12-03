@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { invalid, mutate, upsert } from "@/lib/actions";
+import { invalid, mutate, upsert, type ActionResult } from "@/lib/actions";
 import {
   EDUCATION_KINDS,
   EDUCATION_LEVELS,
@@ -91,6 +91,11 @@ export async function setMastery(topicId: string, mastery: number) {
   return mutate(({ supabase }) =>
     supabase.from("topics").update({ mastery: Math.max(0, Math.min(5, mastery)) }).eq("id", topicId),
   );
+}
+
+/** STUB del paso de tests (spec 010): vuelve el tema a dominio automático. Se implementa en T5. */
+export async function resetMastery(topicId: string): Promise<ActionResult> {
+  throw new Error(`sin implementar: resetMastery(${topicId})`);
 }
 
 export async function addContent(topicId: string, fd: FormData) {

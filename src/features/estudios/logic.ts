@@ -71,6 +71,40 @@ export function suggestedMastery(statuses: ExerciseStatus[]) {
   return Math.round((statuses.filter((s) => s === "dominado").length / statuses.length) * MAX_MASTERY);
 }
 
+// ─── Dominio automático y temas del examen (spec 010) ──────────────
+// STUB del paso de tests: solo las firmas del plan («Contratos para los tests»). Lanzan hasta que se implementen (T2).
+
+/** Señales de un tema para calcular su dominio. */
+export type MasterySignals = {
+  /** Tipos de ejercicio del tema, con su última tanda terminada (o null). */
+  types: Array<{ status: ExerciseStatus; lastSet: { correct: number; total: number } | null }>;
+  contents: { done: number; total: number };
+  /** Estado de cada boletín del tema. */
+  files: FileStatus[];
+};
+
+/** Desglose del dominio calculado: solo lleva las señales que existen. */
+export type MasteryBreakdown = {
+  types?: { dominated: number; total: number };
+  sets?: number; // 0–1, media por tipo
+  contents?: { done: number; total: number };
+  files?: { done: number; inProgress: number; total: number };
+};
+
+const notImplemented = (name: string) => (): never => {
+  throw new Error(`sin implementar: ${name}`);
+};
+
+export const computeMastery: (signals: MasterySignals) => { value: number; breakdown: MasteryBreakdown } =
+  notImplemented("computeMastery");
+
+export const masteryBreakdownLabel: (breakdown: MasteryBreakdown) => string = notImplemented("masteryBreakdownLabel");
+
+export const examTopics: <T extends { id: string; subject_id: string }>(
+  exam: { subject_id: string; topic_ids: string[] },
+  topics: T[],
+) => { topics: T[]; all: boolean } = notImplemented("examTopics");
+
 /** Siguiente tipo por practicar del tema (en orden), sin contar el actual. */
 export function nextExerciseType<T extends { id: string; status: ExerciseStatus }>(types: T[], currentId: string) {
   const index = types.findIndex((t) => t.id === currentId);
@@ -88,11 +122,14 @@ const RESCHEDULE_WINDOW = 7;
  * (o la próxima semana si no hay examen), poniendo cada una en el día con menos carga.
  */
 export function rescheduleOverdue(
-  overdue: Array<{ id: string; subject_id: string | null }>,
+  overdue: Array<{ id: string; subject_id: string | null; topic_id?: string | null }>,
   load: Map<string, number>,
   examBySubject: Map<string, string>,
   today: string,
+  examByTopic?: Map<string, string>,
 ) {
+  // STUB del paso de tests (spec 010): el examen por tema aún no está implementado (T2).
+  if (examByTopic?.size) throw new Error("sin implementar: rescheduleOverdue con examByTopic");
   const moves: Array<{ id: string; day: string }> = [];
   for (const task of overdue) {
     const exam = task.subject_id ? examBySubject.get(task.subject_id) : undefined;
