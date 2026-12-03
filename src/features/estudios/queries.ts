@@ -6,21 +6,27 @@ import { signPaths } from "@/lib/storage";
 import { groupBy } from "@/lib/collections";
 import { addDays, addMonths, daysBetween, monthStart, todayISO } from "@/lib/dates";
 import type { Education, Exam, ExerciseType, PracticeItem, PracticeSet, StudyFile, StudyTask, Subject, Topic, TopicContent } from "@/lib/types";
-import { masteryPct, nextExerciseType, priorityScore } from "./logic";
+import { masteryPct, nextExerciseType, priorityScore, type MasteryBreakdown } from "./logic";
 import { figureUrls } from "./figures";
 import { loadExerciseType } from "./practice";
+import { loadMasteries, withMastery } from "./mastery";
 
 type ExamWithDays = Exam & { days: number };
 
-/** Datos comunes: asignaturas, sus temas y los próximos exámenes (una vez por petición). */
+/**
+ * Datos comunes: asignaturas, sus temas y los próximos exámenes (una vez por petición).
+ * El `mastery` de cada tema ya es el efectivo (spec 010), así que todo lo que lo lee lo usa.
+ */
 const loadStudyBase = cache(async () => {
   const { supabase, userId } = await requireUser();
   const today = todayISO();
-  const [subjects, topics, exams] = await Promise.all([
+  const [subjects, rawTopics, exams] = await Promise.all([
     supabase.from("subjects").select("*").order("position").order("created_at").then(must<Subject[]>),
     supabase.from("topics").select("*").order("position").then(must<Topic[]>),
     supabase.from("exams").select("*").gte("exam_date", today).order("exam_date").then(must<Exam[]>),
   ]);
+  const masteries = await loadMasteries(supabase, rawTopics);
+  const topics = rawTopics.map((t) => withMastery(t, masteries));
   const withDays = exams.map((e) => ({ ...e, days: daysBetween(today, e.exam_date) }));
   return { supabase, userId, today, subjects, topicsBySubject: groupBy(topics, (t) => t.subject_id), exams: withDays };
 });
@@ -85,6 +91,10 @@ const FILE_COLUMNS =
   "id, user_id, created_at, subject_id, topic_id, kind, name, storage_path, size_bytes, mime_type, status, content_source, content_at";
 
 export type TopicDetail = Topic & {
+  /** Si el dominio está en automático, el calculado y su desglose (`mastery` ya es el efectivo). */
+  masteryAuto: boolean;
+  masteryComputed: number;
+  masteryBreakdown: MasteryBreakdown;
   contents: TopicContent[];
   files: Array<StudyFileMeta & { url: string | null }>;
   exerciseTypes: ExerciseType[];
@@ -97,18 +107,20 @@ export async function getSubjectDetail(id: string) {
   if (!subject) notFound();
 
   const today = todayISO();
-  const [topics, files, exams] = await Promise.all([
+  const [rawTopics, files, exams] = await Promise.all([
     supabase.from("topics").select("*").eq("subject_id", id).order("position").order("created_at").then(must<Topic[]>),
     supabase.from("study_files").select(FILE_COLUMNS).eq("subject_id", id).order("created_at").then(must<StudyFileMeta[]>),
     supabase.from("exams").select("*").eq("subject_id", id).order("exam_date").then(must<Exam[]>),
   ]);
-  const topicIds = topics.map((t) => t.id);
-  const [contents, exerciseTypes] = topics.length
+  const topicIds = rawTopics.map((t) => t.id);
+  const [contents, exerciseTypes, masteries] = rawTopics.length
     ? await Promise.all([
         supabase.from("topic_contents").select("*").in("topic_id", topicIds).order("position").order("created_at").then(must<TopicContent[]>),
         supabase.from("exercise_types").select("*").in("topic_id", topicIds).order("position").order("created_at").then(must<ExerciseType[]>),
+        loadMasteries(supabase, rawTopics),
       ])
-    : [[], []];
+    : [[], [], new Map()];
+  const topics = rawTopics.map((t) => withMastery(t, masteries));
 
   const urls = await signPaths(supabase, [subject.cover_path, ...files.map((f) => f.storage_path)]);
   const signed = files.map((f) => ({ ...f, url: urls.get(f.storage_path) ?? null }));

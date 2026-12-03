@@ -3,8 +3,9 @@ import { sum } from "@/lib/collections";
 import { GOAL_METRICS, type GoalMetric } from "@/lib/constants";
 import { daysBetween, todayISO } from "@/lib/dates";
 import { must, requireUser } from "@/lib/supabase/server";
-import type { Goal } from "@/lib/types";
+import type { Goal, Topic } from "@/lib/types";
 import { masteryPct } from "@/features/estudios/logic";
+import { loadMasteries } from "@/features/estudios/mastery";
 import { exerciseRecord, getExercises } from "@/features/gym/queries";
 
 /** Unidad con la que se muestra el valor de cada tipo de objetivo. */
@@ -31,8 +32,15 @@ export async function getGoals() {
     const end = `${goal.end_date}T23:59:59`;
     switch (goal.metric) {
       case "subject_mastery": {
-        const { data } = await supabase.from("topics").select("mastery").eq("subject_id", goal.ref_id ?? "");
-        return masteryPct((data ?? []).map((t) => t.mastery));
+        // Dominio efectivo (spec 010): el fijado a mano o el calculado con las señales del tema.
+        if (!goal.ref_id) return 0;
+        const topics = await supabase
+          .from("topics")
+          .select("id, mastery, mastery_manual")
+          .eq("subject_id", goal.ref_id)
+          .then(must<Array<Pick<Topic, "id" | "mastery" | "mastery_manual">>>);
+        const masteries = await loadMasteries(supabase, topics);
+        return masteryPct(topics.map((t) => masteries.get(t.id)?.value ?? 0));
       }
       case "exercise_record":
         return goal.ref_id ? exerciseRecord(goal.ref_id) : 0;
