@@ -16,6 +16,7 @@ import {
   deleteStudyTasks,
   moveStudyTask,
   rescheduleStudyPlan,
+  resetMastery,
   saveExam,
   saveExerciseTypes,
   saveGuide,
@@ -64,6 +65,12 @@ type ToolDef<S extends z.ZodObject = z.ZodObject> = {
 };
 const tool = <S extends z.ZodObject>(def: ToolDef<S>) => def as unknown as ToolDef;
 
+/** Temas que entran en un examen (spec 010): sin ninguno marcado, entran todos los de la asignatura. */
+const examTopicsOut = (e: { topics: Array<{ id: string; title: string }>; allTopics: boolean }) => ({
+  temas: e.topics.map((t) => ({ id: t.id, titulo: t.title })),
+  todos_los_temas: e.allTopics,
+});
+
 export const MCP_TOOLS: ToolDef[] = [
   tool({
     name: "resumen_de_hoy",
@@ -73,20 +80,24 @@ export const MCP_TOOLS: ToolDef[] = [
   }),
   tool({
     name: "estudios",
-    description: "Asignaturas con su dominio y próximos exámenes con el consejo de cuándo empezar a estudiar.",
+    description:
+      "Asignaturas con su dominio y próximos exámenes con el consejo de cuándo empezar a estudiar. " +
+      "Cada examen trae los temas que entran (temas) y todos_los_temas = true si entran todos los de la asignatura.",
     input: z.object({}),
     run: async () => {
       const [overview, exams] = await Promise.all([getSubjectsOverview(), getExamsView()]);
       return {
         asignaturas: overview.subjects.map((s) => ({ id: s.id, nombre: s.name, codigo: s.code, temas: s.topicCount, dominio_pct: s.pct, proximo_examen: s.nextExam?.exam_date ?? null })),
-        examenes: exams.upcoming.map((e) => ({ id: e.id, asignatura: e.subjectName, tipo: e.kind, fecha: e.exam_date, dias: e.days, consejo: startAdvice(exams.today, e.exam_date, e.masteries) })),
+        examenes: exams.upcoming.map((e) => ({ id: e.id, asignatura: e.subjectName, tipo: e.kind, fecha: e.exam_date, dias: e.days, consejo: startAdvice(exams.today, e.exam_date, e.masteries), ...examTopicsOut(e) })),
       };
     },
   }),
   tool({
     name: "asignatura",
     description:
-      "Una asignatura: sus archivos generales (guía docente y otros, con su id para leer_archivo), temas con su dominio (0–5), contenidos, archivos, tipos de ejercicio, resúmenes y exámenes.",
+      "Una asignatura: sus archivos generales (guía docente y otros, con su id para leer_archivo), temas con su dominio (0–5), contenidos, archivos, tipos de ejercicio, resúmenes y exámenes. " +
+      "Por tema: dominio (el que cuenta), dominio_calculado (el que sale de tipos, tandas, contenidos y boletines) y dominio_automatico (false si se puso a mano). " +
+      "Cada examen trae los temas que entran (temas) y todos_los_temas = true si entran todos.",
     input: z.object({ subject_id: id }),
     run: async ({ subject_id }) => {
       const d = await getSubjectDetail(subject_id);
@@ -98,6 +109,8 @@ export const MCP_TOOLS: ToolDef[] = [
           id: t.id,
           titulo: t.title,
           dominio: t.mastery,
+          dominio_calculado: t.masteryComputed,
+          dominio_automatico: t.masteryAuto,
           resumen: t.summary,
           contenidos: t.contents.map((c) => ({ id: c.id, titulo: c.title, hecho: c.done })),
           archivos: t.files.map((f) => ({ id: f.id, nombre: f.name, tipo: f.kind, estado: f.status, leido: Boolean(f.content_source) })),
@@ -110,7 +123,7 @@ export const MCP_TOOLS: ToolDef[] = [
             tiene_guia: Boolean(e.guide),
           })),
         })),
-        examenes: d.exams.map((e) => ({ tipo: e.kind, fecha: e.exam_date, dias: e.days, nota: e.grade })),
+        examenes: d.exams.map((e) => ({ tipo: e.kind, fecha: e.exam_date, dias: e.days, nota: e.grade, ...examTopicsOut(e) })),
       };
     },
   }),
@@ -129,9 +142,10 @@ export const MCP_TOOLS: ToolDef[] = [
   }),
   tool({
     name: "actualizar_dominio_tema",
-    description: "Cambia el dominio (0–5) de un tema.",
-    input: z.object({ topic_id: id, mastery: z.number().int().min(0).max(5) }),
-    run: ({ topic_id, mastery }) => setMastery(topic_id, mastery),
+    description:
+      "Pone a mano el dominio (0–5) de un tema; deja de calcularse solo. Con mastery null vuelve a automático (el dominio sale de tipos, tandas, contenidos y boletines).",
+    input: z.object({ topic_id: id, mastery: z.number().int().min(0).max(5).nullable() }),
+    run: ({ topic_id, mastery }) => (mastery === null ? resetMastery(topic_id) : setMastery(topic_id, mastery)),
   }),
   tool({
     name: "anadir_contenido_tema",
@@ -363,9 +377,17 @@ export const MCP_TOOLS: ToolDef[] = [
   }),
   tool({
     name: "crear_examen",
-    description: "Registra un examen de una asignatura.",
-    input: z.object({ subject_id: id, exam_date: day, kind: z.enum(keysOf(EXAM_KINDS)), title: z.string().optional(), start_time: time.optional() }),
-    run: (args) => saveExam(null, form(args)),
+    description:
+      "Registra un examen de una asignatura. temas: ids de los temas que entran (de la herramienta asignatura, todos de esa asignatura); sin temas, entran todos.",
+    input: z.object({
+      subject_id: id,
+      exam_date: day,
+      kind: z.enum(keysOf(EXAM_KINDS)),
+      title: z.string().optional(),
+      start_time: time.optional(),
+      temas: z.array(id).optional(),
+    }),
+    run: ({ temas, ...args }) => saveExam(null, form({ ...args, topic_ids: temas?.length ? temas.join(",") : undefined })),
   }),
   tool({
     name: "proyectos_y_finanzas",
