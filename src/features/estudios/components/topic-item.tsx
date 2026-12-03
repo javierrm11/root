@@ -9,8 +9,8 @@ import { cn } from "@/lib/cn";
 import { Markdown } from "@/components/ui/markdown";
 import { FILE_KINDS, FILE_STATUS, toOptions } from "@/lib/constants";
 import { setFlag } from "@/features/common/actions";
-import { addContent, addStudyFile, cycleFileStatus, deleteStudyFile, deleteTopic, rereadStudyFile, setMastery } from "../actions";
-import { MAX_MASTERY } from "../logic";
+import { addContent, addStudyFile, cycleFileStatus, deleteStudyFile, deleteTopic, rereadStudyFile, resetMastery, setMastery } from "../actions";
+import { MAX_MASTERY, masteryBreakdownLabel, type MasteryBreakdown } from "../logic";
 import type { StudyFileMeta, TopicDetail } from "../queries";
 import { ExerciseTypes } from "./exercise-types";
 import { formatDuration } from "../time";
@@ -80,20 +80,47 @@ export function UploadFileSheet({ subjectId, topicId, userId }: { subjectId: str
   );
 }
 
-/** «Dominio 2/5» junto al título; al tocarlo salen los puntos (tocar el actual baja un nivel). */
-function MasteryPicker({ topicId, value }: { topicId: string; value: number }) {
+/**
+ * «Dominio 2/5 · auto» (o «· a mano») junto al título. Al abrirlo: en automático, el desglose
+ * del cálculo; a mano, el calculado y «Volver a automático». Los puntos lo fijan a mano: desde
+ * automático, al valor tocado; a mano, tocar el actual baja un nivel (para poder llegar a 0).
+ */
+function MasteryPicker({
+  topicId,
+  value,
+  auto,
+  computed,
+  breakdown,
+}: {
+  topicId: string;
+  value: number;
+  auto: boolean;
+  computed: number;
+  breakdown: MasteryBreakdown;
+}) {
+  const detail = masteryBreakdownLabel(breakdown);
   return (
     <details className="text-right open:w-full">
       <summary className="flex min-h-9 cursor-pointer items-center justify-end text-[13px] font-bold text-muted">
-        Dominio {value}/{MAX_MASTERY}
+        {`Dominio ${value}/${MAX_MASTERY} · ${auto ? "auto" : "a mano"}`}
       </summary>
+      {auto ? (
+        <p className="text-[13px] font-semibold text-muted">{detail || "Aún no hay datos para calcularlo"}</p>
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-x-3">
+          <span className="text-[13px] font-semibold text-muted">{`Calculado: ${computed}/${MAX_MASTERY}`}</span>
+          <ActionButton action={resetMastery.bind(null, topicId)} className="min-h-11 text-sm font-extrabold text-acc">
+            Volver a automático
+          </ActionButton>
+        </div>
+      )}
       <div className="flex justify-end" role="group" aria-label={`Dominio ${value} de ${MAX_MASTERY}`}>
         {Array.from({ length: MAX_MASTERY }, (_, i) => {
           const level = i + 1;
           return (
             <ActionButton
               key={level}
-              action={setMastery.bind(null, topicId, value === level ? level - 1 : level)}
+              action={setMastery.bind(null, topicId, !auto && value === level ? level - 1 : level)}
               label={`Dominio ${level}`}
               pressed={level <= value}
               className="grid size-11 place-items-center"
@@ -164,7 +191,13 @@ export function TopicPanel({
       <div className="flex flex-col gap-4 rounded-[22px] bg-surface p-[18px]">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
           <h2 className="min-w-0 text-[22px] leading-tight font-extrabold">{topic.title}</h2>
-          <MasteryPicker topicId={topic.id} value={topic.mastery} />
+          <MasteryPicker
+            topicId={topic.id}
+            value={topic.mastery}
+            auto={topic.masteryAuto}
+            computed={topic.masteryComputed}
+            breakdown={topic.masteryBreakdown}
+          />
         </div>
 
         <Tabs
