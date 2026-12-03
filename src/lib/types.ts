@@ -49,7 +49,9 @@ export type Subject = Owned &
 export type Topic = Owned & {
   subject_id: string;
   title: string;
+  /** Dominio fijado a mano; solo cuenta si mastery_manual. El efectivo se calcula al leer (spec 010). */
   mastery: number;
+  mastery_manual: boolean;
   position: number;
   summary: string | null;
   summary_at: string | null;
@@ -85,6 +87,8 @@ export type Exam = Owned & {
   start_time: string | null;
   grade: number | null;
   notes: string | null;
+  /** Temas que entran; vacío = todos los de la asignatura (se resuelven con examTopics). */
+  topic_ids: string[];
 };
 
 /** Tabla sin uso desde la spec 008 (se dejó en la base de datos); ya no la lee ni la escribe la app. */
