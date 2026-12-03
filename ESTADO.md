@@ -12,6 +12,7 @@ Orden: 002 → 003 → 001 (D-008).
 | 006 | Pedir a Claude con formulario, abrirlo y reutilizar peticiones | en `main`; integración y e2e sin ejecutar (D-020) | Probar el botón en Windows y iPad |
 | 008 | Quitar las flashcards | en el árbol de trabajo, sin commit; lint y tipos en verde; migración, integración y e2e sin ejecutar | Probar la migración con `npm run db:reset` y desplegar el código antes de aplicarla en Supabase |
 | 009 | Series personalizadas en el gym | en el árbol de trabajo, sin commit; lint y tipos en verde; migración, integración y e2e sin ejecutar | Probar la migración con `npm run db:reset` y desplegar justo después de aplicarla (se quitan las columnas viejas) |
+| 010 | Temas de cada examen y dominio automático | plan aprobado | `/factory:tests 010` |
 
 ## Fixes
 

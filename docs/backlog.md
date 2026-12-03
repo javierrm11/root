@@ -16,3 +16,4 @@ Orden acordado: #2 → #3 → #1 (D-007, D-008).
 | 10 | «Pedir a Claude» con formulario, que abre Claude y guarda las peticiones usadas | `specs/006-pedir-a-claude` | hecha | Idea del usuario (2026-11-30) |
 | 11 | Quitar las flashcards (pestaña, repaso, tabla, tipo de tarea del plan y `ts-fsrs`) | `specs/008-quitar-flashcards` | hecha | Petición del usuario (2026-12-01); la tabla se dejó sin usar |
 | 12 | Series personalizadas en el gym: peso, repeticiones y tipo de cada serie, en la rutina y en el entreno | `specs/009-series-personalizadas` | hecha | Petición del usuario (2026-12-01) |
+| 13 | Temas de cada examen (los cálculos usan solo esos temas) y dominio del tema automático (tipos, tandas, contenidos y boletines), con ajuste a mano | `specs/010-examenes-por-temas-y-dominio-auto` | spec aprobada | Petición del usuario (2026-12-03): mejoras 1 y 7 de la revisión de Estudios |
