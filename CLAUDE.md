@@ -204,7 +204,8 @@ la pantalla sale ya con datos.
   - `…_tiempo_estudio.sql`: tiempo de estudio (`study_sessions`);
   - `…_peticiones_claude.sql`: peticiones a Claude usadas (`claude_requests`);
   - `…_quitar_flashcards.sql`: quita el tipo «flashcards» del plan (la tabla `flashcards` se queda sin uso);
-  - `…_series_personalizadas.sql`: plan serie a serie de las rutinas (`routine_sets`) y tipo y objetivo en `workout_sets`.
+  - `…_series_personalizadas.sql`: plan serie a serie de las rutinas (`routine_sets`) y tipo y objetivo en `workout_sets`;
+  - `…_temas_examen_dominio_auto.sql`: `topics.mastery_manual` y `exams.topic_ids` (spec 010).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos) y `{user_id}/education/…`. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - La tabla `flashcards` sigue en la base de datos pero sin uso: las flashcards se quitaron (spec 008, D-026).
 
@@ -213,12 +214,14 @@ la pantalla sale ya con datos.
 - **Asignaturas** tipo Moodle: portada (foto subida o patrón generado + símbolo), código, curso y cuatrimestre.
   - Dentro: cabecera de acento con la cuenta atrás y pestañas Temas · Exámenes · Archivos (`components/ui/tabs.tsx`); los temas son pastillas y cada uno (`TopicPanel`) tiene pestañas de tipos, archivos y contenidos.
 - Dentro de cada asignatura hay una sección **General** (guía docente…) y **Temas** desplegables. Cada tema tiene:
-  - dominio 0–5;
+  - dominio 0–5: **automático** o **a mano** (ver «Dominio del tema» abajo);
   - archivos: PDF de teoría, boletines con estado (pendiente → en curso → hecho) y otros;
   - checklist de contenidos.
 - Estado de un tema (`logic.ts`): Dominado (≥4), Repasar (2–3), Prioridad (≤1 con archivos) o Sin empezar.
-- **Cuándo empezar a estudiar** (`startAdvice`): `(5 − dominio) × 1,5 h` por tema, a 2 h al día, más 2 días de repaso.
-- **Toca estudiar** (en Hoy): ordena los temas por `(5 − dominio) / días hasta el examen`.
+- **Dominio del tema** (spec 010, D-029): se calcula al leer en `features/estudios/mastery.ts` (`loadMasteries`) con `computeMastery` (logic.ts): media ponderada de tipos dominados (3), nota de la última tanda terminada de cada tipo (3; sin tanda, 0), contenidos marcados (2) y boletines hechos (2; en curso, la mitad). Las señales que el tema no tiene no cuentan. Si se fija a mano (`setMastery`, `topics.mastery_manual`), manda `topics.mastery` hasta «Volver a automático» (`resetMastery`). `loadStudyBase` y `getSubjectDetail` ya devuelven en `mastery` el efectivo (más `masteryAuto`, `masteryComputed` y `masteryBreakdown`): **no leas `topics.mastery` directamente**.
+- **Temas de cada examen** (D-028): `exams.topic_ids` (vacío = todos). `examTopics` (logic.ts) los resuelve ignorando los borrados; los exámenes de las lecturas llevan `topicIds`, `topics` y `allTopics`.
+- **Cuándo empezar a estudiar** (`startAdvice`): `(5 − dominio) × 1,5 h` por tema del examen, a 2 h al día, más 2 días de repaso.
+- **Toca estudiar** (en Hoy): ordena los temas por `(5 − dominio) / días hasta el examen`; cada tema usa el examen próximo más cercano que lo incluye (si no entra en ninguno, no sale).
 
 ## Estudiar con Claude (fase 6)
 
@@ -230,7 +233,7 @@ la pantalla sale ya con datos.
   - Lo genera Claude por MCP: `guardar_tipos_ejercicio`, `guardar_guia`, `crear_practica` y `resultados_practica`. Los esquemas compartidos están en `features/estudios/practice.ts`.
   - **«Pedir a Claude»** (spec 006, `AskClaude`): formulario con opciones y texto libre; monta el mensaje (`features/estudios/ask.ts`), lo copia y abre Claude con él escrito (`claude://` en ordenador, `claude.ai/new?q=` en iPad e iPhone). No se envía solo: automatizar claude.ai lo prohíben sus condiciones.
   - Las 10 últimas peticiones de tipos, guías y tandas se guardan en `claude_requests` («Usados antes»). Ideas de proyecto sigue copiando el mensaje.
-  - `PracticeLive` guarda cada respuesta al momento. Al terminar, con un 80 % o más (`PASS_RATIO`) el tipo pasa a dominado y se propone el siguiente (`nextExerciseType`). El tema sugiere su dominio según los tipos dominados (`suggestedMastery`).
+  - `PracticeLive` guarda cada respuesta al momento. Al terminar, con un 80 % o más (`PASS_RATIO`) el tipo pasa a dominado y se propone el siguiente (`nextExerciseType`). El dominio del tema se recalcula solo con las tandas (spec 010).
 - **Figuras** (spec 004, `figures.ts` y `figure-input.ts`): Claude pone PNG en guías y tandas con `ver_pagina` + `guardar_figura_recorte` (recorte del boletín) o `guardar_figura_dibujo` (SVG convertido a PNG).
   - Tabla `study_figures`, archivos en `{user_id}/figuras/`; en el Markdown son `![desc](figura:<id>)` y `Markdown` recibe `figures` (id → URL firmada).
   - Se convierten con `@napi-rs/canvas`; la fuente de los dibujos es la de `assets/fonts` (en Vercel no hay fuentes). Al borrar tipo, tema o asignatura se borran sus archivos.
@@ -248,7 +251,7 @@ la pantalla sale ya con datos.
 - **Pantalla Hoy** (diseño «A2 · Lista estilo app», D-025): cabecera con Brote (abre el menú), fecha, sol/luna y campana con los no leídos; un resumen grande arriba (`data-brote`: lo siguiente del plan, las atrasadas o la cuenta atrás); la semana con puntos por área (enlaza al calendario); y listas agrupadas con `Group` + `GroupRows` + `IconBadge` (primitivas): «Tu plan de hoy», agenda (`AgendaRows`), gym, contenido, hábitos en círculos con la racha, freelance y objetivos. Sin widgets sueltos. En ordenador, plan y agenda a la izquierda; semana, hábitos, freelance y objetivos a la derecha.
 - **Plan de exámenes** (`study_tasks`, pestaña Estudios › Plan): tareas por día **sin horas**, cada una con tipo (`STUDY_TASK_KINDS`: estudiar, ejercicios, repasar, simulacro, otro) y enlazada a su asignatura, tema o tipo de ejercicio.
   - Lo crea Claude por MCP (`crear_plan_estudio`, con «Pedir el plan a Claude»), o se añaden tareas a mano.
-  - **Reorganizar lo atrasado** (`rescheduleOverdue` en logic.ts): cada tarea atrasada va al día con menos carga entre hoy y el día antes del examen de su asignatura (o la próxima semana si no hay examen).
+  - **Reorganizar lo atrasado** (`rescheduleOverdue` en logic.ts): cada tarea atrasada va al día con menos carga entre hoy y el día antes del examen más cercano que incluye su tema (si no tiene tema o no entra en ninguno, el de su asignatura; si no hay examen, la próxima semana).
   - Lo común a la app y al MCP está en `features/estudios/plan.ts`.
 - **Calendario global** (`/calendario`, `features/calendario/queries.ts`): `getCalendarItems(desde, hasta)` junta exámenes, tareas del plan, bloques de agenda, grabar/editar/publicar, entrenos, rutinas previstas, facturas que vencen y entregas de proyectos, con un área (`CALENDAR_AREAS`) cada uno. Lo usan la pantalla, la semana de Hoy y `ver_calendario`.
 - **Avisos** (`lib/notify.ts`, tabla `notifications`): todo aviso se guarda (la campana de Hoy y `/avisos` los listan) y se manda por push cuando toca.
