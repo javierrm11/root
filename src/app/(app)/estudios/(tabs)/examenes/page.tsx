@@ -25,7 +25,7 @@ async function Exams({ searchParams }: { searchParams: SearchParams }) {
 async function ExamsView({ mes }: { mes?: string }) {
   "use cache: private";
   screenCache();
-  const { today, month, examDays, studyDays, subjects, upcoming } = await getExamsView(mes);
+  const { today, month, examDays, studyDays, subjects, upcoming, topicOptions } = await getExamsView(mes);
 
   return (
     <>
@@ -37,7 +37,7 @@ async function ExamsView({ mes }: { mes?: string }) {
 
       </div>
       <div>
-      <Section title="Próximos exámenes" aside={subjects.length > 0 && <AddExamSheet subjects={subjects} />}>
+      <Section title="Próximos exámenes" aside={subjects.length > 0 && <AddExamSheet subjects={subjects} topics={topicOptions} />}>
         {upcoming.length ? (
           <div className="divide-y divide-line">
             {upcoming.map((exam) => (
@@ -48,6 +48,7 @@ async function ExamsView({ mes }: { mes?: string }) {
                 title={exam.subjectName}
                 subtitle={startAdvice(today, exam.exam_date, exam.masteries)}
                 subjects={subjects}
+                topics={topicOptions}
               />
             ))}
           </div>

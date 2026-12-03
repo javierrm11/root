@@ -50,6 +50,8 @@ async function SubjectView({ id }: { id: string }) {
   // El primer tema con prioridad se abre solo: es lo que toca estudiar.
   const firstPriority = topics.findIndex((t) => t.mastery <= 1 && t.files.length > 0);
   const subjectRef = [{ id: subject.id, name: subject.name }];
+  // Solo lo que necesitan las pastillas «Temas que entran» del examen.
+  const topicOptions = topics.map((t) => ({ id: t.id, subject_id: t.subject_id, title: t.title }));
 
   const topicTabs = topics.map((topic) => ({
     id: topic.id,
@@ -86,13 +88,13 @@ async function SubjectView({ id }: { id: string }) {
       {exams.length ? (
         <div className="w-full">
           {exams.map((exam) => (
-            <ExamRow key={exam.id} exam={exam} days={exam.days} title={exam.title ?? subject.name} subjects={subjectRef} fixedSubject compact />
+            <ExamRow key={exam.id} exam={exam} days={exam.days} title={exam.title ?? subject.name} subjects={subjectRef} topics={topicOptions} fixedSubject compact />
           ))}
         </div>
       ) : (
         <p className="pt-3 text-sm text-muted">Añade la fecha del examen para ver la cuenta atrás y cuándo empezar.</p>
       )}
-      <AddExamSheet subjects={subjectRef} subjectId={subject.id} trigger={{ label: "Añadir examen", variant: "action" }} />
+      <AddExamSheet subjects={subjectRef} topics={topicOptions} subjectId={subject.id} trigger={{ label: "Añadir examen", variant: "action" }} />
     </section>
   );
   const filesPanel = (

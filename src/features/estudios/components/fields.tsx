@@ -3,8 +3,8 @@ import { CoverFields } from "@/components/ui/cover-art";
 import { ChoicePills, Field, FieldRow, Input, Select, Textarea } from "@/components/ui/field";
 import { EDUCATION_KINDS, EDUCATION_LEVELS, EXAM_KINDS, toOptions } from "@/lib/constants";
 import type { Education, Exam, Subject } from "@/lib/types";
-
-const subjectOptions = (subjects: Pick<Subject, "id" | "name">[]) => subjects.map((s) => ({ value: s.id, label: s.name }));
+import type { ExamTopicsInfo } from "../queries";
+import { ExamTopicsPicker, type ExamTopicOption } from "./exam-topics-picker";
 
 export function SubjectFields({ subject }: { subject?: Subject }) {
   return (
@@ -40,23 +40,31 @@ export function SubjectFields({ subject }: { subject?: Subject }) {
 
 export function ExamFields({
   subjects,
+  topics,
   exam,
   subjectId,
 }: {
   subjects: Pick<Subject, "id" | "name">[];
-  exam?: Exam;
+  /** Temas que se pueden marcar (de todas las asignaturas del desplegable o de la fija). */
+  topics: ExamTopicOption[];
+  /** Al editar: el examen con los temas que entran ya resueltos (sin los borrados). */
+  exam?: Exam & Pick<ExamTopicsInfo, "topics" | "allTopics">;
   /** Si se fija, no se muestra el selector de asignatura. */
   subjectId?: string;
 }) {
+  // Se marcan los temas resueltos, no el `topic_ids` crudo: así no vuelven los temas borrados.
+  const marked = exam && !exam.allTopics ? exam.topics.map((t) => t.id) : [];
   return (
     <>
-      {subjectId ? (
-        <input type="hidden" name="subject_id" value={subjectId} />
-      ) : (
-        <Field label="Asignatura">
-          <Select name="subject_id" required defaultValue={exam?.subject_id ?? ""} placeholder="Elige asignatura" options={subjectOptions(subjects)} />
-        </Field>
-      )}
+      <ExamTopicsPicker
+        // Tras guardar, el examen cambia: el selector vuelve a empezar con lo nuevo.
+        key={exam ? `${exam.subject_id}:${marked.join(",")}` : "nuevo"}
+        subjects={subjects}
+        subjectId={subjectId ?? exam?.subject_id}
+        fixed={Boolean(subjectId)}
+        topics={topics}
+        defaultTopicIds={marked}
+      />
       <ChoicePills label="Tipo" name="kind" options={toOptions(EXAM_KINDS)} defaultValue={exam?.kind ?? "final"} />
       <FieldRow>
         <Field label="Fecha">
