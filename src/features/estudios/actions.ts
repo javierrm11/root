@@ -16,7 +16,7 @@ import {
   type FileStatus,
   type PracticeMode,
 } from "@/lib/constants";
-import { coverFields, oneOf, optInt, optNumber, optText, text, uploadedFile } from "@/lib/form";
+import { coverFields, list, oneOf, optInt, optNumber, optText, text, uploadedFile } from "@/lib/form";
 import { removePaths, removeRowFile } from "@/lib/storage";
 import { figurePaths } from "./figures";
 import type { Db } from "@/lib/supabase/server";
@@ -87,15 +87,19 @@ export async function deleteTopic(id: string) {
   });
 }
 
+/** Fija el dominio a mano: deja de calcularse solo hasta `resetMastery` (D-029). */
 export async function setMastery(topicId: string, mastery: number) {
   return mutate(({ supabase }) =>
-    supabase.from("topics").update({ mastery: Math.max(0, Math.min(5, mastery)) }).eq("id", topicId),
+    supabase
+      .from("topics")
+      .update({ mastery: Math.max(0, Math.min(5, mastery)), mastery_manual: true })
+      .eq("id", topicId),
   );
 }
 
-/** STUB del paso de tests (spec 010): vuelve el tema a dominio automático. Se implementa en T5. */
+/** Vuelve el tema a dominio automático. No toca `mastery`: deja de contar mientras sea automático. */
 export async function resetMastery(topicId: string): Promise<ActionResult> {
-  throw new Error(`sin implementar: resetMastery(${topicId})`);
+  return mutate(({ supabase }) => supabase.from("topics").update({ mastery_manual: false }).eq("id", topicId));
 }
 
 export async function addContent(topicId: string, fd: FormData) {
@@ -307,12 +311,34 @@ export async function deleteStudyTasks(from: string, to?: string, subjectId?: st
 }
 
 // ─── Exámenes ───────────────────────────────────────────────────────
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Temas del examen (`topic_ids`, de las casillas o separados por comas). Sin ninguno, entran todos.
+ * Comprueba que todos son de la asignatura del examen (D-028).
+ */
+async function examTopicIds(supabase: Db, subjectId: string, fd: FormData) {
+  const ids = [...new Set(list(fd, "topic_ids"))];
+  const valid = ids.filter((topicId) => UUID.test(topicId));
+  const { data, error } = valid.length
+    ? await supabase.from("topics").select("id").eq("subject_id", subjectId).in("id", valid)
+    : { data: [], error: null };
+  if (error) return { error };
+  const own = new Set((data ?? []).map((t) => t.id as string));
+  const foreign = ids.find((topicId) => !own.has(topicId));
+  if (foreign) return invalid(`El tema ${foreign} no es de esta asignatura`);
+  return { ids };
+}
+
 export async function saveExam(id: string | null, fd: FormData) {
-  return mutate(({ supabase }) => {
+  return mutate(async ({ supabase }) => {
     const subjectId = text(fd, "subject_id");
     const examDate = text(fd, "exam_date");
     if (!subjectId || !examDate) return invalid("Elige asignatura y fecha");
+    const topics = await examTopicIds(supabase, subjectId, fd);
+    if ("error" in topics) return topics;
     const fields = {
+      topic_ids: topics.ids,
       subject_id: subjectId,
       exam_date: examDate,
       kind: oneOf(fd, "kind", keysOf(EXAM_KINDS), "final"),

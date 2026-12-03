@@ -27,10 +27,14 @@ export function oneOf<K extends string>(fd: FormData, key: string, allowed: read
   return allowed.includes(value) ? value : fallback;
 }
 
-/** Lista separada por comas: "Next.js, Stripe" → ["Next.js", "Stripe"]. */
+/**
+ * Lista separada por comas: "Next.js, Stripe" → ["Next.js", "Stripe"].
+ * Lee también la clave repetida (casillas de un formulario) y parte cada valor por comas.
+ */
 export const list = (fd: FormData, key: string) =>
-  text(fd, key)
-    .split(",")
+  fd
+    .getAll(key)
+    .flatMap((value) => (typeof value === "string" ? value.split(",") : []))
     .map((item) => item.trim())
     .filter(Boolean);
 
