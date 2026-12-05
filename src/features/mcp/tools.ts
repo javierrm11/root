@@ -20,15 +20,18 @@ import {
   saveExam,
   saveExerciseTypes,
   saveGuide,
+  saveTopicSummary,
   setMastery,
   toggleStudyTask,
 } from "@/features/estudios/actions";
 import { StudyTaskInput } from "@/features/estudios/plan";
-import { CropInput, DescriptionInput, SvgInput } from "@/features/estudios/figure-input";
+import { CropInput, DescriptionInput, SvgInput, figureIds, figureMarkdown } from "@/features/estudios/figure-input";
 import { saveCrop, saveDrawing, viewPage } from "@/features/estudios/figures";
 import { fileTextForClaude } from "@/features/estudios/file-text";
 import { ExerciseTypeInput, PracticeItemInput, loadExerciseType, practiceHistory } from "@/features/estudios/practice";
 import { startAdvice } from "@/features/estudios/logic";
+import { loadTopicSummary } from "@/features/estudios/summary";
+import { SummaryInput } from "@/features/estudios/summary-input";
 import { getExamsView, getStudyPlan, getSubjectDetail, getSubjectsOverview } from "@/features/estudios/queries";
 import { formatDuration } from "@/features/estudios/time";
 import { getStudyTime } from "@/features/estudios/time-queries";
@@ -95,8 +98,9 @@ export const MCP_TOOLS: ToolDef[] = [
   tool({
     name: "asignatura",
     description:
-      "Una asignatura: sus archivos generales (guía docente y otros, con su id para leer_archivo), temas con su dominio (0–5), contenidos, archivos, tipos de ejercicio, resúmenes y exámenes. " +
+      "Una asignatura: sus archivos generales (guía docente y otros, con su id para leer_archivo), temas con su dominio (0–5), contenidos, archivos, tipos de ejercicio y exámenes. " +
       "Por tema: dominio (el que cuenta), dominio_calculado (el que sale de tipos, tandas, contenidos y boletines) y dominio_automatico (false si se puso a mano). " +
+      "Por tema, tiene_resumen y resumen_actualizado dicen si hay resumen y de cuándo es: el resumen se lee con ver_resumen_tema. " +
       "Cada examen trae los temas que entran (temas) y todos_los_temas = true si entran todos.",
     input: z.object({ subject_id: id }),
     run: async ({ subject_id }) => {
@@ -111,7 +115,9 @@ export const MCP_TOOLS: ToolDef[] = [
           dominio: t.mastery,
           dominio_calculado: t.masteryComputed,
           dominio_automatico: t.masteryAuto,
-          resumen: t.summary,
+          // El texto del resumen no va aquí (puede ser muy largo): se lee con ver_resumen_tema (spec 011, DP-5).
+          tiene_resumen: Boolean(t.summary?.trim()),
+          resumen_actualizado: t.summary_at,
           contenidos: t.contents.map((c) => ({ id: c.id, titulo: c.title, hecho: c.done })),
           archivos: t.files.map((f) => ({ id: f.id, nombre: f.name, tipo: f.kind, estado: f.status, leido: Boolean(f.content_source) })),
           tipos_ejercicio: t.exerciseTypes.map((e) => ({
@@ -241,6 +247,69 @@ export const MCP_TOOLS: ToolDef[] = [
         });
       }
       return { mensaje: "Guía guardada y avisado al móvil." };
+    },
+  }),
+  tool({
+    name: "ver_resumen_tema",
+    description:
+      "Resumen de un tema (Markdown, o null si aún no hay) con su fecha, las figuras colgadas del tema (con el Markdown para pegarlas y si el resumen ya las cita), " +
+      "los archivos del tema (ids para leer_archivo y ver_pagina) y los títulos de su checklist. Léelo antes de escribir, ampliar o rehacer el resumen. Solo lectura.",
+    input: z.object({ topic_id: id }),
+    run: async ({ topic_id }) => {
+      const { supabase } = await requireUser();
+      const view = await loadTopicSummary(supabase, topic_id);
+      if (!view) return { error: "Tema no encontrado" };
+      const { topic } = view;
+      const cited = new Set(figureIds(topic.summary ?? "").map((f) => f.toLowerCase()));
+      return {
+        tema: topic.title,
+        asignatura: view.subjectName,
+        resumen: topic.summary,
+        actualizado: topic.summary_at,
+        figuras: view.figures.map((f) => ({
+          id: f.id,
+          descripcion: f.description,
+          markdown: figureMarkdown(f.description, f.id),
+          en_el_resumen: cited.has(f.id.toLowerCase()),
+        })),
+        archivos: view.files.map((f) => ({ id: f.id, nombre: f.name, tipo: f.kind, estado: f.status, leido: Boolean(f.content_source) })),
+        contenidos: view.contents.map((c) => c.title),
+      };
+    },
+  }),
+  tool({
+    name: "guardar_resumen_tema",
+    description:
+      "Guarda el resumen de un tema en Markdown (fórmulas en LaTeX con $…$; figuras con el Markdown que devuelven guardar_figura_recorte y guardar_figura_dibujo con topic_id) " +
+      "y avisa al móvil. Sustituye el anterior: para ampliarlo, manda el texto completo. Máx. 50 000 caracteres. Lee antes ver_resumen_tema.",
+    input: z.object({ topic_id: id, resumen: SummaryInput }),
+    run: async ({ topic_id, resumen }) => {
+      const result = await saveTopicSummary(topic_id, resumen);
+      if (!("topic" in result)) return { error: result.error ?? "Algo ha fallado" };
+      const { topic } = result;
+      const { supabase } = await requireUser();
+      await notify(supabase, {
+        kind: "claude",
+        title: topic.hadSummary ? `Claude ha actualizado el resumen de «${topic.title}»` : `Claude ha resumido «${topic.title}»`,
+        body: "Ya lo tienes en la pestaña Resumen del tema.",
+        url: `/estudios/asignatura/${topic.subject_id}?tema=${topic_id}&apartado=resumen`,
+      });
+      // Figuras citadas que no existen para este usuario (RLS deja fuera las ajenas): se guarda igual (DP-10).
+      const ids = figureIds(resumen);
+      let missing: string[] = [];
+      if (ids.length) {
+        const { data } = await supabase.from("study_figures").select("id").in("id", ids);
+        const found = new Set((data ?? []).map((f) => String(f.id).toLowerCase()));
+        missing = ids.filter((f) => !found.has(f.toLowerCase()));
+      }
+      const mensaje = "Resumen guardado y avisado al móvil.";
+      if (!missing.length) return { mensaje };
+      return {
+        mensaje,
+        aviso:
+          `Estas figuras no existen y saldrán como texto: ${missing.join(", ")}. ` +
+          "Guárdalas con guardar_figura_recorte o guardar_figura_dibujo (con topic_id) y vuelve a guardar el resumen.",
+      };
     },
   }),
   tool({
