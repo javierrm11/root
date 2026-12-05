@@ -17,9 +17,12 @@ export function Markdown({ children, className, figures }: { children: string; c
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex]}
-        urlTransform={(url) => {
+        urlTransform={(url, key, node) => {
           const id = figureId(url);
-          return id === null ? defaultUrlTransform(url) : (figures?.[id] ?? "");
+          if (id !== null) return figures?.[id] ?? "";
+          // Solo se pintan las figuras propias: una imagen externa podría sacar datos a un tercero
+          // (p. ej. si un PDF engaña a Claude). Sale como texto con su descripción. Los enlaces siguen.
+          return node.tagName === "img" ? "" : defaultUrlTransform(url);
         }}
         components={{
           img: ({ src, alt }) =>

@@ -56,7 +56,7 @@ async function SubjectView({ id, tema, apartado }: { id: string; tema?: string; 
 
   // El tema del enlace o, si no, el primero con prioridad: es lo que toca estudiar.
   const firstPriority = topics.findIndex((t) => t.mastery <= 1 && t.files.length > 0);
-  const linked = topics.find((t) => t.id === tema)?.id;
+  const linked = topics.find((t) => t.id === tema?.toLowerCase())?.id;
   const openTopic = linked ?? topics[Math.max(0, firstPriority)]?.id;
   const subjectRef = [{ id: subject.id, name: subject.name }];
   // Solo lo que necesitan las pastillas «Temas que entran» del examen.

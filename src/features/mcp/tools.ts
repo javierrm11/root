@@ -298,7 +298,9 @@ export const MCP_TOOLS: ToolDef[] = [
       const ids = figureIds(resumen);
       let missing: string[] = [];
       if (ids.length) {
-        const { data } = await supabase.from("study_figures").select("id").in("id", ids);
+        const { data, error } = await supabase.from("study_figures").select("id").in("id", ids);
+        // Si la consulta falla, no se avisa de nada: sería un aviso falso.
+        if (error) return { mensaje: "Resumen guardado y avisado al móvil." };
         const found = new Set((data ?? []).map((f) => String(f.id).toLowerCase()));
         missing = ids.filter((f) => !found.has(f.toLowerCase()));
       }
