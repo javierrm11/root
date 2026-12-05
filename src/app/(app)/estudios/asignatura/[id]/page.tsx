@@ -21,24 +21,31 @@ import { getClaudeRequests } from "@/features/estudios/ask-queries";
 import { AskClaude } from "@/features/estudios/components/ask-claude";
 
 type Params = Promise<{ id: string }>;
+type SearchParams = Promise<{ tema?: string | string[]; apartado?: string | string[] }>;
 
 // Leer un PDF largo al subirlo puede tardar.
 export const maxDuration = 300;
 
-export default function SubjectPage({ params }: { params: Params }) {
+export default function SubjectPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   return (
     <Suspense fallback={<Skeleton lines={6} />}>
-      <Subject params={params} />
+      <Subject params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Subject({ params }: { params: Params }) {
-  const { id } = await params;
-  return <SubjectView id={id} />;
+const first = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value);
+
+async function Subject({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  return <SubjectView id={id} tema={first(query.tema)} apartado={first(query.apartado)} />;
 }
 
-async function SubjectView({ id }: { id: string }) {
+/**
+ * `tema` y `apartado` vienen del enlace del aviso (`?tema=<id>&apartado=resumen`): abren ese tema
+ * en su resumen. Un tema que no es de la asignatura o un apartado desconocido se ignoran.
+ */
+async function SubjectView({ id, tema, apartado }: { id: string; tema?: string; apartado?: string }) {
   "use cache: private";
   screenCache();
   const [{ userId, subject, generalFiles, topics, pct, exams, nextExam, summaryFigures }, time, requests] = await Promise.all([
@@ -47,8 +54,10 @@ async function SubjectView({ id }: { id: string }) {
     getClaudeRequests(),
   ]);
 
-  // El primer tema con prioridad se abre solo: es lo que toca estudiar.
+  // El tema del enlace o, si no, el primero con prioridad: es lo que toca estudiar.
   const firstPriority = topics.findIndex((t) => t.mastery <= 1 && t.files.length > 0);
+  const linked = topics.find((t) => t.id === tema)?.id;
+  const openTopic = linked ?? topics[Math.max(0, firstPriority)]?.id;
   const subjectRef = [{ id: subject.id, name: subject.name }];
   // Solo lo que necesitan las pastillas «Temas que entran» del examen.
   const topicOptions = topics.map((t) => ({ id: t.id, subject_id: t.subject_id, title: t.title }));
@@ -66,6 +75,7 @@ async function SubjectView({ id }: { id: string }) {
         canStart={!time.timer}
         requests={requests}
         figures={summaryFigures}
+        defaultTab={linked === topic.id && apartado === "resumen" ? "resumen" : undefined}
       />
     ),
   }));
@@ -79,7 +89,7 @@ async function SubjectView({ id }: { id: string }) {
     <Tabs
       variant="chips"
       label="Temas"
-      defaultId={topics[Math.max(0, firstPriority)]?.id}
+      defaultId={openTopic}
       items={[...topicTabs, { id: "nuevo", label: "+ Tema", panel: newTopic }]}
     />
   );

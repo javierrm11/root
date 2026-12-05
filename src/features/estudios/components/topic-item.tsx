@@ -201,6 +201,7 @@ export function TopicPanel({
   canStart,
   requests,
   figures,
+  defaultTab,
 }: {
   topic: TopicDetail;
   subjectId: string;
@@ -213,6 +214,8 @@ export function TopicPanel({
   requests: ClaudeRequest[];
   /** Figuras citadas en los resúmenes (id → URL firmada). */
   figures: Record<string, string>;
+  /** Apartado que se abre al entrar (el enlace del aviso abre el resumen); si no, «Tipos». */
+  defaultTab?: "resumen";
 }) {
   const types = <ExerciseTypes topic={topic} subjectName={subjectName} requests={requests} />;
   const files = (
@@ -269,7 +272,7 @@ export function TopicPanel({
             { id: "contenidos", label: "Contenidos", panel: contents },
             { id: "resumen", label: "Resumen", panel: <TopicSummary topic={topic} subjectName={subjectName} figures={figures} requests={requests} /> },
           ]}
-          defaultId="tipos"
+          defaultId={defaultTab ?? "tipos"}
         />
       </div>
 
