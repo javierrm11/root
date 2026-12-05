@@ -70,8 +70,20 @@ export const figureMarkdown = (description: string, id: string) => `![${descript
 /** El id si la URL cita una figura; null si es otra cosa. */
 export const figureId = (url: string) => (url.startsWith(SCHEME) ? url.slice(SCHEME.length) : null);
 
-/** STUB spec 011 (T2): uuid citados como figura:<id>, sin repetidos (sin distinguir mayúsculas), en orden de aparición. */
+const FIGURE_UUID = /figura:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
+
+/**
+ * uuid citados como figura:<id>, sin repetidos (sin distinguir mayúsculas), en orden de aparición y tal como se
+ * escribieron. Lo que no es un uuid se descarta: así nunca llega a Postgres (columna uuid) un id inválido.
+ */
 export function figureIds(markdown: string): string[] {
-  void markdown;
-  throw new Error("sin implementar");
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const [, id] of markdown.matchAll(FIGURE_UUID)) {
+    const key = id.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    ids.push(id);
+  }
+  return ids;
 }

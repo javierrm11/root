@@ -8,7 +8,7 @@ import { signPaths } from "@/lib/storage";
 import { requireUser, type Db } from "@/lib/supabase/server";
 import { FIGURE_FONT, MAX_SIDE, figureMarkdown, prepareSvg, type CropInput } from "./figure-input";
 
-// Figuras que pone Claude en guías y ejercicios: páginas del boletín, recortes y dibujos, siempre en PNG.
+// Figuras que pone Claude en guías, ejercicios y resúmenes de tema: páginas del boletín, recortes y dibujos, siempre en PNG.
 
 /** Ancho de la página que ve Claude (menos gasta menos contexto). */
 const PREVIEW_WIDTH = 1000;
@@ -68,15 +68,34 @@ export async function viewPage(fileId: string, page: number) {
   };
 }
 
-async function saveFigure(typeId: string, png: Buffer, description: string, source: "recorte" | "dibujo") {
+/** De quién cuelga una figura: de un tipo de ejercicio (guía y tandas) o de un tema (su resumen). Uno y solo uno. */
+export type FigureOwner = { exerciseTypeId?: string | null; topicId?: string | null };
+export type SavedFigure = { id: string; markdown: string; mensaje: string };
+type OwnerColumns = { exercise_type_id: string } | { topic_id: string };
+
+/** Comprueba el dueño antes de cargar, descargar o dibujar nada: que venga uno solo y que exista (RLS). */
+async function figureOwner(owner: FigureOwner): Promise<OwnerColumns> {
+  const typeId = owner.exerciseTypeId || null;
+  const topicId = owner.topicId || null;
+  if (Boolean(typeId) === Boolean(topicId)) throw new Error("Indica exercise_type_id o topic_id (uno de los dos)");
+  const { supabase } = await requireUser();
+  if (typeId) {
+    const { data } = await supabase.from("exercise_types").select("id").eq("id", typeId).maybeSingle();
+    if (!data) throw new Error("Tipo de ejercicio no encontrado");
+    return { exercise_type_id: typeId };
+  }
+  const { data } = await supabase.from("topics").select("id").eq("id", topicId!).maybeSingle();
+  if (!data) throw new Error("Tema no encontrado");
+  return { topic_id: topicId! };
+}
+
+async function saveFigure(owner: OwnerColumns, png: Buffer, description: string, source: "recorte" | "dibujo"): Promise<SavedFigure> {
   const { supabase, userId } = await requireUser();
-  const { data: type } = await supabase.from("exercise_types").select("id").eq("id", typeId).maybeSingle();
-  if (!type) throw new Error("Tipo de ejercicio no encontrado");
   const id = randomUUID();
   const path = `${userId}/figuras/${id}.png`;
   const { error: uploadError } = await supabase.storage.from(FILES_BUCKET).upload(path, png, { contentType: "image/png" });
   if (uploadError) throw new Error(uploadError.message);
-  const { error } = await supabase.from("study_figures").insert({ id, exercise_type_id: typeId, storage_path: path, description, source });
+  const { error } = await supabase.from("study_figures").insert({ id, ...owner, storage_path: path, description, source });
   if (error) {
     await supabase.storage.from(FILES_BUCKET).remove([path]);
     throw new Error(error.message);
@@ -84,7 +103,8 @@ async function saveFigure(typeId: string, png: Buffer, description: string, sour
   return { id, markdown: figureMarkdown(description, id), mensaje: "Figura guardada. Pega este texto donde quieras que salga." };
 }
 
-export async function saveCrop(typeId: string, fileId: string, page: number, crop: CropInput, description: string) {
+export async function saveCrop(owner: FigureOwner, fileId: string, page: number, crop: CropInput, description: string) {
+  const columns = await figureOwner(owner);
   const { image } = await loadPage(fileId, page, MAX_SIDE * 1.5);
   const area = {
     x: Math.round(crop.x * image.width),
@@ -92,15 +112,16 @@ export async function saveCrop(typeId: string, fileId: string, page: number, cro
     width: Math.round(Math.min(crop.ancho, 1 - crop.x) * image.width),
     height: Math.round(Math.min(crop.alto, 1 - crop.y) * image.height),
   };
-  return saveFigure(typeId, toPng(image, area), description, "recorte");
+  return saveFigure(columns, toPng(image, area), description, "recorte");
 }
 
-export async function saveDrawing(typeId: string, svg: string, description: string) {
+export async function saveDrawing(owner: FigureOwner, svg: string, description: string) {
+  const columns = await figureOwner(owner);
   registerFonts();
   const image = await loadImage(Buffer.from(prepareSvg(svg))).catch(() => {
     throw new Error("No se pudo dibujar el SVG: revisa que esté bien formado");
   });
-  return saveFigure(typeId, toPng(image), description, "dibujo");
+  return saveFigure(columns, toPng(image), description, "dibujo");
 }
 
 /** id → URL temporal de las figuras de un tipo de ejercicio, para pintar su Markdown. */
@@ -110,15 +131,44 @@ export async function figureUrls(supabase: Db, typeId: string): Promise<Record<s
   return Object.fromEntries((data ?? []).flatMap((f) => (urls.has(f.storage_path) ? [[f.id, urls.get(f.storage_path)!]] : [])));
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * id → URL temporal de las figuras citadas (las de `figureIds`), sean de un tema o de un tipo. RLS deja fuera las ajenas.
+ * El mapa va indexado por el id tal como venía en `ids` (es lo que busca `<Markdown>`), casado sin distinguir mayúsculas.
+ */
+export async function figureUrlsById(supabase: Db, ids: string[]): Promise<Record<string, string>> {
+  const valid = ids.filter((id) => UUID.test(id));
+  if (!valid.length) return {};
+  const { data } = await supabase.from("study_figures").select("id, storage_path").in("id", valid);
+  const urls = await signPaths(supabase, (data ?? []).map((f) => f.storage_path));
+  const byId = new Map((data ?? []).flatMap((f) => (urls.has(f.storage_path) ? [[String(f.id).toLowerCase(), urls.get(f.storage_path)!]] : [])));
+  return Object.fromEntries(valid.flatMap((id) => (byId.has(id.toLowerCase()) ? [[id, byId.get(id.toLowerCase())!]] : [])));
+}
+
+/** Figuras colgadas de un tema (para su resumen), de la más antigua a la más nueva. */
+export async function topicFigures(supabase: Db, topicId: string): Promise<Array<{ id: string; description: string }>> {
+  const { data } = await supabase.from("study_figures").select("id, description").eq("topic_id", topicId).order("created_at");
+  return (data ?? []) as Array<{ id: string; description: string }>;
+}
+
+/** Por ámbito: [columnas, filtro] de las figuras de sus tipos y, en tema y asignatura, también las colgadas de sus temas. */
 const FIGURE_SCOPE = {
-  type: ["storage_path", "exercise_type_id"],
-  topic: ["storage_path, exercise_types!inner(topic_id)", "exercise_types.topic_id"],
-  subject: ["storage_path, exercise_types!inner(topics!inner(subject_id))", "exercise_types.topics.subject_id"],
+  type: [["storage_path", "exercise_type_id"]],
+  topic: [
+    ["storage_path, exercise_types!inner(topic_id)", "exercise_types.topic_id"],
+    ["storage_path", "topic_id"],
+  ],
+  subject: [
+    ["storage_path, exercise_types!inner(topics!inner(subject_id))", "exercise_types.topics.subject_id"],
+    ["storage_path, topics!inner(subject_id)", "topics.subject_id"],
+  ],
 } as const;
 
 /** Archivos de las figuras que desaparecen al borrar un tipo, un tema o una asignatura. */
 export async function figurePaths(supabase: Db, scope: keyof typeof FIGURE_SCOPE, id: string) {
-  const [columns, filter] = FIGURE_SCOPE[scope];
-  const { data } = await supabase.from("study_figures").select(columns).eq(filter, id);
-  return ((data ?? []) as unknown as Array<{ storage_path: string }>).map((f) => f.storage_path);
+  const results = await Promise.all(
+    FIGURE_SCOPE[scope].map(([columns, filter]) => supabase.from("study_figures").select(columns).eq(filter, id)),
+  );
+  return results.flatMap(({ data }) => ((data ?? []) as unknown as Array<{ storage_path: string }>).map((f) => f.storage_path));
 }

@@ -171,16 +171,33 @@ export const MCP_TOOLS: ToolDef[] = [
   tool({
     name: "guardar_figura_recorte",
     description:
-      "Recorta una figura de una página (mírala antes con ver_pagina) y la guarda en un tipo de ejercicio. Devuelve un texto Markdown: pégalo en la guía o en los ejercicios donde deba salir.",
-    input: z.object({ exercise_type_id: id, file_id: id, pagina: z.number().int().min(1), recorte: CropInput, descripcion: DescriptionInput }),
-    run: ({ exercise_type_id, file_id, pagina, recorte, descripcion }) => saveCrop(exercise_type_id, file_id, pagina, recorte, descripcion),
+      "Recorta una figura de una página (mírala antes con ver_pagina) y la guarda en un tipo de ejercicio (exercise_type_id, para su guía y sus ejercicios) " +
+      "o en un tema (topic_id, para el resumen del tema): uno de los dos. Devuelve un texto Markdown: pégalo en la guía, los ejercicios o el resumen donde deba salir.",
+    input: z.object({
+      exercise_type_id: id.optional(),
+      topic_id: id.optional().describe("Para el resumen del tema (en vez de exercise_type_id)"),
+      file_id: id,
+      pagina: z.number().int().min(1),
+      recorte: CropInput,
+      descripcion: DescriptionInput,
+    }),
+    run: ({ exercise_type_id, topic_id, file_id, pagina, recorte, descripcion }) =>
+      saveCrop({ exerciseTypeId: exercise_type_id, topicId: topic_id }, file_id, pagina, recorte, descripcion),
   }),
   tool({
     name: "guardar_figura_dibujo",
     description:
-      "Convierte tu dibujo SVG (grafo, árbol, gráfica, esquema) en una imagen y la guarda en un tipo de ejercicio. Devuelve un texto Markdown: pégalo en la guía o en los ejercicios. Las fórmulas van en el Markdown, no en el dibujo.",
-    input: z.object({ exercise_type_id: id, svg: SvgInput, descripcion: DescriptionInput }),
-    run: ({ exercise_type_id, svg, descripcion }) => saveDrawing(exercise_type_id, svg, descripcion),
+      "Convierte tu dibujo SVG (grafo, árbol, gráfica, esquema) en una imagen y la guarda en un tipo de ejercicio (exercise_type_id, para su guía y sus ejercicios) " +
+      "o en un tema (topic_id, para el resumen del tema): uno de los dos. Devuelve un texto Markdown: pégalo en la guía, los ejercicios o el resumen. " +
+      "Las fórmulas van en el Markdown, no en el dibujo.",
+    input: z.object({
+      exercise_type_id: id.optional(),
+      topic_id: id.optional().describe("Para el resumen del tema (en vez de exercise_type_id)"),
+      svg: SvgInput,
+      descripcion: DescriptionInput,
+    }),
+    run: ({ exercise_type_id, topic_id, svg, descripcion }) =>
+      saveDrawing({ exerciseTypeId: exercise_type_id, topicId: topic_id }, svg, descripcion),
   }),
   tool({
     name: "guardar_tipos_ejercicio",
