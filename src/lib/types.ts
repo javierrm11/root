@@ -332,9 +332,19 @@ export type PracticeItem = Owned & {
   answered_at: string | null;
 };
 
+/** Figura PNG de una guía o tanda (spec 004) o del resumen de un tema (spec 011): de un tipo o de un tema, nunca de los dos. */
+export type StudyFigure = Owned & {
+  exercise_type_id: string | null;
+  topic_id: string | null;
+  storage_path: string;
+  description: string;
+  source: "recorte" | "dibujo";
+};
+
 // ─── Fase 7 · Plan de exámenes y avisos ─────────────────────────────
 export type ClaudeRequest = Owned & {
-  kind: "types" | "guide" | "practice" | "summary"; // "summary": spec 011 (T1)
+  /** "summary": peticiones del resumen del tema (spec 011). */
+  kind: "types" | "guide" | "practice" | "summary";
   options: Record<string, string>;
   extra: string;
   used_at: string;
