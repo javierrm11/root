@@ -13,7 +13,7 @@ Orden: 002 → 003 → 001 (D-008).
 | 008 | Quitar las flashcards | en el árbol de trabajo, sin commit; lint y tipos en verde; migración, integración y e2e sin ejecutar | Probar la migración con `npm run db:reset` y desplegar el código antes de aplicarla en Supabase |
 | 009 | Series personalizadas en el gym | en el árbol de trabajo, sin commit; lint y tipos en verde; migración, integración y e2e sin ejecutar | Probar la migración con `npm run db:reset` y desplegar justo después de aplicarla (se quitan las columnas viejas) |
 | 010 | Temas de cada examen y dominio automático | hecha: en `main`, migración aplicada en producción; lint, tipos y unit en verde; integración y e2e sin ejecutar (D-020) | Probarlo en el iPhone: elegir temas en un examen y ver el dominio «auto» |
-| 011 | Resumen del tema escrito por Claude | plan aprobado | `/factory:tests 011` |
+| 011 | Resumen del tema escrito por Claude | hecha: en `main`; revisión y seguridad aprobadas; lint, tipos, unit y build en verde; integración y e2e sin ejecutar (D-020); **migración `20261207000000_resumen_tema.sql` pendiente de aplicar en Supabase** | Aplicar la migración, reconectar el conector en claude.ai y pedir un resumen de prueba |
 
 ## Fixes
 
