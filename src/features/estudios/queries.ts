@@ -7,11 +7,16 @@ import { groupBy } from "@/lib/collections";
 import { addDays, addMonths, daysBetween, monthStart, todayISO } from "@/lib/dates";
 import type { Education, Exam, ExerciseType, PracticeItem, PracticeSet, StudyFile, StudyTask, Subject, Topic, TopicContent } from "@/lib/types";
 import { examTopics, masteryPct, nextExerciseType, priorityScore, type MasteryBreakdown } from "./logic";
-import { figureUrls } from "./figures";
+import { figureUrls, figureUrlsById } from "./figures";
+import { figureIds } from "./figure-input";
 import { loadExerciseType } from "./practice";
 import { loadMasteries, withMastery } from "./mastery";
 
 type ExamWithDays = Exam & { days: number };
+
+/** Tema sin el texto del resumen (spec 011): solo la ficha de la asignatura y ver_resumen_tema lo leen. */
+export type TopicBase = Omit<Topic, "summary" | "summary_at">;
+const TOPIC_BASE_COLUMNS = "id, user_id, created_at, subject_id, title, mastery, mastery_manual, position";
 
 /** Lo que entra en un examen (spec 010): ids de sus temas, sus títulos y si entran todos. */
 export type ExamTopicsInfo = { topicIds: string[]; topics: Array<{ id: string; title: string }>; allTopics: boolean };
@@ -35,7 +40,7 @@ const loadStudyBase = cache(async () => {
   const today = todayISO();
   const [subjects, rawTopics, exams] = await Promise.all([
     supabase.from("subjects").select("*").order("position").order("created_at").then(must<Subject[]>),
-    supabase.from("topics").select("*").order("position").order("created_at").then(must<Topic[]>),
+    supabase.from("topics").select(TOPIC_BASE_COLUMNS).order("position").order("created_at").then(must<TopicBase[]>),
     supabase.from("exams").select("*").gte("exam_date", today).order("exam_date").then(must<Exam[]>),
   ]);
   const masteries = await loadMasteries(supabase, rawTopics);
@@ -110,7 +115,7 @@ export async function getPriorityTopics(limit = 3) {
 
 /** Archivo sin su texto (content_md puede ser muy largo y la pantalla no lo usa). */
 export type StudyFileMeta = Omit<StudyFile, "content_md">;
-const FILE_COLUMNS =
+export const FILE_COLUMNS =
   "id, user_id, created_at, subject_id, topic_id, kind, name, storage_path, size_bytes, mime_type, status, content_source, content_at";
 
 export type TopicDetail = Topic & {
@@ -145,7 +150,12 @@ export async function getSubjectDetail(id: string) {
     : [[], [], new Map()];
   const topics = rawTopics.map((t) => withMastery(t, masteries));
 
-  const urls = await signPaths(supabase, [subject.cover_path, ...files.map((f) => f.storage_path)]);
+  // Figuras que citan los resúmenes (del tema o de un tipo; RLS deja fuera las ajenas). `figureIds` solo da uuid,
+  // así que un `figura:abc` no llega a Postgres y sale como texto.
+  const [urls, summaryFigures] = await Promise.all([
+    signPaths(supabase, [subject.cover_path, ...files.map((f) => f.storage_path)]),
+    figureUrlsById(supabase, figureIds(rawTopics.map((t) => t.summary ?? "").join("\n"))),
+  ]);
   const signed = files.map((f) => ({ ...f, url: urls.get(f.storage_path) ?? null }));
   const contentsByTopic = groupBy(contents, (c) => c.topic_id);
   const typesByTopic = groupBy(exerciseTypes, (t) => t.topic_id);
@@ -170,6 +180,7 @@ export async function getSubjectDetail(id: string) {
     boletines: { done: boletines.filter((f) => f.status === "hecho").length, total: boletines.length },
     exams: withDays,
     nextExam: withDays.find((e) => e.days >= 0) ?? null,
+    summaryFigures,
   };
 }
 

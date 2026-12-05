@@ -24,6 +24,7 @@ import { readFileText } from "./file-text";
 import { NEXT_FILE_STATUS, isReadable, passed } from "./logic";
 import { insertStudyTasks, rescheduleOverdueTasks, type StudyTaskInput } from "./plan";
 import { insertPractice, upsertExerciseTypes, type ExerciseTypeInput, type PracticeItemInput } from "./practice";
+import { SummaryInput } from "./summary-input";
 
 /** Siguiente posición al final de una lista ordenada. */
 async function nextPosition(table: string, column: string, value: string, supabase: Db) {
@@ -179,6 +180,26 @@ export async function saveGuide(typeId: string, guide: string) {
     if (!guide.trim()) return invalid("La guía está vacía");
     return supabase.from("exercise_types").update({ guide, guide_at: new Date().toISOString() }).eq("id", typeId);
   });
+}
+
+/**
+ * Sustituye el resumen del tema (lo escribe Claude por MCP, spec 011) y devuelve lo que necesita el aviso:
+ * su título, su asignatura y si ya tenía resumen. Valida también aquí, no solo en el esquema de la herramienta.
+ */
+export async function saveTopicSummary(
+  topicId: string,
+  summary: string,
+): Promise<{ error?: string } | { topic: { title: string; subject_id: string; hadSummary: boolean } }> {
+  let topic = null as { title: string; subject_id: string; hadSummary: boolean } | null;
+  const result = await mutate(async ({ supabase }) => {
+    const input = SummaryInput.safeParse(summary);
+    if (!input.success) return invalid(input.error.issues[0]?.message ?? "Resumen no válido");
+    const { data: before } = await supabase.from("topics").select("title, subject_id, summary").eq("id", topicId).maybeSingle();
+    if (!before) return invalid("Tema no encontrado");
+    topic = { title: before.title, subject_id: before.subject_id, hadSummary: Boolean(before.summary?.trim()) };
+    return supabase.from("topics").update({ summary: input.data, summary_at: new Date().toISOString() }).eq("id", topicId);
+  });
+  return result ?? { topic: topic! };
 }
 
 export async function setExerciseStatus(typeId: string, status: ExerciseStatus) {
