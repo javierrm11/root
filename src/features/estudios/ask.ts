@@ -17,7 +17,7 @@ export type AskContext = {
   hasSummary?: boolean;
 };
 
-/** Peticiones que se guardan para repetirlas: las de tipos de ejercicio y las de tandas. */
+/** Peticiones que se guardan para repetirlas: las de tipos de ejercicio, guías, tandas y resúmenes del tema. */
 export const SAVED_KINDS = ["types", "guide", "practice", "summary"] as const;
 export type SavedKind = (typeof SAVED_KINDS)[number];
 export const isSavedKind = (kind: AskKind): kind is SavedKind => (SAVED_KINDS as readonly string[]).includes(kind);
@@ -63,8 +63,14 @@ export const ASK_FIELDS: Record<AskKind, AskField[]> = {
     select("carga", "Carga por día", "normal", { suave: "Suave", normal: "Normal", intensa: "Intensa" }),
   ],
   subject: [],
-  // STUB spec 011 (T5): los campos del resumen están sin implementar.
-  summary: [],
+  // Spec 011: el modo solo sale si el tema ya tiene resumen; el campo de ejemplos es `practicos` (no `ejemplos`, que es un número).
+  summary: [
+    { ...select("modo", "Qué hacer con el resumen actual", "ampliar", { ampliar: "Ampliarlo", rehacer: "Rehacerlo desde cero" }), onlyIf: "hasSummary" },
+    select("extension", "Extensión", "normal", { corto: "Corto", normal: "Normal", completo: "Completo" }),
+    select("practicos", "Ejemplos prácticos", "algunos", { no: "Sin ejemplos", algunos: "Alguno donde ayude", muchos: "Uno por apartado" }),
+    FIGURES_FIELD,
+    select("fuentes", "Qué leer", "todo", { todo: "Teoría y boletines", teoria: "Solo la teoría" }),
+  ],
 };
 
 export type AskValues = Record<string, string>;
@@ -80,18 +86,18 @@ export function cleanValues(kind: AskKind, values: AskValues = {}): AskValues {
   );
 }
 
-/** STUB spec 011 (T5): los campos que se ven con ese contexto (los de `onlyIf` solo si se cumple). */
+/** Los campos que se ven con ese contexto (los de `onlyIf` solo si se cumple). */
 export function visibleFields(kind: AskKind, context: AskContext): AskField[] {
-  void kind;
-  void context;
-  throw new Error("sin implementar");
+  return ASK_FIELDS[kind].filter((field) => !field.onlyIf || Boolean(context[field.onlyIf]));
 }
 
-/** STUB spec 011 (T5): `cleanValues` sin los campos con `onlyIf` (lo que se guarda en «Usados antes»). */
+/**
+ * `cleanValues` sin los campos con `onlyIf` (lo que se guarda en «Usados antes» y con lo que se compara):
+ * dependen del sitio donde se pide y una petición guardada se puede usar en otro.
+ */
 export function savedValues(kind: AskKind, values: AskValues = {}): AskValues {
-  void kind;
-  void values;
-  throw new Error("sin implementar");
+  const conditional = new Set(ASK_FIELDS[kind].filter((field) => field.onlyIf).map((field) => field.name));
+  return Object.fromEntries(Object.entries(cleanValues(kind, values)).filter(([name]) => !conditional.has(name)));
 }
 
 const LEVEL = {
@@ -102,6 +108,28 @@ const LEVEL = {
 const DIFFICULTY = { facil: "fáciles", normal: "de dificultad normal", dificil: "difíciles", examen: "del nivel del examen" };
 const REST = { ninguno: "", domingos: " Deja libres los domingos.", finde: " Deja libres los fines de semana." };
 const LOAD = { suave: " Con una carga suave cada día.", normal: "", intensa: " Con una carga intensa cada día." };
+// Spec 011: frases del resumen del tema (literales: los tests las comprueban tal cual).
+const SUMMARY_MODE = {
+  ampliar: "Amplía el resumen que hay: conserva lo que vale y añade lo que falte.",
+  rehacer: "Hazlo de nuevo desde cero.",
+};
+const SUMMARY_LENGTH = {
+  corto: "Corto: solo lo esencial.",
+  normal: "De extensión normal: todos los apartados, sin relleno.",
+  completo: "Completo: todo el temario, con detalle.",
+};
+const SUMMARY_PRACTICE = {
+  no: "Sin ejemplos prácticos.",
+  algunos: "Con algún ejemplo práctico corto donde ayude.",
+  muchos: "Con un ejemplo práctico resuelto en cada apartado.",
+};
+const SUMMARY_SOURCES = {
+  todo: "Lee la teoría y los boletines del tema con leer_archivo.",
+  teoria: "Lee solo la teoría del tema con leer_archivo.",
+};
+const summaryFigures = (topicId?: string) =>
+  `Si una figura ayuda (esquema, gráfica, tabla…), ponla: recórtala de los PDF del tema con ver_pagina y guardar_figura_recorte, o dibújala con guardar_figura_dibujo, en los dos casos con topic_id ${topicId}, y pega el texto que te devuelva.`;
+
 const FIGURES =
   " Si hay alguna figura (grafo, árbol, gráfica, esquema…), ponla: recórtala del boletín con ver_pagina y guardar_figura_recorte, o dibújala con guardar_figura_dibujo, y pega el texto que te devuelva.";
 
@@ -121,10 +149,23 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
     plan: () =>
       `Con root: mira mis asignaturas, temas, dominio, tipos de ejercicio y exámenes, y la guía docente de cada una si está en sus archivos generales (herramienta asignatura y leer_archivo) (y ver_calendario para ver lo que ya tengo, y tiempo_estudio para ver cuánto he estudiado), y hazme un plan día a día hasta cada examen, sin horas${v.desde ? `, empezando el ${formatShortDay(v.desde)} (${v.desde})` : ""}. Cada día: qué tema estudiar, qué ejercicios del boletín hacer y qué repasar, con un simulacro antes de cada examen y días de repaso al final.${REST[v.descanso as keyof typeof REST]}${LOAD[v.carga as keyof typeof LOAD]} Guárdalo con crear_plan_estudio.`,
     subject: () => `Con root: sobre mi asignatura ${c.subject} (subject_id ${c.subjectId}). Mírala con la herramienta asignatura.`,
-    // STUB spec 011 (T5).
-    summary: () => {
-      throw new Error("sin implementar");
-    },
+    summary: () =>
+      [
+        `Con root: hazme un resumen para estudiar ${topic} (topic_id ${c.topicId}).`,
+        "Mira antes con ver_resumen_tema lo que hay: el resumen actual, sus figuras y los archivos del tema.",
+        // Sin resumen no hay nada que ampliar ni rehacer: el modo no se usa.
+        c.hasSummary ? SUMMARY_MODE[v.modo as keyof typeof SUMMARY_MODE] : "",
+        SUMMARY_SOURCES[v.fuentes as keyof typeof SUMMARY_SOURCES],
+        "Sobre todo teoría.",
+        SUMMARY_LENGTH[v.extension as keyof typeof SUMMARY_LENGTH],
+        SUMMARY_PRACTICE[v.practicos as keyof typeof SUMMARY_PRACTICE],
+        "En Markdown, con un título por apartado y las fórmulas en LaTeX ($…$).",
+        "Usa solo imágenes figura:<id> que te devuelvan las herramientas, nunca enlaces de internet.",
+        "Guárdalo con guardar_resumen_tema: sustituye al anterior, así que manda el texto completo.",
+        v.figuras === "si" ? summaryFigures(c.topicId) : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
   };
   const more = extra.trim().slice(0, MAX_EXTRA);
   return more ? `${base[kind]()} ${kind === "subject" ? "Lo que necesito:" : "Además:"} ${more}` : base[kind]();
@@ -134,10 +175,12 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
 export function describeRequest(kind: AskKind, values: AskValues, extra: string) {
   const v = cleanValues(kind, values);
   const parts = ASK_FIELDS[kind].flatMap((field) => {
+    // Los campos con `onlyIf` (el modo del resumen) no se guardan ni se enseñan.
+    if (field.onlyIf) return [];
     const value = v[field.name];
     if (field.type !== "select") return value ? [value] : [];
-    // Se omite lo que está por defecto, salvo la modalidad y la cantidad, que identifican la tanda.
-    if (value === field.default && !["modalidad", "cantidad", "nivel"].includes(field.name)) return [];
+    // Se omite lo que está por defecto, salvo lo que identifica la petición (modalidad, cantidad, nivel, extensión).
+    if (value === field.default && !["modalidad", "cantidad", "nivel", "extension"].includes(field.name)) return [];
     const label = field.options.find((o) => o.value === value)!.label;
     if (field.name === "cantidad") return [plural(Number(value), "ejercicio")];
     if (field.name === "ejemplos") return [plural(Number(value), "ejemplo")];

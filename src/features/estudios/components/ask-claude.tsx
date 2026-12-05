@@ -11,7 +11,6 @@ import { Sheet } from "@/components/ui/sheet";
 import type { ClaudeRequest } from "@/lib/types";
 import { deleteRow } from "@/features/common/actions";
 import {
-  ASK_FIELDS,
   MAX_EXTRA,
   buildPrompt,
   claudeUrl,
@@ -19,6 +18,7 @@ import {
   describeRequest,
   deviceOf,
   isSavedKind,
+  visibleFields,
   type AskContext,
   type AskKind,
   type AskValues,
@@ -89,7 +89,8 @@ export function AskClaude({
                   <button
                     type="button"
                     onClick={() => {
-                      setValues(cleanValues(kind, r.options));
+                      // Se mezcla con lo actual: lo que no se guarda (el modo del resumen) se queda como esté.
+                      setValues((v) => cleanValues(kind, { ...v, ...r.options }));
                       setExtra(r.extra);
                     }}
                     className="min-h-11 flex-1 rounded-xl bg-surface-2 px-3 py-2 text-left text-[13px] font-semibold"
@@ -109,7 +110,7 @@ export function AskClaude({
           </div>
         )}
 
-        {ASK_FIELDS[kind].map((field) => {
+        {visibleFields(kind, context).map((field) => {
           const set = (value: string) => setValues((v) => ({ ...v, [field.name]: value }));
           return (
             <Field key={field.name} label={field.label}>
