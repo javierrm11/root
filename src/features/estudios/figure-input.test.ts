@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CropInput, SvgInput, figureId, figureMarkdown, prepareSvg } from "./figure-input";
+import { CropInput, SvgInput, figureId, figureIds, figureMarkdown, prepareSvg } from "./figure-input";
 
 const svg = (inner: string, attrs = 'viewBox="0 0 100 50"') => `<svg xmlns="http://www.w3.org/2000/svg" ${attrs}>${inner}</svg>`;
 
@@ -50,5 +50,25 @@ describe("cita en Markdown", () => {
     expect(figureMarkdown("Grafo [A]", "abc")).toBe("![Grafo A](figura:abc)");
     expect(figureId("figura:abc")).toBe("abc");
     expect(figureId("https://x")).toBeNull();
+  });
+});
+
+describe("figuras citadas en un resumen (spec 011, CA-4)", () => {
+  const uuid1 = "0b8e7a0e-3f1c-4d8e-9a55-0b6a1f2c3d4e";
+  const uuid2 = "7d1f2c3a-9b4e-4c5d-8e6f-1a2b3c4d5e6f";
+
+  it("CA-4: devuelve los uuid citados una sola vez y en orden; ignora lo que no es uuid y los enlaces", () => {
+    const md = `![a](figura:${uuid1}) texto ![b](figura:${uuid2}) ![a otra vez](figura:${uuid1}) ![d](figura:no-es-uuid) ![c](http://x/y.png)`;
+    expect(figureIds(md)).toEqual([uuid1, uuid2]);
+  });
+
+  it("CA-4: el mismo uuid en mayúsculas y en minúsculas sale una vez, tal como se citó primero", () => {
+    const upper = uuid1.toUpperCase();
+    expect(figureIds(`![x](figura:${upper}) y ![y](figura:${uuid1})`)).toEqual([upper]);
+  });
+
+  it("CA-4: sin figuras, ninguno", () => {
+    expect(figureIds("")).toEqual([]);
+    expect(figureIds("## Tema\n\nSolo texto y ![foto](https://x/y.png)")).toEqual([]);
   });
 });

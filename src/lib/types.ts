@@ -334,7 +334,7 @@ export type PracticeItem = Owned & {
 
 // ─── Fase 7 · Plan de exámenes y avisos ─────────────────────────────
 export type ClaudeRequest = Owned & {
-  kind: "types" | "guide" | "practice";
+  kind: "types" | "guide" | "practice" | "summary"; // "summary": spec 011 (T1)
   options: Record<string, string>;
   extra: string;
   used_at: string;

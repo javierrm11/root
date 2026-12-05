@@ -60,3 +60,32 @@ describe("avisos al guardar (CA-9)", () => {
     expect(notices!.map((n) => n.url).sort()).toEqual([`/estudios/asignatura/${subjectId}`, `/estudios/ejercicio/${type.id}`]);
   });
 });
+
+describe("peticiones de resumen (spec 011, CA-13)", () => {
+  it("CA-13: se guardan sin el modo, así que ampliar y rehacer con lo mismo son una sola fila", async () => {
+    const user = await createTestUser("ask-resumen");
+    try {
+      const summaries = async () => (await as(user, getClaudeRequests)).filter((r) => r.kind === "summary");
+      expect(await as(user, () => saveRequest("summary", { extension: "completo", modo: "ampliar" }, ""))).toBeUndefined();
+      const [first] = await summaries();
+      expect(first.options).toMatchObject({ extension: "completo" });
+      expect(first.options).not.toHaveProperty("modo");
+
+      expect(await as(user, () => saveRequest("summary", { extension: "completo", modo: "rehacer" }, ""))).toBeUndefined();
+      const list = await summaries();
+      expect(list).toHaveLength(1);
+      expect(list[0].id).toBe(first.id);
+      expect(list[0].options).not.toHaveProperty("modo");
+      expect(new Date(list[0].used_at).getTime()).toBeGreaterThanOrEqual(new Date(first.used_at).getTime());
+    } finally {
+      await deleteTestUser(user);
+    }
+  });
+
+  it("CA-13: la base de datos rechaza un kind que no conoce", async () => {
+    const { error } = await a.db.from("claude_requests").insert({ kind: "otra" });
+    expect(error).toMatchObject({ code: "23514" });
+    const { error: summaryError } = await a.db.from("claude_requests").insert({ kind: "summary" });
+    expect(summaryError).toBeNull();
+  });
+});

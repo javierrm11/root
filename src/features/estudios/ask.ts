@@ -4,12 +4,21 @@ import { z } from "zod";
 import { formatShortDay } from "@/lib/dates";
 import { plural } from "@/lib/format";
 
-export type AskKind = "types" | "guide" | "practice" | "plan" | "subject";
+export type AskKind = "types" | "guide" | "practice" | "plan" | "subject" | "summary";
 /** Dónde se pide: nombres e ids que van en el mensaje (no se guardan con la petición). */
-export type AskContext = { subject?: string; subjectId?: string; topic?: string; topicId?: string; typeName?: string; typeId?: string };
+export type AskContext = {
+  subject?: string;
+  subjectId?: string;
+  topic?: string;
+  topicId?: string;
+  typeName?: string;
+  typeId?: string;
+  /** Spec 011: si el tema ya tiene resumen (decide si sale el campo `modo`). */
+  hasSummary?: boolean;
+};
 
 /** Peticiones que se guardan para repetirlas: las de tipos de ejercicio y las de tandas. */
-export const SAVED_KINDS = ["types", "guide", "practice"] as const;
+export const SAVED_KINDS = ["types", "guide", "practice", "summary"] as const;
 export type SavedKind = (typeof SAVED_KINDS)[number];
 export const isSavedKind = (kind: AskKind): kind is SavedKind => (SAVED_KINDS as readonly string[]).includes(kind);
 export const SAVED_LIMIT = 10;
@@ -18,7 +27,7 @@ export const SAVED_LIMIT = 10;
 export const MAX_EXTRA = 4000;
 export const MAX_MESSAGE = 14_000;
 
-export type AskField = { name: string; label: string; default: string } & (
+export type AskField = { name: string; label: string; default: string; onlyIf?: "hasSummary" } & (
   | { type: "select"; options: Array<{ value: string; label: string }> }
   | { type: "text"; placeholder: string }
   | { type: "date" }
@@ -54,6 +63,8 @@ export const ASK_FIELDS: Record<AskKind, AskField[]> = {
     select("carga", "Carga por día", "normal", { suave: "Suave", normal: "Normal", intensa: "Intensa" }),
   ],
   subject: [],
+  // STUB spec 011 (T5): los campos del resumen están sin implementar.
+  summary: [],
 };
 
 export type AskValues = Record<string, string>;
@@ -67,6 +78,20 @@ export function cleanValues(kind: AskKind, values: AskValues = {}): AskValues {
       return [field.name, valid ? value : field.default];
     }),
   );
+}
+
+/** STUB spec 011 (T5): los campos que se ven con ese contexto (los de `onlyIf` solo si se cumple). */
+export function visibleFields(kind: AskKind, context: AskContext): AskField[] {
+  void kind;
+  void context;
+  throw new Error("sin implementar");
+}
+
+/** STUB spec 011 (T5): `cleanValues` sin los campos con `onlyIf` (lo que se guarda en «Usados antes»). */
+export function savedValues(kind: AskKind, values: AskValues = {}): AskValues {
+  void kind;
+  void values;
+  throw new Error("sin implementar");
 }
 
 const LEVEL = {
@@ -96,6 +121,10 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
     plan: () =>
       `Con root: mira mis asignaturas, temas, dominio, tipos de ejercicio y exámenes, y la guía docente de cada una si está en sus archivos generales (herramienta asignatura y leer_archivo) (y ver_calendario para ver lo que ya tengo, y tiempo_estudio para ver cuánto he estudiado), y hazme un plan día a día hasta cada examen, sin horas${v.desde ? `, empezando el ${formatShortDay(v.desde)} (${v.desde})` : ""}. Cada día: qué tema estudiar, qué ejercicios del boletín hacer y qué repasar, con un simulacro antes de cada examen y días de repaso al final.${REST[v.descanso as keyof typeof REST]}${LOAD[v.carga as keyof typeof LOAD]} Guárdalo con crear_plan_estudio.`,
     subject: () => `Con root: sobre mi asignatura ${c.subject} (subject_id ${c.subjectId}). Mírala con la herramienta asignatura.`,
+    // STUB spec 011 (T5).
+    summary: () => {
+      throw new Error("sin implementar");
+    },
   };
   const more = extra.trim().slice(0, MAX_EXTRA);
   return more ? `${base[kind]()} ${kind === "subject" ? "Lo que necesito:" : "Además:"} ${more}` : base[kind]();

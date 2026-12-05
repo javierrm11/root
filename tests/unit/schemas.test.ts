@@ -35,9 +35,10 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
     }
   });
 
-  it("las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
+  // Spec 011 (CA-4) amplía este test de la spec 002: el resumen del tema cita dos herramientas más.
+  it("CA-4 (spec 011): las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
     const ctx = { subject: "Álgebra", topic: "Tema 1", topicId: "t", typeId: "x", typeName: "Tipo" };
-    const prompts = (["plan", "types", "guide", "practice"] as const).map((kind) => buildPrompt(kind, ctx)).join(" ");
+    const prompts = (["plan", "types", "guide", "practice", "summary"] as const).map((kind) => buildPrompt(kind, ctx)).join(" ");
     const cited = new Set(prompts.match(/\b[a-z]+(?:_[a-z]+)+\b/g)?.filter((n) => !n.endsWith("_id")));
     const names = new Set(MCP_TOOLS.map((t) => t.name));
     expect([...cited].sort()).toEqual(
@@ -47,15 +48,67 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "guardar_figura_dibujo",
         "guardar_figura_recorte",
         "guardar_guia",
+        "guardar_resumen_tema",
         "guardar_tipos_ejercicio",
         "leer_archivo",
         "resultados_practica",
         "tiempo_estudio",
         "ver_calendario",
         "ver_pagina",
+        "ver_resumen_tema",
       ],
     );
     for (const name of cited) expect(names, name).toContain(name);
+  });
+});
+
+describe("resumen del tema (spec 011)", () => {
+  const uuid = "0b8e7a0e-3f1c-4d8e-9a55-0b6a1f2c3d4e";
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>';
+  const find = (name: string) => {
+    const tool = MCP_TOOLS.find((t) => t.name === name);
+    if (!tool) throw new Error(`No existe la herramienta ${name}`);
+    return tool;
+  };
+  const issue = (result: { success: boolean; error?: { issues: Array<{ message: string }> } }) => result.error?.issues[0]?.message;
+
+  it("CA-4: guardar_resumen_tema rechaza un resumen vacío, de solo espacios o de más de 50 000 caracteres", () => {
+    const input = find("guardar_resumen_tema").input;
+    for (const resumen of ["", "   "]) {
+      const result = input.safeParse({ topic_id: uuid, resumen });
+      expect(result.success, JSON.stringify(resumen)).toBe(false);
+      expect(issue(result)).toBe("El resumen está vacío");
+    }
+    const long = input.safeParse({ topic_id: uuid, resumen: "a".repeat(50_001) });
+    expect(long.success).toBe(false);
+    expect(issue(long)).toBe("El resumen es demasiado largo (máx. 50 000 caracteres)");
+  });
+
+  it("CA-4: guardar_resumen_tema acepta 50 000 caracteres (sin contar los espacios de los extremos)", () => {
+    const input = find("guardar_resumen_tema").input;
+    expect(input.safeParse({ topic_id: uuid, resumen: "a".repeat(50_000) }).success).toBe(true);
+    const parsed = input.parse({ topic_id: uuid, resumen: `  ${"a".repeat(50_000)}
+` }) as { resumen: string };
+    expect(parsed.resumen).toBe("a".repeat(50_000));
+  });
+
+  it("CA-4: guardar_resumen_tema y ver_resumen_tema rechazan un topic_id que no es uuid", () => {
+    expect(find("guardar_resumen_tema").input.safeParse({ topic_id: "123", resumen: "## Tema" }).success).toBe(false);
+    expect(find("ver_resumen_tema").input.safeParse({ topic_id: "123" }).success).toBe(false);
+    expect(find("ver_resumen_tema").input.safeParse({ topic_id: uuid }).success).toBe(true);
+  });
+
+  it("CA-9: las herramientas de figuras aceptan topic_id en vez de exercise_type_id", () => {
+    const crop = { file_id: uuid, pagina: 1, recorte: { x: 0, y: 0, ancho: 1, alto: 0.5 }, descripcion: "Esquema" };
+    expect(find("guardar_figura_recorte").input.safeParse({ ...crop, topic_id: uuid }).success).toBe(true);
+    expect(find("guardar_figura_recorte").input.safeParse({ ...crop, exercise_type_id: uuid }).success).toBe(true);
+    expect(find("guardar_figura_dibujo").input.safeParse({ topic_id: uuid, svg, descripcion: "Esquema" }).success).toBe(true);
+    expect(find("guardar_figura_dibujo").input.safeParse({ exercise_type_id: uuid, svg, descripcion: "Esquema" }).success).toBe(true);
+    expect(find("guardar_figura_dibujo").input.safeParse({ topic_id: "123", svg, descripcion: "Esquema" }).success).toBe(false);
+  });
+
+  it("CA-12: la descripción de asignatura manda a ver_resumen_tema para leer el resumen", () => {
+    expect(find("asignatura").description).toContain("el resumen se lee con ver_resumen_tema");
   });
 });
 

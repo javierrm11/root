@@ -69,3 +69,9 @@ const SCHEME = "figura:";
 export const figureMarkdown = (description: string, id: string) => `![${description.replace(/[[\]]/g, "")}](${SCHEME}${id})`;
 /** El id si la URL cita una figura; null si es otra cosa. */
 export const figureId = (url: string) => (url.startsWith(SCHEME) ? url.slice(SCHEME.length) : null);
+
+/** STUB spec 011 (T2): uuid citados como figura:<id>, sin repetidos (sin distinguir mayúsculas), en orden de aparición. */
+export function figureIds(markdown: string): string[] {
+  void markdown;
+  throw new Error("sin implementar");
+}
