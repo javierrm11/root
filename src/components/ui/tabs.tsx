@@ -11,7 +11,7 @@ const LIST = {
   /** Pastillas para elegir un elemento de una lista (los temas). */
   chips: "gap-2 pt-0.5",
   /** Pestañas subrayadas (apartados dentro de una tarjeta). */
-  underline: "gap-5 border-b border-line",
+  underline: "gap-4 border-b border-line md:gap-5",
 };
 
 const TAB = {

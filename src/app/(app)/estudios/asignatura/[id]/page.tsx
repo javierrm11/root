@@ -41,7 +41,7 @@ async function Subject({ params }: { params: Params }) {
 async function SubjectView({ id }: { id: string }) {
   "use cache: private";
   screenCache();
-  const [{ userId, subject, generalFiles, topics, pct, exams, nextExam }, time, requests] = await Promise.all([
+  const [{ userId, subject, generalFiles, topics, pct, exams, nextExam, summaryFigures }, time, requests] = await Promise.all([
     getSubjectDetail(id),
     getSubjectTime(id),
     getClaudeRequests(),
@@ -65,6 +65,7 @@ async function SubjectView({ id }: { id: string }) {
         seconds={time.byTopic.get(topic.id) ?? 0}
         canStart={!time.timer}
         requests={requests}
+        figures={summaryFigures}
       />
     ),
   }));

@@ -15,6 +15,8 @@ import type { StudyFileMeta, TopicDetail } from "../queries";
 import { ExerciseTypes } from "./exercise-types";
 import { formatDuration } from "../time";
 import { StartTimerButton } from "./time";
+import { AskClaude } from "./ask-claude";
+import { formatShortDay, todayISO } from "@/lib/dates";
 import type { ClaudeRequest } from "@/lib/types";
 
 const ACCEPT_FILES = "application/pdf,image/*,.doc,.docx,.odt,.zip";
@@ -134,7 +136,62 @@ function MasteryPicker({
   );
 }
 
-/** Un tema: dominio y, en pestañas, sus tipos de ejercicio, archivos y contenidos. */
+/**
+ * Pestaña «Resumen» del tema: solo se lee (lo escribe Claude por MCP). Sin resumen, explica de
+ * dónde sale y ofrece pedirlo; con él, la fecha, «Pedir cambios a Claude» y el Markdown con figuras.
+ */
+function TopicSummary({
+  topic,
+  subjectName,
+  figures,
+  requests,
+}: {
+  topic: TopicDetail;
+  subjectName: string;
+  figures: Record<string, string>;
+  requests: ClaudeRequest[];
+}) {
+  const summary = topic.summary?.trim() ? topic.summary : null;
+  const ask = (
+    <AskClaude
+      kind="summary"
+      label={summary ? "Pedir cambios a Claude" : "Pedir a Claude"}
+      variant="action"
+      context={{ subject: subjectName, topic: topic.title, topicId: topic.id, hasSummary: Boolean(summary) }}
+      saved={requests}
+    />
+  );
+
+  if (!summary) {
+    return (
+      <div className="flex flex-col items-start">
+        <p className="py-3 text-sm text-muted">
+          Aún no hay resumen de este tema. Claude lo escribe leyendo la teoría y los boletines del tema, con ejemplos e imágenes si se los
+          pides. Luego puedes pedirle que lo amplíe o lo rehaga.
+        </p>
+        {topic.files.length === 0 && <p className="pb-3 text-sm font-semibold text-fg">Sube antes la teoría en Archivos: es de donde lo saca Claude.</p>}
+        <div className="flex min-h-12 items-center">{ask}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className={cn("flex min-h-12 flex-wrap items-center gap-x-3", topic.summary_at ? "justify-between" : "justify-end")}>
+        {/* Fecha guardada, no la hora actual: no necesita io(). */}
+        {topic.summary_at && (
+          <span className="text-[13px] font-semibold text-muted">{`Actualizado el ${formatShortDay(todayISO(new Date(topic.summary_at)))}`}</span>
+        )}
+        {ask}
+      </div>
+      <Markdown className="text-sm" figures={figures}>
+        {summary}
+      </Markdown>
+    </div>
+  );
+}
+
+/** Un tema: dominio y, en pestañas, sus archivos, tipos de ejercicio, contenidos y resumen. */
 export function TopicPanel({
   topic,
   subjectId,
@@ -143,6 +200,7 @@ export function TopicPanel({
   seconds,
   canStart,
   requests,
+  figures,
 }: {
   topic: TopicDetail;
   subjectId: string;
@@ -153,6 +211,8 @@ export function TopicPanel({
   /** Si no hay otro cronómetro en marcha. */
   canStart: boolean;
   requests: ClaudeRequest[];
+  /** Figuras citadas en los resúmenes (id → URL firmada). */
+  figures: Record<string, string>;
 }) {
   const types = <ExerciseTypes topic={topic} subjectName={subjectName} requests={requests} />;
   const files = (
@@ -205,9 +265,9 @@ export function TopicPanel({
           label={`Apartados de ${topic.title}`}
           items={[
             { id: "archivos", label: "Archivos", panel: files },
-            { id: "tipos", label: "Tipos de ejercicio", panel: types },
+            { id: "tipos", label: "Tipos", panel: types },
             { id: "contenidos", label: "Contenidos", panel: contents },
-            ...(topic.summary ? [{ id: "resumen", label: "Resumen", panel: <Markdown className="text-sm">{topic.summary}</Markdown> }] : []),
+            { id: "resumen", label: "Resumen", panel: <TopicSummary topic={topic} subjectName={subjectName} figures={figures} requests={requests} /> },
           ]}
           defaultId="tipos"
         />
