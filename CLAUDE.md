@@ -205,14 +205,15 @@ la pantalla sale ya con datos.
   - `…_peticiones_claude.sql`: peticiones a Claude usadas (`claude_requests`);
   - `…_quitar_flashcards.sql`: quita el tipo «flashcards» del plan (la tabla `flashcards` se queda sin uso);
   - `…_series_personalizadas.sql`: plan serie a serie de las rutinas (`routine_sets`) y tipo y objetivo en `workout_sets`;
-  - `…_temas_examen_dominio_auto.sql`: `topics.mastery_manual` y `exams.topic_ids` (spec 010).
+  - `…_temas_examen_dominio_auto.sql`: `topics.mastery_manual` y `exams.topic_ids` (spec 010);
+  - `…_resumen_tema.sql`: figuras colgadas de un tema (`study_figures.topic_id`, check de exactamente un dueño) y peticiones de resumen (`claude_requests.kind = 'summary'`) (spec 011).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos) y `{user_id}/education/…`. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - La tabla `flashcards` sigue en la base de datos pero sin uso: las flashcards se quitaron (spec 008, D-026).
 
 ## Estudios (cómo funciona)
 
 - **Asignaturas** tipo Moodle: portada (foto subida o patrón generado + símbolo), código, curso y cuatrimestre.
-  - Dentro: cabecera de acento con la cuenta atrás y pestañas Temas · Exámenes · Archivos (`components/ui/tabs.tsx`); los temas son pastillas y cada uno (`TopicPanel`) tiene pestañas de tipos, archivos y contenidos.
+  - Dentro: cabecera de acento con la cuenta atrás y pestañas Temas · Exámenes · Archivos (`components/ui/tabs.tsx`); los temas son pastillas y cada uno (`TopicPanel`) tiene pestañas Archivos · Tipos · Contenidos · Resumen (por defecto «Tipos»; `?tema=<id>&apartado=resumen` abre ese tema en su resumen).
 - Dentro de cada asignatura hay una sección **General** (guía docente…) y **Temas** desplegables. Cada tema tiene:
   - dominio 0–5: **automático** o **a mano** (ver «Dominio del tema» abajo);
   - archivos: PDF de teoría, boletines con estado (pendiente → en curso → hecho) y otros;
@@ -234,7 +235,8 @@ la pantalla sale ya con datos.
   - **«Pedir a Claude»** (spec 006, `AskClaude`): formulario con opciones y texto libre; monta el mensaje (`features/estudios/ask.ts`), lo copia y abre Claude con él escrito (`claude://` en ordenador, `claude.ai/new?q=` en iPad e iPhone). No se envía solo: automatizar claude.ai lo prohíben sus condiciones.
   - Las 10 últimas peticiones de tipos, guías y tandas se guardan en `claude_requests` («Usados antes»). Ideas de proyecto sigue copiando el mensaje.
   - `PracticeLive` guarda cada respuesta al momento. Al terminar, con un 80 % o más (`PASS_RATIO`) el tipo pasa a dominado y se propone el siguiente (`nextExerciseType`). El dominio del tema se recalcula solo con las tandas (spec 010).
-- **Figuras** (spec 004, `figures.ts` y `figure-input.ts`): Claude pone PNG en guías y tandas con `ver_pagina` + `guardar_figura_recorte` (recorte del boletín) o `guardar_figura_dibujo` (SVG convertido a PNG).
+- **Resumen del tema** (spec 011, D-031): pestaña «Resumen» de cada tema, solo de lectura. Lo escribe Claude por MCP: lee con `ver_resumen_tema` (resumen, figuras, archivos y contenidos) y guarda con `guardar_resumen_tema` (sustituye el texto completo, tope 50 000 en `summary-input.ts`, avisa al móvil). Se guarda en `topics.summary` y `summary_at` (`saveTopicSummary` en actions, `loadTopicSummary` en `summary.ts`). «Pedir a Claude» del resumen es el kind `summary` de `ask.ts` (el campo `modo` solo sale si ya hay resumen y no se guarda en «Usados antes»). `loadStudyBase` no lee `summary` (`TopicBase`) y `asignatura` solo dice `tiene_resumen` y `resumen_actualizado`: el texto no viaja a Claude si no lo pide.
+- **Figuras** (spec 004, `figures.ts` y `figure-input.ts`): Claude pone PNG en guías, tandas y resúmenes con `ver_pagina` + `guardar_figura_recorte` (recorte del boletín o de la teoría) o `guardar_figura_dibujo` (SVG convertido a PNG). Cada figura cuelga de un tipo de ejercicio o de un tema (`exercise_type_id` o `topic_id`, uno de los dos; se comprueba antes de recortar o dibujar). `figureIds` saca los ids citados (solo uuid, sin repetidos) y `figureUrlsById` los firma: la ficha pasa `summaryFigures` a cada tema.
   - Tabla `study_figures`, archivos en `{user_id}/figuras/`; en el Markdown son `![desc](figura:<id>)` y `Markdown` recibe `figures` (id → URL firmada).
   - Se convierten con `@napi-rs/canvas`; la fuente de los dibujos es la de `assets/fonts` (en Vercel no hay fuentes). Al borrar tipo, tema o asignatura se borran sus archivos.
 - **Markdown**: `components/ui/markdown.tsx` (react-markdown, GFM y KaTeX) con estilos `.md` en globals.css. Es un Server Component: en las pantallas de cliente se pasa ya pintado como `ReactNode`.
