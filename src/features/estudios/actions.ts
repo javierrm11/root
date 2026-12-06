@@ -26,7 +26,7 @@ import { readFileText } from "./file-text";
 import { NEXT_FILE_STATUS, isReadable, passed } from "./logic";
 import { insertStudyTasks, rescheduleOverdueTasks, type StudyTaskInput } from "./plan";
 import { insertPractice, upsertExerciseTypes, type ExerciseTypeInput, type PracticeItemInput } from "./practice";
-import { GUIDE_SOURCE_REQUIRED, GuideSourceInput } from "./practice-input";
+import { GUIDE_SOURCE_REQUIRED, GuideSourceInput, PracticeTitleInput } from "./practice-input";
 import { SummaryInput } from "./summary-input";
 
 /** Siguiente posición al final de una lista ordenada. */
@@ -238,11 +238,13 @@ export async function deleteExerciseType(typeId: string) {
 }
 
 /** Crea una tanda de práctica (la usa Claude por MCP). Devuelve su id. */
-export async function createPractice(typeId: string, mode: PracticeMode, items: PracticeItemInput[]) {
+export async function createPractice(typeId: string, mode: PracticeMode, items: PracticeItemInput[], title: string) {
   if (!keysOf(PRACTICE_MODES).includes(mode)) return { error: "Modalidad no válida" };
+  const parsed = PracticeTitleInput.safeParse(title);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   let id = "";
   const result = await mutate(async ({ supabase }) => {
-    id = await insertPractice(supabase, typeId, mode, items);
+    id = await insertPractice(supabase, typeId, mode, items, parsed.data);
   });
   return result ?? { id };
 }

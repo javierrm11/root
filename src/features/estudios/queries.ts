@@ -9,7 +9,7 @@ import type { Education, Exam, ExerciseType, PracticeItem, PracticeSet, StudyFil
 import { examTopics, masteryPct, nextExerciseType, priorityScore, type MasteryBreakdown } from "./logic";
 import { figureUrls, figureUrlsById } from "./figures";
 import { figureIds } from "./figure-input";
-import { loadExerciseType } from "./practice";
+import { loadExerciseType, viewPractice } from "./practice";
 import { loadMasteries, withMastery } from "./mastery";
 
 type ExamWithDays = Exam & { days: number };
@@ -218,15 +218,10 @@ export async function getExerciseTypeView(id: string) {
 /** Una tanda de práctica con sus ejercicios, y a dónde ir al acabar. */
 export async function getPracticeView(id: string) {
   const { supabase } = await requireUser();
-  const set = await supabase.from("practice_sets").select("*").eq("id", id).maybeSingle().then(must<PracticeSet | null>);
-  if (!set) notFound();
-  const [loaded, items] = await Promise.all([
-    loadExerciseType(supabase, set.exercise_type_id),
-    supabase.from("practice_items").select("*").eq("set_id", id).order("position").then(must<PracticeItem[]>),
-  ]);
-  if (!loaded) notFound();
-  const [siblings, figures] = await Promise.all([topicTypes(supabase, loaded.topic.id), figureUrls(supabase, loaded.type.id)]);
-  return { set, items, ...loaded, figures, next: nextExerciseType(siblings, loaded.type.id) };
+  const view = await viewPractice(supabase, id);
+  if (!view) notFound();
+  const [siblings, figures] = await Promise.all([topicTypes(supabase, view.topic.id), figureUrls(supabase, view.type.id)]);
+  return { ...view, figures, next: nextExerciseType(siblings, view.type.id) };
 }
 
 export type PlanTask = StudyTask & { subjectName: string; href: string };

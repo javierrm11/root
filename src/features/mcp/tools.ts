@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { AGENDA_CATEGORIES, EXAM_KINDS, GUIDE_METHODS, IDEA_CRITERIA, INBOX_KINDS, PRACTICE_MODES, VIDEO_FORMATS, keysOf } from "@/lib/constants";
-import { GuideSourceInput } from "@/features/estudios/practice-input";
+import { GuideSourceInput, PracticeTitleInput } from "@/features/estudios/practice-input";
 import { daysBetween, todayISO } from "@/lib/dates";
 import { notify } from "@/lib/notify";
 import { requireUser } from "@/lib/supabase/server";
@@ -330,20 +330,22 @@ export const MCP_TOOLS: ToolDef[] = [
     description:
       "Método de estudio, paso 3: crea una tanda de ejercicios de un tipo para hacerla en la app, con pista y solución que solo se ven al pulsar. " +
       "En test cada ejercicio lleva opciones y el índice (desde 0) de la correcta; en desarrollo, el resultado final si lo hay. " +
-      "Si acierta el 80 % o más, el tipo queda dominado. Mira antes resultados_practica para centrarte en lo fallado.",
+      "Si acierta el 80 % o más, el tipo queda dominado. Mira antes resultados_practica para centrarte en lo fallado. " +
+      "Cada tanda lleva un título corto que la distingue de las demás del tipo.",
     input: z.object({
       exercise_type_id: id,
       modalidad: z.enum(keysOf(PRACTICE_MODES)),
       ejercicios: z.array(PracticeItemInput).min(1).max(15),
+      titulo: PracticeTitleInput.describe("Título corto que distinga la tanda, p. ej. «Test de Kruskal 1»"),
     }),
-    run: async ({ exercise_type_id, modalidad, ejercicios }) => {
-      const result = await createPractice(exercise_type_id, modalidad, ejercicios);
+    run: async ({ exercise_type_id, modalidad, ejercicios, titulo }) => {
+      const result = await createPractice(exercise_type_id, modalidad, ejercicios, titulo);
       if (!("id" in result)) return result;
       const { supabase } = await requireUser();
       await notify(supabase, {
         kind: "claude",
-        title: `Claude te ha preparado una tanda de ${modalidad === "test" ? "test" : "desarrollo"}`,
-        body: `${plural(ejercicios.length, "ejercicio")}, con pista y solución.`,
+        title: `Claude te ha preparado la tanda «${titulo}»`,
+        body: `${plural(ejercicios.length, "ejercicio")} de ${modalidad === "test" ? "test" : "desarrollo"}, con pista y solución.`,
         url: `/estudios/practica/${result.id}`,
       });
       return { ...result, mensaje: "Tanda creada: aparece en la app, en el tipo de ejercicio, y le ha llegado un aviso." };
@@ -351,7 +353,7 @@ export const MCP_TOOLS: ToolDef[] = [
   }),
   tool({
     name: "resultados_practica",
-    description: "Tandas hechas de un tipo de ejercicio: aciertos, lo que falló (con lo que marcó en el test) y la guía guardada.",
+    description: "Tandas hechas de un tipo de ejercicio (con su id y su título): aciertos, lo que falló (con lo que marcó en el test) y la guía guardada.",
     input: z.object({ exercise_type_id: id }),
     run: async ({ exercise_type_id }) => {
       const { supabase } = await requireUser();

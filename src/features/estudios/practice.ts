@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { PracticeMode } from "@/lib/constants";
 import type { Db } from "@/lib/supabase/server";
 import type { ExerciseType, PracticeItem, PracticeSet } from "@/lib/types";
+import { practiceSetTitle } from "./logic";
 import { checkItems, itemFields, type PracticeItemInput } from "./practice-input";
 
 // Lo que usa Claude (MCP) en el método de estudio por tipos de ejercicio.
@@ -48,10 +49,10 @@ export async function upsertExerciseTypes(supabase: Db, topicId: string, tipos: 
 }
 
 /** Crea una tanda con sus ejercicios y pone el tipo en "practicando" si estaba pendiente. Devuelve su id. */
-export async function insertPractice(supabase: Db, typeId: string, mode: PracticeMode, items: PracticeItemInput[]) {
+export async function insertPractice(supabase: Db, typeId: string, mode: PracticeMode, items: PracticeItemInput[], title: string) {
   const problem = checkItems(mode, items);
   if (problem) fail(problem);
-  const { data: set, error } = await supabase.from("practice_sets").insert({ exercise_type_id: typeId, mode }).select("id").single();
+  const { data: set, error } = await supabase.from("practice_sets").insert({ exercise_type_id: typeId, mode, title }).select("id").single();
   if (error) fail(error.message);
   const { error: itemsError } = await supabase
     .from("practice_items")
@@ -76,6 +77,36 @@ export async function loadExerciseType(supabase: Db, typeId: string) {
   return { type: data as ExerciseType, topic: { id: topic.id, title: topic.title, subjectId: topic.subject_id, subjectName: topic.subjects?.name ?? "" } };
 }
 
+export type PracticeSetView = {
+  set: PracticeSet;
+  items: PracticeItem[];
+  type: ExerciseType;
+  topic: { id: string; title: string; subjectId: string; subjectName: string };
+  /** Orden de creación dentro del tipo (la más antigua es la 1): el «N» de «Tanda N». */
+  number: number;
+};
+
+/** Una tanda con sus ejercicios, su tipo y tema, y su número; `null` si no existe (o no es tuya, por RLS). */
+export async function viewPractice(supabase: Db, setId: string): Promise<PracticeSetView | null> {
+  const { data: set, error } = await supabase.from("practice_sets").select("*").eq("id", setId).maybeSingle();
+  if (error) fail(error.message);
+  if (!set) return null;
+  const row = set as PracticeSet;
+  const [items, loaded, before] = await Promise.all([
+    supabase.from("practice_items").select("*").eq("set_id", setId).order("position"),
+    loadExerciseType(supabase, row.exercise_type_id),
+    supabase
+      .from("practice_sets")
+      .select("id", { count: "exact", head: true })
+      .eq("exercise_type_id", row.exercise_type_id)
+      .lte("created_at", row.created_at),
+  ]);
+  if (items.error) fail(items.error.message);
+  if (before.error) fail(before.error.message);
+  if (!loaded) return null;
+  return { set: row, items: (items.data ?? []) as PracticeItem[], ...loaded, number: Math.max(before.count ?? 1, 1) };
+}
+
 /** Historial de tandas de un tipo, con lo fallado, para preparar la siguiente. */
 export async function practiceHistory(supabase: Db, typeId: string) {
   const { data: sets } = await supabase.from("practice_sets").select("*").eq("exercise_type_id", typeId).order("created_at");
@@ -84,9 +115,11 @@ export async function practiceHistory(supabase: Db, typeId: string) {
     ? await supabase.from("practice_items").select("*").in("set_id", list.map((s) => s.id)).order("position")
     : { data: [] };
   const rows = (items ?? []) as PracticeItem[];
-  return list.map((s) => {
+  return list.map((s, index) => {
     const own = rows.filter((i) => i.set_id === s.id);
     return {
+      id: s.id,
+      titulo: practiceSetTitle(s, index + 1),
       fecha: s.created_at.slice(0, 10),
       modalidad: s.mode,
       terminada: Boolean(s.finished_at),

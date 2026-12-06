@@ -65,13 +65,9 @@ export const PASS_RATIO = 0.8;
 
 export const passed = (correct: number, total: number) => total > 0 && correct / total >= PASS_RATIO;
 
-// STUBS (spec 012, paso de tests): T3 y T4 los implementan.
-
 /** Título de una tanda: el suyo (recortado) o «Tanda N». */
 export function practiceSetTitle(set: { title: string | null }, number: number): string {
-  void set;
-  void number;
-  throw new Error("no implementado");
+  return set.title?.trim() || `Tanda ${number}`;
 }
 
 export type GuideMethodInfo = { label: string; tone: Tone; note: string | null; source: string | null };
