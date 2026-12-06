@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { PracticeMode } from "@/lib/constants";
 import type { Db } from "@/lib/supabase/server";
 import type { ExerciseType, PracticeItem, PracticeSet } from "@/lib/types";
+import { checkItems, itemFields, type PracticeItemInput } from "./practice-input";
 
 // Lo que usa Claude (MCP) en el método de estudio por tipos de ejercicio.
 // Los esquemas usan nombres en español porque son los que ve Claude.
@@ -14,17 +15,10 @@ export const ExerciseTypeInput = z.object({
   ejercicios: z.string().optional().describe("Cuáles son, p. ej. «1, 4 y 7»"),
 });
 
-export const PracticeItemInput = z.object({
-  enunciado: z.string().min(1).describe("Markdown; fórmulas en LaTeX con $…$"),
-  opciones: z.array(z.string().min(1)).min(2).max(6).optional().describe("Solo en test: las opciones, sin letras delante"),
-  correcta: z.number().int().min(0).optional().describe("Solo en test: índice (desde 0) de la opción correcta"),
-  resultado: z.string().optional().describe("Solo en desarrollo: el resultado final, para comprobarlo rápido"),
-  pista: z.string().optional().describe("Una pista que ayude sin dar la solución"),
-  solucion: z.string().min(1).describe("Solución paso a paso en Markdown"),
-});
+// El esquema de los ejercicios vive en `practice-input.ts` (puro); se reexporta para no cambiar los imports.
+export { PracticeItemInput } from "./practice-input";
 
 export type ExerciseTypeInput = z.infer<typeof ExerciseTypeInput>;
-export type PracticeItemInput = z.infer<typeof PracticeItemInput>;
 
 const fail = (message: string): never => {
   throw new Error(message);
@@ -55,27 +49,13 @@ export async function upsertExerciseTypes(supabase: Db, topicId: string, tipos: 
 
 /** Crea una tanda con sus ejercicios y pone el tipo en "practicando" si estaba pendiente. Devuelve su id. */
 export async function insertPractice(supabase: Db, typeId: string, mode: PracticeMode, items: PracticeItemInput[]) {
-  if (!items.length) fail("La tanda no tiene ejercicios");
-  if (mode === "test") {
-    items.forEach((item, i) => {
-      if (!item.opciones || item.correcta === undefined || item.correcta >= item.opciones.length)
-        fail(`El ejercicio ${i + 1} es de test: necesita opciones y el índice de la correcta`);
-    });
-  }
+  const problem = checkItems(mode, items);
+  if (problem) fail(problem);
   const { data: set, error } = await supabase.from("practice_sets").insert({ exercise_type_id: typeId, mode }).select("id").single();
   if (error) fail(error.message);
-  const { error: itemsError } = await supabase.from("practice_items").insert(
-    items.map((item, position) => ({
-      set_id: set!.id,
-      position,
-      question: item.enunciado,
-      options: mode === "test" ? item.opciones : null,
-      correct_option: mode === "test" ? item.correcta : null,
-      answer: mode === "desarrollo" ? (item.resultado ?? null) : null,
-      hint: item.pista ?? null,
-      solution: item.solucion,
-    })),
-  );
+  const { error: itemsError } = await supabase
+    .from("practice_items")
+    .insert(items.map((item, position) => ({ set_id: set!.id, ...itemFields(mode, item, position) })));
   if (itemsError) {
     await supabase.from("practice_sets").delete().eq("id", set!.id);
     fail(itemsError.message);

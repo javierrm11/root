@@ -1,10 +1,9 @@
-// STUB (spec 012, paso de tests): firmas del plan, sin implementar. T1 lo implementa de verdad y
-// `practice.ts` pasa a reexportar `PracticeItemInput` desde aquí.
-// Puro: sin `server-only`, para usarlo desde `practice-edit.ts` y desde los tests.
+// Esquemas y reglas puras de una tanda (spec 012): ejercicios, título y fuente del método.
+// Puro: sin `server-only`, para usarlo desde `practice.ts`, `practice-edit.ts` y los tests.
 import { z } from "zod";
 import type { PracticeMode } from "@/lib/constants";
 
-// Copia de lo que hoy hay en practice.ts (en T1 se MUEVE, no se duplica).
+// Los esquemas usan nombres en español porque son los que ve Claude.
 export const PracticeItemInput = z.object({
   enunciado: z.string().min(1).describe("Markdown; fórmulas en LaTeX con $…$"),
   opciones: z.array(z.string().min(1)).min(2).max(6).optional().describe("Solo en test: las opciones, sin letras delante"),
@@ -16,19 +15,29 @@ export const PracticeItemInput = z.object({
 export type PracticeItemInput = z.infer<typeof PracticeItemInput>;
 
 export const MAX_SET_TITLE = 120;
-/** STUB: sin las reglas todavía (recortar, 1–120 letras y sus mensajes). */
-export const PracticeTitleInput = z.string();
+export const PracticeTitleInput = z
+  .string()
+  .trim()
+  .min(1, "Ponle un título a la tanda")
+  .max(MAX_SET_TITLE, `El título es demasiado largo (máx. ${MAX_SET_TITLE} letras)`);
 
 export const MAX_GUIDE_SOURCE = 300;
-/** STUB: sin las reglas todavía (recortar, máx. 300 letras y su mensaje). */
-export const GuideSourceInput = z.string();
+export const GuideSourceInput = z
+  .string()
+  .trim()
+  .max(MAX_GUIDE_SOURCE, `La fuente es demasiado larga (máx. ${MAX_GUIDE_SOURCE} letras)`);
 export const GUIDE_SOURCE_REQUIRED = "Indica la fuente: el archivo y la página donde la profesora explica el método";
 
 /** Primer error de los ejercicios de una tanda, o null. */
 export function checkItems(mode: PracticeMode, items: PracticeItemInput[]): string | null {
-  void mode;
-  void items;
-  throw new Error("no implementado");
+  if (!items.length) return "La tanda no tiene ejercicios";
+  if (mode === "test") {
+    for (const [i, item] of items.entries()) {
+      if (!item.opciones || item.correcta === undefined || item.correcta >= item.opciones.length)
+        return `El ejercicio ${i + 1} es de test: necesita opciones y el índice de la correcta`;
+    }
+  }
+  return null;
 }
 
 export type ItemFields = {
@@ -43,8 +52,13 @@ export type ItemFields = {
 
 /** Las columnas de `practice_items` de un ejercicio de entrada. */
 export function itemFields(mode: PracticeMode, item: PracticeItemInput, position: number): ItemFields {
-  void mode;
-  void item;
-  void position;
-  throw new Error("no implementado");
+  return {
+    position,
+    question: item.enunciado,
+    options: mode === "test" ? (item.opciones ?? null) : null,
+    correct_option: mode === "test" ? (item.correcta ?? null) : null,
+    answer: mode === "desarrollo" ? (item.resultado ?? null) : null,
+    hint: item.pista ?? null,
+    solution: item.solucion,
+  };
 }

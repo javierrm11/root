@@ -190,6 +190,13 @@ export const PRACTICE_MODES = catalog({
   desarrollo: { label: "Desarrollo", short: "Lo resuelves en papel" },
 });
 
+/** De quién es el método de una guía (spec 012). Es un `check` de Postgres, no un enum. */
+export const GUIDE_METHODS = catalog({
+  profesora: { label: "Método de la profesora", tone: "study" },
+  claude: { label: "Método Claude", tone: "acc" },
+});
+
+export type GuideMethod = keyof typeof GUIDE_METHODS;
 export type ExerciseStatus = keyof typeof EXERCISE_STATUS;
 export type PracticeMode = keyof typeof PRACTICE_MODES;
 
