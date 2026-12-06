@@ -1,5 +1,5 @@
 // Reglas de estudio, puras y sin dependencias de servidor.
-import type { ExerciseStatus, FileStatus, Tone } from "@/lib/constants";
+import { GUIDE_METHODS, type ExerciseStatus, type FileStatus, type Tone } from "@/lib/constants";
 import { addDays, daysBetween, formatDay } from "@/lib/dates";
 
 export const MAX_MASTERY = 5;
@@ -78,9 +78,12 @@ export type GuideMethodInfo = { label: string; tone: Tone; note: string | null; 
 
 /** Chip, nota y fuente que se enseñan sobre la guía; `null` si la guía no tiene método. */
 export function guideMethodInfo(method: string | null, source: string | null): GuideMethodInfo | null {
-  void method;
-  void source;
-  throw new Error("no implementado");
+  if (method !== "profesora" && method !== "claude") return null;
+  const { label, tone = "mut" } = GUIDE_METHODS[method];
+  const text = source?.trim() || null;
+  if (method === "profesora") return { label, tone, note: null, source: text ? `Fuente: ${text}` : null };
+  // Con «claude» la fuente es un motivo: se enseña tal cual (DP-P8).
+  return { label, tone, note: "No es el método de la profesora: es una forma de resolverlo que propone Claude.", source: text };
 }
 
 // ─── Dominio automático y temas del examen (spec 010) ──────────────

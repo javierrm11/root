@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { AGENDA_CATEGORIES, EXAM_KINDS, IDEA_CRITERIA, INBOX_KINDS, PRACTICE_MODES, VIDEO_FORMATS, keysOf } from "@/lib/constants";
+import { AGENDA_CATEGORIES, EXAM_KINDS, GUIDE_METHODS, IDEA_CRITERIA, INBOX_KINDS, PRACTICE_MODES, VIDEO_FORMATS, keysOf } from "@/lib/constants";
+import { GuideSourceInput } from "@/features/estudios/practice-input";
 import { daysBetween, todayISO } from "@/lib/dates";
 import { notify } from "@/lib/notify";
 import { requireUser } from "@/lib/supabase/server";
@@ -208,7 +209,9 @@ export const MCP_TOOLS: ToolDef[] = [
   tool({
     name: "guardar_tipos_ejercicio",
     description:
-      "Método de estudio, paso 1: guarda los tipos de ejercicio de un tema tras leer su boletín (los que se resuelven con el mismo método). " +
+      "Método de estudio, paso 1: guarda los tipos de ejercicio de un tema tras leer su boletín. " +
+      "Antes de agrupar, lee la teoría del tema y la guía docente (herramienta asignatura y leer_archivo) y agrupa los ejercicios como los agrupa la profesora, " +
+      "no por tu cuenta: un tipo es un grupo que ella resuelve con el mismo método. " +
       "Si ya existe uno con el mismo nombre, lo actualiza. Devuelve los ids.",
     input: z.object({ topic_id: id, tipos: z.array(ExerciseTypeInput).min(1).max(20) }),
     run: async ({ topic_id, tipos }) => {
@@ -231,10 +234,18 @@ export const MCP_TOOLS: ToolDef[] = [
     name: "guardar_guia",
     description:
       "Método de estudio, paso 2: guarda la explicación de un tipo de ejercicio en Markdown (fórmulas en LaTeX con $…$): " +
-      "un poco de teoría (## Teoría), los pasos para resolverlo (## Pasos) y un ejemplo resuelto (## Ejemplo resuelto). Sustituye la anterior.",
-    input: z.object({ exercise_type_id: id, guia: z.string().min(1) }),
-    run: async ({ exercise_type_id, guia }) => {
-      const result = await saveGuide(exercise_type_id, guia);
+      "un poco de teoría (## Teoría), los pasos para resolverlo (## Pasos) y un ejemplo resuelto (## Ejemplo resuelto). Sustituye la anterior. " +
+      "Resuelve el tipo como lo resuelve la profesora: basa los pasos en el método que explica en la teoría del tema o en la guía docente (sus nombres, su notación y sus pasos) " +
+      "y guarda con metodo = «profesora» y fuente = el archivo y la página de donde sale (obligatoria con «profesora»). " +
+      "Usa metodo = «claude» solo si la profesora no explica un método para ese tipo: lo resuelves a tu manera y, en fuente, puedes decir por qué (p. ej. «la teoría no explica este tipo»).",
+    input: z.object({
+      exercise_type_id: id,
+      guia: z.string().min(1),
+      metodo: z.enum(keysOf(GUIDE_METHODS)).describe("«profesora»: sigue su método; «claude»: solo si ella no lo explica"),
+      fuente: GuideSourceInput.optional().describe("Archivo y página donde la profesora explica el método (obligatoria con «profesora»); con «claude», el motivo. Máx. 300 letras"),
+    }),
+    run: async ({ exercise_type_id, guia, metodo, fuente }) => {
+      const result = await saveGuide(exercise_type_id, guia, metodo, fuente);
       if (result?.error) return result;
       const { supabase } = await requireUser();
       const { data: type } = await supabase.from("exercise_types").select("name").eq("id", exercise_type_id).maybeSingle();
@@ -353,6 +364,8 @@ export const MCP_TOOLS: ToolDef[] = [
         asignatura: topic.subjectName,
         estado: type.status,
         guia: type.guide,
+        metodo_guia: type.guide_method,
+        fuente_guia: type.guide_source,
         tandas: await practiceHistory(supabase, exercise_type_id),
       };
     },

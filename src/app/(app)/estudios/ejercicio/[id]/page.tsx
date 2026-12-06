@@ -14,6 +14,7 @@ import { formatShortDay } from "@/lib/dates";
 import { deleteRow } from "@/features/common/actions";
 import { deleteExerciseType, setExerciseStatus } from "@/features/estudios/actions";
 import { exerciseTypeMeta } from "@/features/estudios/components/exercise-types";
+import { MethodBadge } from "@/features/estudios/components/method-badge";
 import { PASS_RATIO, passed } from "@/features/estudios/logic";
 import { getExerciseTypeView } from "@/features/estudios/queries";
 import { StudyTracker } from "@/features/estudios/components/study-tracker";
@@ -52,7 +53,10 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
   const guidePanel = (
     <article className="flex flex-col gap-5 rounded-[22px] bg-surface px-[18px] pt-[22px] pb-1.5">
       {type.guide ? (
-        <Markdown figures={figures}>{type.guide}</Markdown>
+        <>
+          <MethodBadge method={type.guide_method} source={type.guide_source} />
+          <Markdown figures={figures}>{type.guide}</Markdown>
+        </>
       ) : (
         <EmptyState icon="lightbulb" title="Sin guía todavía">
           Pídele a Claude un poco de teoría, los pasos para resolverlo y un ejemplo resuelto. La guardará aquí.
