@@ -6,8 +6,12 @@ import {
   buildPrompt,
   claudeUrl,
   cleanValues,
+  SAVED_KINDS,
+  SaveRequestInput,
   describeRequest,
   deviceOf,
+  isSavedKind,
+  needsExtra,
   savedValues,
   visibleFields,
 } from "./ask";
@@ -188,5 +192,137 @@ describe("resumen del tema: campos y «Usados antes» (spec 011, CA-3)", () => {
 
   it("CA-3: la guía sigue contando los ejemplos como número", () => {
     expect(describeRequest("guide", { nivel: "detallada", ejemplos: "2" }, "")).toBe("Muy explicada · 2 ejemplos");
+  });
+});
+
+// ─── Spec 012: método de la profesora y «Pedir cambios a Claude» ───
+
+describe("método de la profesora en los mensajes (spec 012, CA-1 a CA-3)", () => {
+  const TYPES_METHOD =
+    "Lee la teoría del tema y la guía docente de la asignatura con asignatura y leer_archivo, y agrupa los ejercicios como los agrupa la profesora, sin inventar los grupos.";
+  const GUIDE_METHOD =
+    "Basa los pasos en el método que explica la profesora en la teoría y en la guía docente, con sus nombres, su notación y sus pasos, sin inventar nada. Guárdalo con metodo «profesora» y en fuente el archivo y la página de donde sale. Si la profesora no explica un método para este tipo, resuélvelo a tu manera y guárdalo con metodo «claude».";
+  const PRACTICE_METHOD = "Resuelve los ejercicios con el método de la guía de este tipo y ponle un titulo corto que distinga la tanda.";
+  const before = (text: string, first: string, second: string) => {
+    expect(text.indexOf(first), first).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf(second), second).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf(first), `${first} antes de ${second}`).toBeLessThan(text.indexOf(second));
+  };
+
+  it("CA-1: tipos pide leer la teoría y la guía docente y agrupar como la profesora, antes de guardar", () => {
+    const text = buildPrompt("types", ctx);
+    expect(text).toContain(TYPES_METHOD);
+    before(text, "(con los números de ejercicio de cada uno).", TYPES_METHOD);
+    before(text, TYPES_METHOD, "Después guárdalos con guardar_tipos_ejercicio.");
+    expect(text).not.toContain("undefined");
+  });
+
+  it("CA-1: con «Qué mirar», la frase sigue y va antes de «Mira sobre todo»", () => {
+    const text = buildPrompt("types", ctx, { ejercicios: "1 a 3" });
+    expect(text).toContain(TYPES_METHOD);
+    expect(text).toContain("Mira sobre todo: 1 a 3.");
+    before(text, TYPES_METHOD, "Mira sobre todo: 1 a 3.");
+    before(text, "Mira sobre todo: 1 a 3.", "Después guárdalos con guardar_tipos_ejercicio.");
+  });
+
+  it("CA-2: guía pide basar los pasos en el método de la profesora, guardar metodo y fuente, y claude solo si no lo explica", () => {
+    const text = buildPrompt("guide", ctx);
+    expect(text).toContain(GUIDE_METHOD);
+    expect(text).toContain("metodo «profesora»");
+    expect(text).toContain("fuente");
+    expect(text).toContain("metodo «claude»");
+    before(text, "Lee la teoría y el boletín con leer_archivo.", GUIDE_METHOD);
+    before(text, GUIDE_METHOD, "Quiero un poco de teoría, los pasos para resolverlo y un ejemplo resuelto.");
+    before(text, GUIDE_METHOD, "Guárdalo con guardar_guia.");
+    expect(text).not.toContain("undefined");
+  });
+
+  it("CA-2: la frase del método sale con cualquier nivel de explicación", () => {
+    for (const nivel of ["resumida", "normal", "detallada"]) expect(buildPrompt("guide", ctx, { nivel })).toContain(GUIDE_METHOD);
+  });
+
+  it("CA-3: tanda pide usar el método de la guía y poner titulo, justo antes de guardar", () => {
+    for (const fallos of ["si", "no"]) {
+      const text = buildPrompt("practice", ctx, { fallos });
+      expect(text, `fallos ${fallos}`).toContain(`${PRACTICE_METHOD} Guárdala con crear_practica.`);
+      expect(text).not.toContain("undefined");
+    }
+  });
+
+  it("CA-3: la frase sale con cualquier modalidad", () => {
+    for (const modalidad of ["test", "desarrollo"]) expect(buildPrompt("practice", ctx, { modalidad })).toContain(PRACTICE_METHOD);
+  });
+});
+
+describe("pedir cambios a una tanda (spec 012, CA-17)", () => {
+  const edit = { ...ctx, setId: "S", setTitle: "Test de Kruskal 1" };
+  const FIGURES =
+    " Si hay alguna figura (grafo, árbol, gráfica, esquema…), ponla: recórtala del boletín con ver_pagina y guardar_figura_recorte, o dibújala con guardar_figura_dibujo, y pega el texto que te devuelva.";
+  const message = (change: string) =>
+    `Con root: cambia la tanda «Test de Kruskal 1» (practice_set_id S) del tipo «Kruskal» del tema «Árboles» de Grafos (exercise_type_id X). Mírala antes con ver_practica. ${change} Edítala con editar_practica mandando la lista completa: conserva el id de los ejercicios que no cambian para que no pierda mis respuestas. No cambies la modalidad. Mantén el método de la guía del tipo.`;
+
+  it("CA-17: con lo de siempre, es exactamente el mensaje de la spec con la frase de «texto» y las figuras", () => {
+    expect(buildPrompt("edit_practice", edit)).toBe(message("Haz los cambios que te pido abajo.") + FIGURES);
+  });
+
+  it.each([
+    ["texto", "Haz los cambios que te pido abajo."],
+    ["facil", "Hazla más fácil."],
+    ["dificil", "Hazla más difícil."],
+    ["errores", "Revisa todos los ejercicios y corrige los errores."],
+    ["nuevos", "Cambia por otros nuevos los ejercicios que he fallado y deja los demás como están."],
+  ])("CA-17: cambio «%s» pone su frase", (cambio, phrase) => {
+    expect(buildPrompt("edit_practice", edit, { cambio, figuras: "no" })).toBe(message(phrase));
+  });
+
+  it("CA-17: sin figuras no se habla de ver_pagina ni de figuras", () => {
+    const text = buildPrompt("edit_practice", edit, { figuras: "no" });
+    expect(text).not.toContain("ver_pagina");
+    expect(text).not.toContain("guardar_figura");
+  });
+
+  it("CA-17: el texto libre va como «Además:»", () => {
+    const text = buildPrompt("edit_practice", edit, { figuras: "no" }, "el 3 está mal enunciado");
+    expect(text.endsWith("Mantén el método de la guía del tipo. Además: el 3 está mal enunciado")).toBe(true);
+  });
+
+  it("CA-17: un valor que no vale pasa a lo de siempre y nunca sale «undefined»", () => {
+    const text = buildPrompt("edit_practice", edit, { cambio: "otro", figuras: "quizá" });
+    expect(text).toContain("Haz los cambios que te pido abajo.");
+    expect(text).toContain("ver_pagina");
+    expect(text).not.toContain("undefined");
+    expect(cleanValues("edit_practice", { cambio: "otro", sobra: "x" })).toEqual({ cambio: "texto", figuras: "si" });
+  });
+
+  it("CA-17: el formulario tiene «Qué quieres cambiar» y «Figuras», con las cinco opciones en orden", () => {
+    const [cambio, figuras] = ASK_FIELDS.edit_practice;
+    expect(ASK_FIELDS.edit_practice.map((f) => f.label)).toEqual(["Qué quieres cambiar", "Figuras"]);
+    expect(cambio).toMatchObject({ type: "select", name: "cambio", default: "texto" });
+    expect(cambio.type === "select" && cambio.options).toEqual([
+      { value: "texto", label: "Lo que escriba abajo" },
+      { value: "facil", label: "Hacerla más fácil" },
+      { value: "dificil", label: "Hacerla más difícil" },
+      { value: "errores", label: "Revisar y corregir errores" },
+      { value: "nuevos", label: "Cambiar los que he fallado por otros nuevos" },
+    ]);
+    expect(figuras).toMatchObject({ type: "select", name: "figuras", default: "si" });
+    expect(visibleFields("edit_practice", edit).map((f) => f.name)).toEqual(["cambio", "figuras"]);
+  });
+
+  it("CA-17: no se guarda en «Usados antes»", () => {
+    expect(isSavedKind("edit_practice")).toBe(false);
+    expect([...SAVED_KINDS]).toEqual(["types", "guide", "practice", "summary"]);
+    expect(SaveRequestInput.safeParse({ kind: "edit_practice", options: {}, extra: "" }).success).toBe(false);
+  });
+
+  it("CA-17: con «Lo que escriba abajo» hace falta texto libre para abrir Claude; con otro cambio no", () => {
+    expect(needsExtra("edit_practice", {})).toBe(true);
+    expect(needsExtra("edit_practice", { cambio: "texto" })).toBe(true);
+    for (const cambio of ["facil", "dificil", "errores", "nuevos"]) expect(needsExtra("edit_practice", { cambio }), cambio).toBe(false);
+  });
+
+  it("CA-17: la asignatura sigue pidiendo texto y el resto de mensajes no", () => {
+    expect(needsExtra("subject", {})).toBe(true);
+    for (const kind of ["types", "guide", "practice", "plan", "summary"] as const) expect(needsExtra(kind, {}), kind).toBe(false);
   });
 });

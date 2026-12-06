@@ -65,6 +65,24 @@ export const PASS_RATIO = 0.8;
 
 export const passed = (correct: number, total: number) => total > 0 && correct / total >= PASS_RATIO;
 
+// STUBS (spec 012, paso de tests): T3 y T4 los implementan.
+
+/** Título de una tanda: el suyo (recortado) o «Tanda N». */
+export function practiceSetTitle(set: { title: string | null }, number: number): string {
+  void set;
+  void number;
+  throw new Error("no implementado");
+}
+
+export type GuideMethodInfo = { label: string; tone: Tone; note: string | null; source: string | null };
+
+/** Chip, nota y fuente que se enseñan sobre la guía; `null` si la guía no tiene método. */
+export function guideMethodInfo(method: string | null, source: string | null): GuideMethodInfo | null {
+  void method;
+  void source;
+  throw new Error("no implementado");
+}
+
 // ─── Dominio automático y temas del examen (spec 010) ──────────────
 
 /** Peso de cada señal en el dominio calculado (D-029). */

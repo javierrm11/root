@@ -35,16 +35,18 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
     }
   });
 
-  // Spec 011 (CA-4) amplía este test de la spec 002: el resumen del tema cita dos herramientas más.
-  it("CA-4 (spec 011): las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
-    const ctx = { subject: "Álgebra", topic: "Tema 1", topicId: "t", typeId: "x", typeName: "Tipo" };
-    const prompts = (["plan", "types", "guide", "practice", "summary"] as const).map((kind) => buildPrompt(kind, ctx)).join(" ");
+  // Spec 011 (CA-4) amplió este test de la spec 002 y la spec 012 (CA-18) lo amplía otra vez:
+  // «Pedir cambios a Claude» (edit_practice) cita ver_practica y editar_practica.
+  it("CA-4 (spec 011) y CA-18 (spec 012): las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
+    const ctx = { subject: "Álgebra", topic: "Tema 1", topicId: "t", typeId: "x", typeName: "Tipo", setId: "s", setTitle: "Tanda" };
+    const prompts = (["plan", "types", "guide", "practice", "summary", "edit_practice"] as const).map((kind) => buildPrompt(kind, ctx)).join(" ");
     const cited = new Set(prompts.match(/\b[a-z]+(?:_[a-z]+)+\b/g)?.filter((n) => !n.endsWith("_id")));
     const names = new Set(MCP_TOOLS.map((t) => t.name));
     expect([...cited].sort()).toEqual(
       [
         "crear_plan_estudio",
         "crear_practica",
+        "editar_practica",
         "guardar_figura_dibujo",
         "guardar_figura_recorte",
         "guardar_guia",
@@ -55,6 +57,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "tiempo_estudio",
         "ver_calendario",
         "ver_pagina",
+        "ver_practica",
         "ver_resumen_tema",
       ],
     );
@@ -153,5 +156,72 @@ describe("esquemas de estudio (CA-33)", () => {
     expect(PracticeItemInput.safeParse({ ...ok, opciones: ["a"] }).success).toBe(false);
     expect(PracticeItemInput.safeParse({ ...ok, opciones: ["a", "b", "c", "d", "e", "f", "g"] }).success).toBe(false);
     expect(PracticeItemInput.safeParse({ ...ok, enunciado: "" }).success).toBe(false);
+  });
+});
+
+// ─── Spec 012: método de la guía, títulos y edición de tandas ──────
+describe("método de la profesora, títulos y edición de tandas (spec 012)", () => {
+  const uuid = "0b8e7a0e-3f1c-4d8e-9a55-0b6a1f2c3d4e";
+  const other = "7c1d2f3a-5b6c-4d7e-8f90-a1b2c3d4e5f6";
+  const find = (name: string) => {
+    const tool = MCP_TOOLS.find((t) => t.name === name);
+    if (!tool) throw new Error(`No existe la herramienta ${name}`);
+    return tool;
+  };
+  const item = { enunciado: "¿2+2?", opciones: ["3", "4"], correcta: 1, solucion: "4" };
+
+  it("CA-4: guardar_guia exige metodo, que solo puede ser «profesora» o «claude»", () => {
+    const input = find("guardar_guia").input;
+    expect(input.safeParse({ exercise_type_id: uuid, guia: "## Pasos" }).success).toBe(false);
+    expect(input.safeParse({ exercise_type_id: uuid, guia: "## Pasos", metodo: "otro" }).success).toBe(false);
+    expect(input.safeParse({ exercise_type_id: uuid, guia: "## Pasos", metodo: "claude" }).success).toBe(true);
+    expect(input.safeParse({ exercise_type_id: uuid, guia: "## Pasos", metodo: "profesora", fuente: "Tema 3.pdf, pág. 12" }).success).toBe(true);
+  });
+
+  it("CA-4: guardar_guia admite fuente de hasta 300 letras (recortada) y rechaza 301", () => {
+    const input = find("guardar_guia").input;
+    const base = { exercise_type_id: uuid, guia: "## Pasos", metodo: "claude" };
+    expect(input.safeParse({ ...base, fuente: "a".repeat(300) }).success).toBe(true);
+    expect(input.safeParse({ ...base, fuente: "a".repeat(301) }).success).toBe(false);
+    expect((input.parse({ ...base, fuente: "  Tema 3  " }) as { fuente: string }).fuente).toBe("Tema 3");
+  });
+
+  it("CA-4: guardar_guia deja pasar «profesora» sin fuente: lo comprueba la acción, que da el mensaje", () => {
+    const input = find("guardar_guia").input;
+    expect(input.safeParse({ exercise_type_id: uuid, guia: "## Pasos", metodo: "profesora" }).success).toBe(true);
+  });
+
+  it("CA-8: crear_practica exige titulo (1–120 letras, recortado)", () => {
+    const input = find("crear_practica").input;
+    const base = { exercise_type_id: uuid, modalidad: "test", ejercicios: [item] };
+    expect(input.safeParse(base).success).toBe(false);
+    for (const titulo of ["", "   ", "a".repeat(121)]) expect(input.safeParse({ ...base, titulo }).success, JSON.stringify(titulo).slice(0, 20)).toBe(false);
+    expect(input.safeParse({ ...base, titulo: "a".repeat(120) }).success).toBe(true);
+    expect((input.parse({ ...base, titulo: "  Kruskal 1  " }) as { titulo: string }).titulo).toBe("Kruskal 1");
+  });
+
+  it("CA-11: ver_practica pide un practice_set_id uuid", () => {
+    const input = find("ver_practica").input;
+    expect(input.safeParse({ practice_set_id: "123" }).success).toBe(false);
+    expect(input.safeParse({}).success).toBe(false);
+    expect(input.safeParse({ practice_set_id: uuid }).success).toBe(true);
+  });
+
+  it("CA-13: editar_practica no tiene campo de modalidad", () => {
+    const input = find("editar_practica").input;
+    expect(Object.keys(input.shape)).toEqual(["practice_set_id", "titulo", "ejercicios"]);
+    const parsed = input.parse({ practice_set_id: uuid, titulo: "Nuevo", modalidad: "desarrollo" });
+    expect(parsed).not.toHaveProperty("modalidad");
+  });
+
+  it("CA-12: editar_practica acepta ejercicios con id opcional (uuid), de 1 a 15, y un título de 1 a 120", () => {
+    const input = find("editar_practica").input;
+    expect(input.safeParse({ practice_set_id: "123", titulo: "x" }).success).toBe(false);
+    expect(input.safeParse({ practice_set_id: uuid, ejercicios: [item, { ...item, id: other }] }).success).toBe(true);
+    expect(input.safeParse({ practice_set_id: uuid, ejercicios: [{ ...item, id: "1" }] }).success).toBe(false);
+    expect(input.safeParse({ practice_set_id: uuid, ejercicios: [] }).success).toBe(false);
+    expect(input.safeParse({ practice_set_id: uuid, ejercicios: Array.from({ length: 16 }, () => item) }).success).toBe(false);
+    expect(input.safeParse({ practice_set_id: uuid, titulo: "" }).success).toBe(false);
+    expect(input.safeParse({ practice_set_id: uuid, titulo: "a".repeat(121) }).success).toBe(false);
   });
 });

@@ -3,10 +3,12 @@ import {
   NEXT_FILE_STATUS,
   computeMastery,
   examTopics,
+  guideMethodInfo,
   masteryBreakdownLabel,
   masteryPct,
   nextExerciseType,
   passed,
+  practiceSetTitle,
   priorityScore,
   rescheduleOverdue,
   startAdvice,
@@ -293,5 +295,59 @@ describe("rescheduleOverdue con el examen de cada tema (spec 010)", () => {
       { id: "sin-tema", day: today },
       { id: "otro-tema", day: today },
     ]);
+  });
+});
+
+// ─── Spec 012: título de la tanda y método de la guía ──────────────
+
+describe("practiceSetTitle (CA-9)", () => {
+  it("CA-9: usa el título de la tanda, recortado", () => {
+    expect(practiceSetTitle({ title: "Test de Kruskal 1" }, 3)).toBe("Test de Kruskal 1");
+    expect(practiceSetTitle({ title: "  Test de Kruskal 1  " }, 3)).toBe("Test de Kruskal 1");
+  });
+
+  it("CA-9: sin título (o con solo espacios), «Tanda N»", () => {
+    expect(practiceSetTitle({ title: null }, 3)).toBe("Tanda 3");
+    expect(practiceSetTitle({ title: "  " }, 1)).toBe("Tanda 1");
+    expect(practiceSetTitle({ title: "" }, 2)).toBe("Tanda 2");
+  });
+});
+
+describe("guideMethodInfo (CA-6)", () => {
+  const NOTE = "No es el método de la profesora: es una forma de resolverlo que propone Claude.";
+
+  it("CA-6: método de la profesora, con su fuente", () => {
+    expect(guideMethodInfo("profesora", "Tema 3.pdf, pág. 12")).toMatchObject({
+      label: "Método de la profesora",
+      note: null,
+      source: "Fuente: Tema 3.pdf, pág. 12",
+    });
+  });
+
+  it("CA-6: método de la profesora sin fuente (guía antigua o dato que falta), sin línea de fuente", () => {
+    expect(guideMethodInfo("profesora", null)).toMatchObject({ label: "Método de la profesora", note: null, source: null });
+  });
+
+  it("CA-6: método Claude, con su aviso y sin fuente si no hay", () => {
+    expect(guideMethodInfo("claude", null)).toMatchObject({ label: "Método Claude", note: NOTE, source: null });
+  });
+
+  it("CA-6: método Claude con motivo: se enseña tal cual, sin «Fuente:»", () => {
+    expect(guideMethodInfo("claude", "la teoría no explica este tipo")).toMatchObject({
+      label: "Método Claude",
+      note: NOTE,
+      source: "la teoría no explica este tipo",
+    });
+  });
+
+  it("CA-6: cada método tiene su tono", () => {
+    expect(guideMethodInfo("profesora", null)?.tone).toBe("study");
+    expect(guideMethodInfo("claude", null)?.tone).toBe("acc");
+  });
+
+  it("CA-6: una guía sin método (o con uno desconocido) no enseña nada", () => {
+    expect(guideMethodInfo(null, "x")).toBeNull();
+    expect(guideMethodInfo(null, null)).toBeNull();
+    expect(guideMethodInfo("otro", "x")).toBeNull();
   });
 });

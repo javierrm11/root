@@ -54,7 +54,8 @@ describe("avisos al guardar (CA-9)", () => {
       const tool = MCP_TOOLS.find((t) => t.name === name)!;
       return as(a, () => tool.run(tool.input.parse(args)));
     };
-    await call("guardar_guia", { exercise_type_id: type.id, guia: "## Pasos" });
+    // Spec 012: guardar_guia exige metodo.
+    await call("guardar_guia", { exercise_type_id: type.id, guia: "## Pasos", metodo: "claude" });
     await call("guardar_tipos_ejercicio", { topic_id: data!.topic_id, tipos: [{ nombre: "Otro" }] });
     const { data: notices } = await a.db.from("notifications").select("url");
     expect(notices!.map((n) => n.url).sort()).toEqual([`/estudios/asignatura/${subjectId}`, `/estudios/ejercicio/${type.id}`]);

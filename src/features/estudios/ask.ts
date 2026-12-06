@@ -4,7 +4,7 @@ import { z } from "zod";
 import { formatShortDay } from "@/lib/dates";
 import { plural } from "@/lib/format";
 
-export type AskKind = "types" | "guide" | "practice" | "plan" | "subject" | "summary";
+export type AskKind = "types" | "guide" | "practice" | "plan" | "subject" | "summary" | "edit_practice";
 /** Dónde se pide: nombres e ids que van en el mensaje (no se guardan con la petición). */
 export type AskContext = {
   subject?: string;
@@ -15,6 +15,9 @@ export type AskContext = {
   typeId?: string;
   /** Spec 011: si el tema ya tiene resumen (decide si sale el campo `modo`). */
   hasSummary?: boolean;
+  /** Spec 012: la tanda que se quiere cambiar. */
+  setId?: string;
+  setTitle?: string;
 };
 
 /** Peticiones que se guardan para repetirlas: las de tipos de ejercicio, guías, tandas y resúmenes del tema. */
@@ -71,6 +74,8 @@ export const ASK_FIELDS: Record<AskKind, AskField[]> = {
     FIGURES_FIELD,
     select("fuentes", "Qué leer", "todo", { todo: "Teoría y boletines", teoria: "Solo la teoría" }),
   ],
+  // STUB (spec 012): T2 pone aquí los campos «cambio» y «figuras».
+  edit_practice: [],
 };
 
 export type AskValues = Record<string, string>;
@@ -166,9 +171,20 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
       ]
         .filter(Boolean)
         .join(" "),
+    // STUB (spec 012): T2 monta el mensaje.
+    edit_practice: () => {
+      throw new Error("no implementado");
+    },
   };
   const more = extra.trim().slice(0, MAX_EXTRA);
   return more ? `${base[kind]()} ${kind === "subject" ? "Lo que necesito:" : "Además:"} ${more}` : base[kind]();
+}
+
+/** STUB (spec 012, T2): si hace falta texto libre para abrir Claude (la asignatura siempre; editar una tanda con «Lo que escriba abajo»). */
+export function needsExtra(kind: AskKind, values: AskValues = {}): boolean {
+  void kind;
+  void values;
+  throw new Error("no implementado");
 }
 
 /** Resumen corto de una petición guardada: «Test · 10 · Difícil · lo de la pila». */

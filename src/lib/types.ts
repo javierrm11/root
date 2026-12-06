@@ -313,6 +313,8 @@ export type ExerciseType = Owned & {
 export type PracticeSet = Owned & {
   exercise_type_id: string;
   mode: PracticeMode;
+  /** Spec 012: título que pone Claude; las tandas antiguas no lo tienen. */
+  title: string | null;
   correct: number | null;
   total: number | null;
   finished_at: string | null;
