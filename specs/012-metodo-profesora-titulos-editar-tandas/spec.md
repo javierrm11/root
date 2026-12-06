@@ -1,6 +1,6 @@
 # Spec 012 — Método de la profesora, títulos de tandas y tandas editables por Claude
 
-> Estado: pendiente de aprobar · Fecha: 2026-12-06 · Backlog: #15 · Rama: `feat/012-teoria-profesora-titulos-editar-tandas`
+> Estado: aprobada por el usuario (2026-12-06) · Fecha: 2026-12-06 · Backlog: #15 · Rama: `feat/012-teoria-profesora-titulos-editar-tandas`
 
 ## 1. Resumen
 Tres cambios en el método de estudio con Claude:
@@ -233,10 +233,10 @@ Ya decididas por el usuario (2026-12-06): al editar una tanda se **conservan las
 | DP-1 | Al editar una tanda, ¿qué pasa con las respuestas? | (a) conservar lo que no cambia; (b) reemplazar entera; (c) crear siempre otra | (a) | (a) · Elegida por el usuario (2026-12-06) |
 | DP-2 | ¿Qué es la teoría de la profesora? | (a) archivos del tema + guía docente, citando la fuente; (b) solo los archivos del tema; (c) lo que se pegue en la petición | (a) | (a) · Elegida por el usuario (2026-12-06) |
 | DP-3 | ¿Qué lleva título? | (a) solo las tandas; (b) tandas y guías; (c) tandas, guías y resúmenes | (a) | (a) · Elegida por el usuario (2026-12-06) |
-| DP-4 | ¿Dónde se guarda el método? | (a) en la guía (`guide_method`, `guide_source`); (b) en el tipo de ejercicio | (a): el método son los pasos de la guía, y cambia cuando se rehace (alta) | Pendiente |
-| DP-5 | ¿`titulo` es obligatorio al crear una tanda? | (a) sí, en la herramienta (la base lo admite vacío por las antiguas); (b) opcional con «Tanda N» | (a): el usuario quiere distinguirlas; las antiguas salen «Tanda N» (media) | Pendiente |
-| DP-6 | Tanda terminada que queda con ejercicios sin responder tras editar | (a) se reabre y el tipo no cambia de estado; (b) se queda terminada con la nota anterior; (c) se reabre y el tipo vuelve a «practicando» | (a): la nota anterior ya no vale y no se pierde el progreso del tipo sin avisar (media) | Pendiente |
-| DP-7 | ¿Se puede renombrar o editar la tanda a mano en la app? | (a) no, solo Claude (como resúmenes y guías); (b) sí, el título | (a): coherente con lo demás y menos pantallas (media) | Pendiente |
-| DP-8 | ¿«Pedir cambios a Claude» se guarda en «Usados antes»? | (a) no; (b) sí | (a): cada petición es de una tanda concreta y no se reutiliza en otra (alta) | Pendiente |
-| DP-9 | ¿Se puede cambiar la modalidad de una tanda al editarla? | (a) no: se crea otra; (b) sí | (a): los ejercicios de test y de desarrollo tienen campos distintos y las respuestas guardadas no valdrían (alta) | Pendiente |
-| DP-10 | Guías anteriores (sin método) | (a) sin etiqueta hasta que Claude las rehaga; (b) etiqueta «Sin indicar» | (a): menos ruido; no se sabe cuál es su origen (media) | Pendiente |
+| DP-4 | ¿Dónde se guarda el método? | (a) en la guía (`guide_method`, `guide_source`); (b) en el tipo de ejercicio | (a): el método son los pasos de la guía, y cambia cuando se rehace (alta) | Aprobada con la spec (2026-12-06) |
+| DP-5 | ¿`titulo` es obligatorio al crear una tanda? | (a) sí, en la herramienta (la base lo admite vacío por las antiguas); (b) opcional con «Tanda N» | (a): el usuario quiere distinguirlas; las antiguas salen «Tanda N» (media) | Aprobada con la spec (2026-12-06) |
+| DP-6 | Tanda terminada que queda con ejercicios sin responder tras editar | (a) se reabre y el tipo no cambia de estado; (b) se queda terminada con la nota anterior; (c) se reabre y el tipo vuelve a «practicando» | (a): la nota anterior ya no vale y no se pierde el progreso del tipo sin avisar (media) | Aprobada con la spec (2026-12-06) |
+| DP-7 | ¿Se puede renombrar o editar la tanda a mano en la app? | (a) no, solo Claude (como resúmenes y guías); (b) sí, el título | (a): coherente con lo demás y menos pantallas (media) | Aprobada con la spec (2026-12-06) |
+| DP-8 | ¿«Pedir cambios a Claude» se guarda en «Usados antes»? | (a) no; (b) sí | (a): cada petición es de una tanda concreta y no se reutiliza en otra (alta) | Aprobada con la spec (2026-12-06) |
+| DP-9 | ¿Se puede cambiar la modalidad de una tanda al editarla? | (a) no: se crea otra; (b) sí | (a): los ejercicios de test y de desarrollo tienen campos distintos y las respuestas guardadas no valdrían (alta) | Aprobada con la spec (2026-12-06) |
+| DP-10 | Guías anteriores (sin método) | (a) sin etiqueta hasta que Claude las rehaga; (b) etiqueta «Sin indicar» | (a): menos ruido; no se sabe cuál es su origen (media) | Aprobada con la spec (2026-12-06) |
