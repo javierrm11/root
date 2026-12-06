@@ -128,7 +128,7 @@ export function AskClaude({
             </Field>
           );
         })}
-        <Field label={kind === "subject" ? "Qué necesitas" : "Algo más (opcional)"}>
+        <Field label={needsExtra(kind, values) ? "Qué necesitas" : "Algo más (opcional)"}>
           <Textarea value={extra} maxLength={MAX_EXTRA} onChange={(e) => setExtra(e.target.value)} placeholder="Escríbelo con tus palabras" />
         </Field>
 

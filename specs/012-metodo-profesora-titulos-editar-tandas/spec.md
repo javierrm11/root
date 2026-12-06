@@ -60,7 +60,7 @@ Es para el dueño y su pareja, cada uno con sus datos. Ahora, porque hoy Claude 
   - Sin `ejercicios`, solo cambia el título. Sin `titulo`, se deja el que había.
 - **Qué pasa con la nota y el estado** (DP-6):
   - Tanda **sin terminar**: nada más.
-  - Tanda **terminada** y, tras editar, **todos los ejercicios respondidos**: sigue terminada; se recalculan `correct` y `total`, y el tipo queda «dominado» o «practicando» con el mismo criterio de siempre (`passed`, 80 %).
+  - Tanda **terminada** y, tras editar, **todos los ejercicios respondidos**: sigue terminada; se recalculan `correct` y `total`, y el tipo queda «dominado» o «practicando» con el mismo criterio de siempre (`passed`, 80 %). **Precisión (DP-P7 del plan):** el estado del tipo solo se recalcula si la tanda editada es la última terminada de su tipo; si hay otra más reciente, el tipo no cambia.
   - Tanda **terminada** pero con algún ejercicio **sin responder** (nuevo o con respuesta borrada): **se reabre**: `finished_at`, `correct` y `total` quedan vacíos y aparece como «Sin terminar · N de M». El estado del tipo no se toca. El dominio del tema se recalcula solo (spec 010): una tanda sin terminar no cuenta.
 - **Aviso al móvil** (`kind: claude`): «Claude ha cambiado la tanda «X»», con cuántos ejercicios quedan sin responder, y enlaza a la tanda.
 - **Si Claude no hace falta para saber qué cambiar:** el botón de 2.4.
