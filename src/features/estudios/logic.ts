@@ -1,5 +1,5 @@
 // Reglas de estudio, puras y sin dependencias de servidor.
-import type { ExerciseStatus, FileStatus, Tone } from "@/lib/constants";
+import { GUIDE_METHODS, type ExerciseStatus, type FileStatus, type Tone } from "@/lib/constants";
 import { addDays, daysBetween, formatDay } from "@/lib/dates";
 
 export const MAX_MASTERY = 5;
@@ -64,6 +64,23 @@ export const NEXT_FILE_STATUS: Record<FileStatus, FileStatus> = {
 export const PASS_RATIO = 0.8;
 
 export const passed = (correct: number, total: number) => total > 0 && correct / total >= PASS_RATIO;
+
+/** Título de una tanda: el suyo (recortado) o «Tanda N». */
+export function practiceSetTitle(set: { title: string | null }, number: number): string {
+  return set.title?.trim() || `Tanda ${number}`;
+}
+
+export type GuideMethodInfo = { label: string; tone: Tone; note: string | null; source: string | null };
+
+/** Chip, nota y fuente que se enseñan sobre la guía; `null` si la guía no tiene método. */
+export function guideMethodInfo(method: string | null, source: string | null): GuideMethodInfo | null {
+  if (method !== "profesora" && method !== "claude") return null;
+  const { label, tone = "mut" } = GUIDE_METHODS[method];
+  const text = source?.trim() || null;
+  if (method === "profesora") return { label, tone, note: null, source: text ? `Fuente: ${text}` : null };
+  // Con «claude» la fuente es un motivo: se enseña tal cual (DP-P8).
+  return { label, tone, note: "No es el método de la profesora: es una forma de resolverlo que propone Claude.", source: text };
+}
 
 // ─── Dominio automático y temas del examen (spec 010) ──────────────
 

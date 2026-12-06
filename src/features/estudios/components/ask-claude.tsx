@@ -18,6 +18,7 @@ import {
   describeRequest,
   deviceOf,
   isSavedKind,
+  needsExtra,
   visibleFields,
   type AskContext,
   type AskKind,
@@ -58,8 +59,8 @@ export function AskClaude({
 
   const message = buildPrompt(kind, context, values, extra);
   const used = saved.filter((r) => r.kind === kind);
-  // «Lo que quieras» sobre una asignatura no tiene sentido vacío.
-  const empty = kind === "subject" && !extra.trim();
+  // «Lo que quieras» (asignatura) o «Lo que escriba abajo» (cambios a una tanda) no tienen sentido vacíos.
+  const empty = needsExtra(kind, values) && !extra.trim();
 
   function onOpen() {
     // Se copia siempre: si Claude no se abre o llega sin texto, basta con pegar.
@@ -127,7 +128,7 @@ export function AskClaude({
             </Field>
           );
         })}
-        <Field label={kind === "subject" ? "Qué necesitas" : "Algo más (opcional)"}>
+        <Field label={needsExtra(kind, values) ? "Qué necesitas" : "Algo más (opcional)"}>
           <Textarea value={extra} maxLength={MAX_EXTRA} onChange={(e) => setExtra(e.target.value)} placeholder="Escríbelo con tus palabras" />
         </Field>
 

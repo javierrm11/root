@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { AGENDA_CATEGORIES, EXAM_KINDS, IDEA_CRITERIA, INBOX_KINDS, PRACTICE_MODES, VIDEO_FORMATS, keysOf } from "@/lib/constants";
+import { AGENDA_CATEGORIES, EXAM_KINDS, GUIDE_METHODS, IDEA_CRITERIA, INBOX_KINDS, PRACTICE_MODES, VIDEO_FORMATS, keysOf } from "@/lib/constants";
+import { GuideSourceInput, PracticeTitleInput } from "@/features/estudios/practice-input";
 import { daysBetween, todayISO } from "@/lib/dates";
 import { notify } from "@/lib/notify";
 import { requireUser } from "@/lib/supabase/server";
@@ -23,13 +24,15 @@ import {
   saveTopicSummary,
   setMastery,
   toggleStudyTask,
+  updatePractice,
 } from "@/features/estudios/actions";
 import { StudyTaskInput } from "@/features/estudios/plan";
 import { CropInput, DescriptionInput, SvgInput, figureIds, figureMarkdown } from "@/features/estudios/figure-input";
 import { saveCrop, saveDrawing, viewPage } from "@/features/estudios/figures";
 import { fileTextForClaude } from "@/features/estudios/file-text";
-import { ExerciseTypeInput, PracticeItemInput, loadExerciseType, practiceHistory } from "@/features/estudios/practice";
-import { startAdvice } from "@/features/estudios/logic";
+import { ExerciseTypeInput, PracticeItemInput, loadExerciseType, practiceHistory, viewPractice } from "@/features/estudios/practice";
+import { PracticeEditInput } from "@/features/estudios/practice-edit";
+import { practiceSetTitle, startAdvice } from "@/features/estudios/logic";
 import { loadTopicSummary } from "@/features/estudios/summary";
 import { SummaryInput } from "@/features/estudios/summary-input";
 import { getExamsView, getStudyPlan, getSubjectDetail, getSubjectsOverview } from "@/features/estudios/queries";
@@ -208,7 +211,9 @@ export const MCP_TOOLS: ToolDef[] = [
   tool({
     name: "guardar_tipos_ejercicio",
     description:
-      "Método de estudio, paso 1: guarda los tipos de ejercicio de un tema tras leer su boletín (los que se resuelven con el mismo método). " +
+      "Método de estudio, paso 1: guarda los tipos de ejercicio de un tema tras leer su boletín. " +
+      "Antes de agrupar, lee la teoría del tema y la guía docente (herramienta asignatura y leer_archivo) y agrupa los ejercicios como los agrupa la profesora, " +
+      "no por tu cuenta: un tipo es un grupo que ella resuelve con el mismo método. " +
       "Si ya existe uno con el mismo nombre, lo actualiza. Devuelve los ids.",
     input: z.object({ topic_id: id, tipos: z.array(ExerciseTypeInput).min(1).max(20) }),
     run: async ({ topic_id, tipos }) => {
@@ -231,10 +236,18 @@ export const MCP_TOOLS: ToolDef[] = [
     name: "guardar_guia",
     description:
       "Método de estudio, paso 2: guarda la explicación de un tipo de ejercicio en Markdown (fórmulas en LaTeX con $…$): " +
-      "un poco de teoría (## Teoría), los pasos para resolverlo (## Pasos) y un ejemplo resuelto (## Ejemplo resuelto). Sustituye la anterior.",
-    input: z.object({ exercise_type_id: id, guia: z.string().min(1) }),
-    run: async ({ exercise_type_id, guia }) => {
-      const result = await saveGuide(exercise_type_id, guia);
+      "un poco de teoría (## Teoría), los pasos para resolverlo (## Pasos) y un ejemplo resuelto (## Ejemplo resuelto). Sustituye la anterior. " +
+      "Resuelve el tipo como lo resuelve la profesora: basa los pasos en el método que explica en la teoría del tema o en la guía docente (sus nombres, su notación y sus pasos) " +
+      "y guarda con metodo = «profesora» y fuente = el archivo y la página de donde sale (obligatoria con «profesora»). " +
+      "Usa metodo = «claude» solo si la profesora no explica un método para ese tipo: lo resuelves a tu manera y, en fuente, puedes decir por qué (p. ej. «la teoría no explica este tipo»).",
+    input: z.object({
+      exercise_type_id: id,
+      guia: z.string().min(1),
+      metodo: z.enum(keysOf(GUIDE_METHODS)).describe("«profesora»: sigue su método; «claude»: solo si ella no lo explica"),
+      fuente: GuideSourceInput.optional().describe("Archivo y página donde la profesora explica el método (obligatoria con «profesora»); con «claude», el motivo. Máx. 300 letras"),
+    }),
+    run: async ({ exercise_type_id, guia, metodo, fuente }) => {
+      const result = await saveGuide(exercise_type_id, guia, metodo, fuente);
       if (result?.error) return result;
       const { supabase } = await requireUser();
       const { data: type } = await supabase.from("exercise_types").select("name").eq("id", exercise_type_id).maybeSingle();
@@ -319,28 +332,94 @@ export const MCP_TOOLS: ToolDef[] = [
     description:
       "Método de estudio, paso 3: crea una tanda de ejercicios de un tipo para hacerla en la app, con pista y solución que solo se ven al pulsar. " +
       "En test cada ejercicio lleva opciones y el índice (desde 0) de la correcta; en desarrollo, el resultado final si lo hay. " +
-      "Si acierta el 80 % o más, el tipo queda dominado. Mira antes resultados_practica para centrarte en lo fallado.",
+      "Si acierta el 80 % o más, el tipo queda dominado. Mira antes resultados_practica para centrarte en lo fallado. " +
+      "Cada tanda lleva un título corto que la distingue de las demás del tipo.",
     input: z.object({
       exercise_type_id: id,
       modalidad: z.enum(keysOf(PRACTICE_MODES)),
       ejercicios: z.array(PracticeItemInput).min(1).max(15),
+      titulo: PracticeTitleInput.describe("Título corto que distinga la tanda, p. ej. «Test de Kruskal 1»"),
     }),
-    run: async ({ exercise_type_id, modalidad, ejercicios }) => {
-      const result = await createPractice(exercise_type_id, modalidad, ejercicios);
+    run: async ({ exercise_type_id, modalidad, ejercicios, titulo }) => {
+      const result = await createPractice(exercise_type_id, modalidad, ejercicios, titulo);
       if (!("id" in result)) return result;
       const { supabase } = await requireUser();
       await notify(supabase, {
         kind: "claude",
-        title: `Claude te ha preparado una tanda de ${modalidad === "test" ? "test" : "desarrollo"}`,
-        body: `${plural(ejercicios.length, "ejercicio")}, con pista y solución.`,
+        title: `Claude te ha preparado la tanda «${titulo}»`,
+        body: `${plural(ejercicios.length, "ejercicio")} de ${modalidad === "test" ? "test" : "desarrollo"}, con pista y solución.`,
         url: `/estudios/practica/${result.id}`,
       });
       return { ...result, mensaje: "Tanda creada: aparece en la app, en el tipo de ejercicio, y le ha llegado un aviso." };
     },
   }),
   tool({
+    name: "ver_practica",
+    description:
+      "Una tanda de práctica tal como está: título, modalidad, tipo, tema, si está terminada, aciertos y cada ejercicio con su id, enunciado, pista, solución, " +
+      "opciones y correcta (test) o resultado (desarrollo), y lo que marcó el usuario. Los id sirven para editar_practica. Léela antes de editarla. Solo lectura.",
+    input: z.object({ practice_set_id: id }),
+    run: async ({ practice_set_id }) => {
+      const { supabase } = await requireUser();
+      const view = await viewPractice(supabase, practice_set_id);
+      if (!view) return { error: "Tanda no encontrada" };
+      const { set, items, type, topic, number } = view;
+      return {
+        id: set.id,
+        titulo: practiceSetTitle(set, number),
+        modalidad: set.mode,
+        tipo: type.name,
+        exercise_type_id: type.id,
+        tema: topic.title,
+        asignatura: topic.subjectName,
+        terminada: Boolean(set.finished_at),
+        aciertos: items.filter((i) => i.correct === true).length,
+        total: items.length,
+        sin_responder: items.filter((i) => i.correct === null).length,
+        ejercicios: items.map((i) => ({
+          id: i.id,
+          enunciado: i.question,
+          pista: i.hint,
+          solucion: i.solution,
+          respondido: i.correct !== null,
+          acerto: i.correct,
+          ...(set.mode === "test"
+            ? { opciones: i.options ?? [], correcta: i.correct_option, marcada: i.chosen_option }
+            : { resultado: i.answer }),
+        })),
+      };
+    },
+  }),
+  tool({
+    name: "editar_practica",
+    description:
+      "Cambia el título y/o los ejercicios de una tanda ya creada y avisa al móvil. Manda la lista completa de ejercicios (la de ver_practica con tus cambios): " +
+      "conserva el id de los que no cambian, copiando tal cual su enunciado y sus opciones, para que no pierdan las respuestas del usuario; sin id, el ejercicio es nuevo; " +
+      "lo que falte en la lista se borra; si cambias el enunciado o las opciones, se borra su respuesta. La modalidad no se cambia. " +
+      "Sin titulo ni ejercicios no hace nada. Si el usuario tiene respuestas, la tanda terminada se reabre si queda algo sin responder.",
+    input: z.object({ practice_set_id: id, ...PracticeEditInput.shape }),
+    run: async ({ practice_set_id, titulo, ejercicios }) => {
+      const result = await updatePractice(practice_set_id, { titulo, ejercicios });
+      if (!("set" in result)) return { error: result.error ?? "Algo ha fallado" };
+      const { set } = result;
+      const { supabase } = await requireUser();
+      await notify(supabase, {
+        kind: "claude",
+        title: `Claude ha cambiado la tanda «${set.title}»`,
+        body: set.pending > 0 ? `Sin responder: ${plural(set.pending, "ejercicio")}.` : "No queda nada sin responder.",
+        url: `/estudios/practica/${set.id}`,
+      });
+      return {
+        mensaje: "Tanda cambiada y avisado al móvil.",
+        terminada: set.outcome === "terminada",
+        reabierta: set.outcome === "reabierta",
+        sin_responder: set.pending,
+      };
+    },
+  }),
+  tool({
     name: "resultados_practica",
-    description: "Tandas hechas de un tipo de ejercicio: aciertos, lo que falló (con lo que marcó en el test) y la guía guardada.",
+    description: "Tandas hechas de un tipo de ejercicio (con su id y su título): aciertos, lo que falló (con lo que marcó en el test) y la guía guardada.",
     input: z.object({ exercise_type_id: id }),
     run: async ({ exercise_type_id }) => {
       const { supabase } = await requireUser();
@@ -353,6 +432,8 @@ export const MCP_TOOLS: ToolDef[] = [
         asignatura: topic.subjectName,
         estado: type.status,
         guia: type.guide,
+        metodo_guia: type.guide_method,
+        fuente_guia: type.guide_source,
         tandas: await practiceHistory(supabase, exercise_type_id),
       };
     },

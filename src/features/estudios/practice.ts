@@ -3,6 +3,9 @@ import { z } from "zod";
 import type { PracticeMode } from "@/lib/constants";
 import type { Db } from "@/lib/supabase/server";
 import type { ExerciseType, PracticeItem, PracticeSet } from "@/lib/types";
+import { passed, practiceSetTitle } from "./logic";
+import { checkItems, itemFields, type PracticeItemInput } from "./practice-input";
+import { editOutcome, planPracticeEdit, type EditOutcome, type ExistingItem, type PracticeEditInput } from "./practice-edit";
 
 // Lo que usa Claude (MCP) en el método de estudio por tipos de ejercicio.
 // Los esquemas usan nombres en español porque son los que ve Claude.
@@ -14,17 +17,10 @@ export const ExerciseTypeInput = z.object({
   ejercicios: z.string().optional().describe("Cuáles son, p. ej. «1, 4 y 7»"),
 });
 
-export const PracticeItemInput = z.object({
-  enunciado: z.string().min(1).describe("Markdown; fórmulas en LaTeX con $…$"),
-  opciones: z.array(z.string().min(1)).min(2).max(6).optional().describe("Solo en test: las opciones, sin letras delante"),
-  correcta: z.number().int().min(0).optional().describe("Solo en test: índice (desde 0) de la opción correcta"),
-  resultado: z.string().optional().describe("Solo en desarrollo: el resultado final, para comprobarlo rápido"),
-  pista: z.string().optional().describe("Una pista que ayude sin dar la solución"),
-  solucion: z.string().min(1).describe("Solución paso a paso en Markdown"),
-});
+// El esquema de los ejercicios vive en `practice-input.ts` (puro); se reexporta para no cambiar los imports.
+export { PracticeItemInput } from "./practice-input";
 
 export type ExerciseTypeInput = z.infer<typeof ExerciseTypeInput>;
-export type PracticeItemInput = z.infer<typeof PracticeItemInput>;
 
 const fail = (message: string): never => {
   throw new Error(message);
@@ -54,28 +50,14 @@ export async function upsertExerciseTypes(supabase: Db, topicId: string, tipos: 
 }
 
 /** Crea una tanda con sus ejercicios y pone el tipo en "practicando" si estaba pendiente. Devuelve su id. */
-export async function insertPractice(supabase: Db, typeId: string, mode: PracticeMode, items: PracticeItemInput[]) {
-  if (!items.length) fail("La tanda no tiene ejercicios");
-  if (mode === "test") {
-    items.forEach((item, i) => {
-      if (!item.opciones || item.correcta === undefined || item.correcta >= item.opciones.length)
-        fail(`El ejercicio ${i + 1} es de test: necesita opciones y el índice de la correcta`);
-    });
-  }
-  const { data: set, error } = await supabase.from("practice_sets").insert({ exercise_type_id: typeId, mode }).select("id").single();
+export async function insertPractice(supabase: Db, typeId: string, mode: PracticeMode, items: PracticeItemInput[], title: string) {
+  const problem = checkItems(mode, items);
+  if (problem) fail(problem);
+  const { data: set, error } = await supabase.from("practice_sets").insert({ exercise_type_id: typeId, mode, title }).select("id").single();
   if (error) fail(error.message);
-  const { error: itemsError } = await supabase.from("practice_items").insert(
-    items.map((item, position) => ({
-      set_id: set!.id,
-      position,
-      question: item.enunciado,
-      options: mode === "test" ? item.opciones : null,
-      correct_option: mode === "test" ? item.correcta : null,
-      answer: mode === "desarrollo" ? (item.resultado ?? null) : null,
-      hint: item.pista ?? null,
-      solution: item.solucion,
-    })),
-  );
+  const { error: itemsError } = await supabase
+    .from("practice_items")
+    .insert(items.map((item, position) => ({ set_id: set!.id, ...itemFields(mode, item, position) })));
   if (itemsError) {
     await supabase.from("practice_sets").delete().eq("id", set!.id);
     fail(itemsError.message);
@@ -96,6 +78,141 @@ export async function loadExerciseType(supabase: Db, typeId: string) {
   return { type: data as ExerciseType, topic: { id: topic.id, title: topic.title, subjectId: topic.subject_id, subjectName: topic.subjects?.name ?? "" } };
 }
 
+export type PracticeSetView = {
+  set: PracticeSet;
+  items: PracticeItem[];
+  type: ExerciseType;
+  topic: { id: string; title: string; subjectId: string; subjectName: string };
+  /** Orden de creación dentro del tipo (la más antigua es la 1): el «N» de «Tanda N». */
+  number: number;
+};
+
+/** Una tanda con sus ejercicios, su tipo y tema, y su número; `null` si no existe (o no es tuya, por RLS). */
+export async function viewPractice(supabase: Db, setId: string): Promise<PracticeSetView | null> {
+  const { data: set, error } = await supabase.from("practice_sets").select("*").eq("id", setId).maybeSingle();
+  if (error) fail(error.message);
+  if (!set) return null;
+  const row = set as PracticeSet;
+  const [items, loaded, before] = await Promise.all([
+    supabase.from("practice_items").select("*").eq("set_id", setId).order("position"),
+    loadExerciseType(supabase, row.exercise_type_id),
+    supabase
+      .from("practice_sets")
+      .select("id", { count: "exact", head: true })
+      .eq("exercise_type_id", row.exercise_type_id)
+      .lte("created_at", row.created_at),
+  ]);
+  if (items.error) fail(items.error.message);
+  if (before.error) fail(before.error.message);
+  if (!loaded) return null;
+  return { set: row, items: (items.data ?? []) as PracticeItem[], ...loaded, number: Math.max(before.count ?? 1, 1) };
+}
+
+export type EditedPractice = {
+  id: string;
+  /** Título tras editar: el nuevo, el que tenía o «Tanda N». */
+  title: string;
+  typeId: string;
+  /** Ejercicios sin responder tras editar. */
+  pending: number;
+  outcome: EditOutcome["kind"];
+};
+
+/**
+ * Edita una tanda conservando las respuestas de lo que no cambia (spec 012, §2.3).
+ * Valida todo antes de escribir y escribe en este orden: ejercicios existentes, nuevos, borrados y, al final, la tanda.
+ * Lanza un Error con el mensaje si algo falla.
+ */
+export async function editPractice(supabase: Db, setId: string, input: PracticeEditInput): Promise<EditedPractice> {
+  if (input.titulo === undefined && input.ejercicios === undefined) fail("No hay nada que cambiar: manda titulo o ejercicios");
+
+  const { data: set, error } = await supabase
+    .from("practice_sets")
+    .select("id, exercise_type_id, mode, title, finished_at, created_at")
+    .eq("id", setId)
+    .maybeSingle();
+  if (error) fail(error.message);
+  if (!set) return fail("Tanda no encontrada");
+  const { data: rows, error: itemsError } = await supabase
+    .from("practice_items")
+    .select("id, question, options, correct_option, chosen_option, correct")
+    .eq("set_id", setId)
+    .order("position");
+  if (itemsError) fail(itemsError.message);
+  const existing = (rows ?? []) as ExistingItem[];
+  const wasFinished = Boolean(set.finished_at);
+
+  // Sin ejercicios nuevos solo se cambia el título: no se toca nada más.
+  let answers = existing.map((item) => item.correct);
+  let outcome: EditOutcome = { kind: wasFinished ? "terminada" : "abierta" } as EditOutcome;
+  const setFields: { title?: string; correct?: number | null; total?: number | null; finished_at?: null } = {};
+  if (input.titulo !== undefined) setFields.title = input.titulo;
+
+  if (input.ejercicios) {
+    const plan = planPracticeEdit(set.mode as PracticeMode, existing, input.ejercicios);
+    if ("error" in plan) fail(plan.error);
+    else {
+      for (const update of plan.updates) {
+        const { error: updateError } = await supabase.from("practice_items").update(update.fields).eq("id", update.id);
+        if (updateError) fail(updateError.message);
+      }
+      if (plan.inserts.length) {
+        const { error: insertError } = await supabase.from("practice_items").insert(plan.inserts.map((fields) => ({ set_id: setId, ...fields })));
+        if (insertError) fail(insertError.message);
+      }
+      if (plan.deletes.length) {
+        const { error: deleteError } = await supabase.from("practice_items").delete().in("id", plan.deletes);
+        if (deleteError) fail(deleteError.message);
+      }
+      answers = plan.answers;
+      outcome = editOutcome(plan.answers, wasFinished);
+      if (outcome.kind === "terminada") Object.assign(setFields, { correct: outcome.correct, total: outcome.total });
+      if (outcome.kind === "reabierta") Object.assign(setFields, { finished_at: null, correct: null, total: null });
+    }
+  }
+
+  if (Object.keys(setFields).length) {
+    const { error: setError } = await supabase.from("practice_sets").update(setFields).eq("id", setId);
+    if (setError) fail(setError.message);
+  }
+
+  // El estado del tipo solo se recalcula si esta es la última tanda terminada del tipo (DP-P7);
+  // si la tanda se reabre, el tipo no cambia.
+  if (outcome.kind === "terminada" && input.ejercicios) {
+    const { count, error: laterError } = await supabase
+      .from("practice_sets")
+      .select("id", { count: "exact", head: true })
+      .eq("exercise_type_id", set.exercise_type_id)
+      .neq("id", setId)
+      .gt("finished_at", set.finished_at);
+    if (laterError) fail(laterError.message);
+    if (!count) {
+      const { error: typeError } = await supabase
+        .from("exercise_types")
+        .update({ status: passed(outcome.correct, outcome.total) ? "dominado" : "practicando" })
+        .eq("id", set.exercise_type_id);
+      if (typeError) fail(typeError.message);
+    }
+  }
+
+  let title = input.titulo ?? set.title?.trim();
+  if (!title) {
+    const { count } = await supabase
+      .from("practice_sets")
+      .select("id", { count: "exact", head: true })
+      .eq("exercise_type_id", set.exercise_type_id)
+      .lte("created_at", set.created_at);
+    title = practiceSetTitle({ title: null }, Math.max(count ?? 1, 1));
+  }
+  return {
+    id: setId,
+    title,
+    typeId: set.exercise_type_id as string,
+    pending: answers.filter((answer) => answer === null).length,
+    outcome: outcome.kind,
+  };
+}
+
 /** Historial de tandas de un tipo, con lo fallado, para preparar la siguiente. */
 export async function practiceHistory(supabase: Db, typeId: string) {
   const { data: sets } = await supabase.from("practice_sets").select("*").eq("exercise_type_id", typeId).order("created_at");
@@ -104,9 +221,11 @@ export async function practiceHistory(supabase: Db, typeId: string) {
     ? await supabase.from("practice_items").select("*").in("set_id", list.map((s) => s.id)).order("position")
     : { data: [] };
   const rows = (items ?? []) as PracticeItem[];
-  return list.map((s) => {
+  return list.map((s, index) => {
     const own = rows.filter((i) => i.set_id === s.id);
     return {
+      id: s.id,
+      titulo: practiceSetTitle(s, index + 1),
       fecha: s.created_at.slice(0, 10),
       modalidad: s.mode,
       terminada: Boolean(s.finished_at),

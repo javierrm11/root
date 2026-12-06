@@ -9,11 +9,13 @@ import {
   EXAM_KINDS,
   EXERCISE_STATUS,
   FILE_KINDS,
+  GUIDE_METHODS,
   PRACTICE_MODES,
   STUDY_TASK_KINDS,
   keysOf,
   type ExerciseStatus,
   type FileStatus,
+  type GuideMethod,
   type PracticeMode,
 } from "@/lib/constants";
 import { coverFields, list, oneOf, optInt, optNumber, optText, text, uploadedFile } from "@/lib/form";
@@ -23,7 +25,9 @@ import type { Db } from "@/lib/supabase/server";
 import { readFileText } from "./file-text";
 import { NEXT_FILE_STATUS, isReadable, passed } from "./logic";
 import { insertStudyTasks, rescheduleOverdueTasks, type StudyTaskInput } from "./plan";
-import { insertPractice, upsertExerciseTypes, type ExerciseTypeInput, type PracticeItemInput } from "./practice";
+import { editPractice, insertPractice, upsertExerciseTypes, type EditedPractice, type ExerciseTypeInput, type PracticeItemInput } from "./practice";
+import { GUIDE_SOURCE_REQUIRED, GuideSourceInput, PracticeTitleInput } from "./practice-input";
+import { PracticeEditInput } from "./practice-edit";
 import { SummaryInput } from "./summary-input";
 
 /** Siguiente posición al final de una lista ordenada. */
@@ -175,10 +179,24 @@ export async function addExerciseType(topicId: string, fd: FormData) {
   return "error" in result ? result : undefined;
 }
 
-export async function saveGuide(typeId: string, guide: string) {
+/**
+ * Guarda la guía de un tipo con su método (spec 012). Con `profesora` la fuente es obligatoria;
+ * con `claude` es opcional y sirve de motivo. Siempre escribe método y fuente: al sustituir la guía se sustituyen los dos.
+ */
+export async function saveGuide(typeId: string, guide: string, method: string, source?: string | null) {
   return mutate(({ supabase }) => {
     if (!guide.trim()) return invalid("La guía está vacía");
-    return supabase.from("exercise_types").update({ guide, guide_at: new Date().toISOString() }).eq("id", typeId);
+    if (!keysOf(GUIDE_METHODS).includes(method as GuideMethod)) return invalid("Método no válido");
+    const trimmed = source?.trim() || null;
+    if (trimmed) {
+      const parsed = GuideSourceInput.safeParse(trimmed);
+      if (!parsed.success) return invalid(parsed.error.issues[0]?.message ?? "Fuente no válida");
+    }
+    if (method === "profesora" && !trimmed) return invalid(GUIDE_SOURCE_REQUIRED);
+    return supabase
+      .from("exercise_types")
+      .update({ guide, guide_at: new Date().toISOString(), guide_method: method, guide_source: trimmed })
+      .eq("id", typeId);
   });
 }
 
@@ -221,13 +239,31 @@ export async function deleteExerciseType(typeId: string) {
 }
 
 /** Crea una tanda de práctica (la usa Claude por MCP). Devuelve su id. */
-export async function createPractice(typeId: string, mode: PracticeMode, items: PracticeItemInput[]) {
+export async function createPractice(typeId: string, mode: PracticeMode, items: PracticeItemInput[], title: string) {
   if (!keysOf(PRACTICE_MODES).includes(mode)) return { error: "Modalidad no válida" };
+  const parsed = PracticeTitleInput.safeParse(title);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   let id = "";
   const result = await mutate(async ({ supabase }) => {
-    id = await insertPractice(supabase, typeId, mode, items);
+    id = await insertPractice(supabase, typeId, mode, items, parsed.data);
   });
   return result ?? { id };
+}
+
+/**
+ * Cambia el título y/o los ejercicios de una tanda conservando las respuestas de lo que no cambia (la usa Claude por MCP).
+ * Devuelve lo que necesita el aviso.
+ */
+export async function updatePractice(setId: string, input: PracticeEditInput): Promise<{ error?: string } | { set: EditedPractice }> {
+  const parsed = PracticeEditInput.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Tanda no válida" };
+  let set = null as EditedPractice | null;
+  const result = await mutate(async ({ supabase }) => {
+    if (parsed.data.titulo === undefined && parsed.data.ejercicios === undefined)
+      return invalid("No hay nada que cambiar: manda titulo o ejercicios");
+    set = await editPractice(supabase, setId, parsed.data);
+  });
+  return result ?? { set: set! };
 }
 
 /** Guarda la respuesta de un ejercicio. No refresca para no cortar la tanda. */

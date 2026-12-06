@@ -14,7 +14,8 @@ import { formatShortDay } from "@/lib/dates";
 import { deleteRow } from "@/features/common/actions";
 import { deleteExerciseType, setExerciseStatus } from "@/features/estudios/actions";
 import { exerciseTypeMeta } from "@/features/estudios/components/exercise-types";
-import { PASS_RATIO, passed } from "@/features/estudios/logic";
+import { MethodBadge } from "@/features/estudios/components/method-badge";
+import { PASS_RATIO, passed, practiceSetTitle } from "@/features/estudios/logic";
 import { getExerciseTypeView } from "@/features/estudios/queries";
 import { StudyTracker } from "@/features/estudios/components/study-tracker";
 import { getSubjectTime } from "@/features/estudios/time-queries";
@@ -52,7 +53,10 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
   const guidePanel = (
     <article className="flex flex-col gap-5 rounded-[22px] bg-surface px-[18px] pt-[22px] pb-1.5">
       {type.guide ? (
-        <Markdown figures={figures}>{type.guide}</Markdown>
+        <>
+          <MethodBadge method={type.guide_method} source={type.guide_source} />
+          <Markdown figures={figures}>{type.guide}</Markdown>
+        </>
       ) : (
         <EmptyState icon="lightbulb" title="Sin guía todavía">
           Pídele a Claude un poco de teoría, los pasos para resolverlo y un ejemplo resuelto. La guardará aquí.
@@ -84,14 +88,17 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
     <section className="rounded-[22px] bg-surface px-[18px] pt-1.5 pb-3">
       <h2 className="sr-only">Tandas</h2>
       {sets.length ? (
-        sets.map((s) => {
+        sets.map((s, i) => {
           const result = s.finished_at && s.total ? `${s.correct}/${s.total}` : null;
           const tone = result ? (passed(s.correct ?? 0, s.total ?? 0) ? "tone-gym" : "tone-work") : "tone-mut";
           return (
             <div key={s.id} className="flex items-center gap-1 border-b border-line">
-              <Link href={`/estudios/practica/${s.id}`} prefetch className="flex min-h-[60px] min-w-0 flex-1 items-center justify-between gap-3">
-                <span className="text-[15px] font-semibold text-fg">
-                  {PRACTICE_MODES[s.mode].label} · {formatShortDay(s.created_at.slice(0, 10))}
+              <Link href={`/estudios/practica/${s.id}`} prefetch className="flex min-h-[60px] min-w-0 flex-1 items-center justify-between gap-3 py-2">
+                <span className="min-w-0">
+                  <span className="block text-[15px] font-semibold text-fg">{practiceSetTitle(s, sets.length - i)}</span>
+                  <span className="block text-[13px] text-muted">
+                    {PRACTICE_MODES[s.mode].label} · {formatShortDay(s.created_at.slice(0, 10))}
+                  </span>
                 </span>
                 <span className={cn("text-xs font-extrabold whitespace-nowrap text-[var(--c)]", tone)}>
                   {result ?? (s.progress ? `Sin terminar · ${s.progress.done} de ${s.progress.total}` : "Terminada")}

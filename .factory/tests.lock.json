@@ -1,0 +1,15 @@
+{
+  "spec": "012",
+  "commit": "c405bd9524cd486ad004f99157fc407feb77e155",
+  "globs": [
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/__tests__/**",
+    "**/tests/**",
+    "**/e2e/**",
+    "**/vitest.config.*",
+    "**/vitest.workspace.*",
+    "**/playwright.config.*"
+  ],
+  "fecha": "2026-12-06T22:38:46.477Z"
+}

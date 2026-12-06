@@ -21,6 +21,7 @@ import type {
   GoalMetric,
   NotificationKind,
   ExerciseStatus,
+  GuideMethod,
   PracticeMode,
   StudyTaskKind,
   SetKind,
@@ -306,6 +307,10 @@ export type ExerciseType = Owned & {
   examples: string | null;
   guide: string | null;
   guide_at: string | null;
+  /** Spec 012: de quién es el método de la guía; las guías antiguas no lo tienen. */
+  guide_method: GuideMethod | null;
+  /** Spec 012: archivo y página de donde sale el método (o el motivo, con «claude»). */
+  guide_source: string | null;
   status: ExerciseStatus;
   position: number;
 };
@@ -313,6 +318,8 @@ export type ExerciseType = Owned & {
 export type PracticeSet = Owned & {
   exercise_type_id: string;
   mode: PracticeMode;
+  /** Spec 012: título que pone Claude; las tandas antiguas no lo tienen. */
+  title: string | null;
   correct: number | null;
   total: number | null;
   finished_at: string | null;
