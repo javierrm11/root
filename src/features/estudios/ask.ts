@@ -74,8 +74,17 @@ export const ASK_FIELDS: Record<AskKind, AskField[]> = {
     FIGURES_FIELD,
     select("fuentes", "Qué leer", "todo", { todo: "Teoría y boletines", teoria: "Solo la teoría" }),
   ],
-  // STUB (spec 012): T2 pone aquí los campos «cambio» y «figuras».
-  edit_practice: [],
+  // Spec 012: pedir cambios a una tanda que ya existe.
+  edit_practice: [
+    select("cambio", "Qué quieres cambiar", "texto", {
+      texto: "Lo que escriba abajo",
+      facil: "Hacerla más fácil",
+      dificil: "Hacerla más difícil",
+      errores: "Revisar y corregir errores",
+      nuevos: "Cambiar los que he fallado por otros nuevos",
+    }),
+    FIGURES_FIELD,
+  ],
 };
 
 export type AskValues = Record<string, string>;
@@ -135,6 +144,20 @@ const SUMMARY_SOURCES = {
 const summaryFigures = (topicId?: string) =>
   `Si una figura ayuda (esquema, gráfica, tabla…), ponla: recórtala de los PDF del tema con ver_pagina y guardar_figura_recorte, o dibújala con guardar_figura_dibujo, en los dos casos con topic_id ${topicId}, y pega el texto que te devuelva.`;
 
+// Spec 012: frases del método de la profesora y de editar una tanda (literales: los tests las comprueban tal cual).
+const TYPES_METHOD =
+  "Lee la teoría del tema y la guía docente de la asignatura con asignatura y leer_archivo, y agrupa los ejercicios como los agrupa la profesora, sin inventar los grupos.";
+const GUIDE_METHOD =
+  "Basa los pasos en el método que explica la profesora en la teoría y en la guía docente, con sus nombres, su notación y sus pasos, sin inventar nada. Guárdalo con metodo «profesora» y en fuente el archivo y la página de donde sale. Si la profesora no explica un método para este tipo, resuélvelo a tu manera y guárdalo con metodo «claude».";
+const PRACTICE_METHOD = "Resuelve los ejercicios con el método de la guía de este tipo y ponle un titulo corto que distinga la tanda.";
+const EDIT_CHANGE = {
+  texto: "Haz los cambios que te pido abajo.",
+  facil: "Hazla más fácil.",
+  dificil: "Hazla más difícil.",
+  errores: "Revisa todos los ejercicios y corrige los errores.",
+  nuevos: "Cambia por otros nuevos los ejercicios que he fallado y deja los demás como están.",
+};
+
 const FIGURES =
   " Si hay alguna figura (grafo, árbol, gráfica, esquema…), ponla: recórtala del boletín con ver_pagina y guardar_figura_recorte, o dibújala con guardar_figura_dibujo, y pega el texto que te devuelva.";
 
@@ -146,11 +169,11 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
   const figures = v.figuras === "si" ? FIGURES : "";
   const base: Record<AskKind, () => string> = {
     types: () =>
-      `Con root: lee los boletines ${topic} (topic_id ${c.topicId}) con leer_archivo y dime cuántos tipos de ejercicio hay y cuáles (con los números de ejercicio de cada uno).${v.ejercicios ? ` Mira sobre todo: ${v.ejercicios}.` : ""} Después guárdalos con guardar_tipos_ejercicio.`,
+      `Con root: lee los boletines ${topic} (topic_id ${c.topicId}) con leer_archivo y dime cuántos tipos de ejercicio hay y cuáles (con los números de ejercicio de cada uno). ${TYPES_METHOD}${v.ejercicios ? ` Mira sobre todo: ${v.ejercicios}.` : ""} Después guárdalos con guardar_tipos_ejercicio.`,
     guide: () =>
-      `Con root: explícame cómo resolver los ejercicios de tipo «${c.typeName}» ${topic} (exercise_type_id ${c.typeId}). Lee la teoría y el boletín con leer_archivo. ${LEVEL[v.nivel as keyof typeof LEVEL]} Pon ${plural(Number(v.ejemplos), "ejemplo resuelto", "ejemplos resueltos")}. Guárdalo con guardar_guia.${figures}`,
+      `Con root: explícame cómo resolver los ejercicios de tipo «${c.typeName}» ${topic} (exercise_type_id ${c.typeId}). Lee la teoría y el boletín con leer_archivo. ${GUIDE_METHOD} ${LEVEL[v.nivel as keyof typeof LEVEL]} Pon ${plural(Number(v.ejemplos), "ejemplo resuelto", "ejemplos resueltos")}. Guárdalo con guardar_guia.${figures}`,
     practice: () =>
-      `Con root: hazme una tanda de ${plural(Number(v.cantidad), "ejercicio")} ${v.modalidad === "test" ? "tipo test" : "de desarrollo"}, ${DIFFICULTY[v.dificultad as keyof typeof DIFFICULTY]}, del tipo «${c.typeName}» ${topic} (exercise_type_id ${c.typeId}), con pista y solución paso a paso.${v.fallos === "si" ? " Mira antes resultados_practica para centrarte en lo que he fallado." : ""} Guárdala con crear_practica.${figures}`,
+      `Con root: hazme una tanda de ${plural(Number(v.cantidad), "ejercicio")} ${v.modalidad === "test" ? "tipo test" : "de desarrollo"}, ${DIFFICULTY[v.dificultad as keyof typeof DIFFICULTY]}, del tipo «${c.typeName}» ${topic} (exercise_type_id ${c.typeId}), con pista y solución paso a paso.${v.fallos === "si" ? " Mira antes resultados_practica para centrarte en lo que he fallado." : ""} ${PRACTICE_METHOD} Guárdala con crear_practica.${figures}`,
     plan: () =>
       `Con root: mira mis asignaturas, temas, dominio, tipos de ejercicio y exámenes, y la guía docente de cada una si está en sus archivos generales (herramienta asignatura y leer_archivo) (y ver_calendario para ver lo que ya tengo, y tiempo_estudio para ver cuánto he estudiado), y hazme un plan día a día hasta cada examen, sin horas${v.desde ? `, empezando el ${formatShortDay(v.desde)} (${v.desde})` : ""}. Cada día: qué tema estudiar, qué ejercicios del boletín hacer y qué repasar, con un simulacro antes de cada examen y días de repaso al final.${REST[v.descanso as keyof typeof REST]}${LOAD[v.carga as keyof typeof LOAD]} Guárdalo con crear_plan_estudio.`,
     subject: () => `Con root: sobre mi asignatura ${c.subject} (subject_id ${c.subjectId}). Mírala con la herramienta asignatura.`,
@@ -171,20 +194,17 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
       ]
         .filter(Boolean)
         .join(" "),
-    // STUB (spec 012): T2 monta el mensaje.
-    edit_practice: () => {
-      throw new Error("no implementado");
-    },
+    edit_practice: () =>
+      `Con root: cambia la tanda «${c.setTitle}» (practice_set_id ${c.setId}) del tipo «${c.typeName}» del tema «${c.topic}» de ${c.subject} (exercise_type_id ${c.typeId}). Mírala antes con ver_practica. ${EDIT_CHANGE[v.cambio as keyof typeof EDIT_CHANGE]} Edítala con editar_practica mandando la lista completa: conserva el id de los ejercicios que no cambian para que no pierda mis respuestas. No cambies la modalidad. Mantén el método de la guía del tipo.${figures}`,
   };
   const more = extra.trim().slice(0, MAX_EXTRA);
   return more ? `${base[kind]()} ${kind === "subject" ? "Lo que necesito:" : "Además:"} ${more}` : base[kind]();
 }
 
-/** STUB (spec 012, T2): si hace falta texto libre para abrir Claude (la asignatura siempre; editar una tanda con «Lo que escriba abajo»). */
+/** Si hace falta texto libre para abrir Claude: la asignatura siempre y editar una tanda con «Lo que escriba abajo». */
 export function needsExtra(kind: AskKind, values: AskValues = {}): boolean {
-  void kind;
-  void values;
-  throw new Error("no implementado");
+  if (kind === "subject") return true;
+  return kind === "edit_practice" && cleanValues(kind, values).cambio === "texto";
 }
 
 /** Resumen corto de una petición guardada: «Test · 10 · Difícil · lo de la pila». */
