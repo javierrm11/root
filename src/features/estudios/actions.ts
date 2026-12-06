@@ -25,8 +25,9 @@ import type { Db } from "@/lib/supabase/server";
 import { readFileText } from "./file-text";
 import { NEXT_FILE_STATUS, isReadable, passed } from "./logic";
 import { insertStudyTasks, rescheduleOverdueTasks, type StudyTaskInput } from "./plan";
-import { insertPractice, upsertExerciseTypes, type ExerciseTypeInput, type PracticeItemInput } from "./practice";
+import { editPractice, insertPractice, upsertExerciseTypes, type EditedPractice, type ExerciseTypeInput, type PracticeItemInput } from "./practice";
 import { GUIDE_SOURCE_REQUIRED, GuideSourceInput, PracticeTitleInput } from "./practice-input";
+import { PracticeEditInput } from "./practice-edit";
 import { SummaryInput } from "./summary-input";
 
 /** Siguiente posición al final de una lista ordenada. */
@@ -247,6 +248,22 @@ export async function createPractice(typeId: string, mode: PracticeMode, items: 
     id = await insertPractice(supabase, typeId, mode, items, parsed.data);
   });
   return result ?? { id };
+}
+
+/**
+ * Cambia el título y/o los ejercicios de una tanda conservando las respuestas de lo que no cambia (la usa Claude por MCP).
+ * Devuelve lo que necesita el aviso.
+ */
+export async function updatePractice(setId: string, input: PracticeEditInput): Promise<{ error?: string } | { set: EditedPractice }> {
+  const parsed = PracticeEditInput.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Tanda no válida" };
+  let set = null as EditedPractice | null;
+  const result = await mutate(async ({ supabase }) => {
+    if (parsed.data.titulo === undefined && parsed.data.ejercicios === undefined)
+      return invalid("No hay nada que cambiar: manda titulo o ejercicios");
+    set = await editPractice(supabase, setId, parsed.data);
+  });
+  return result ?? { set: set! };
 }
 
 /** Guarda la respuesta de un ejercicio. No refresca para no cortar la tanda. */

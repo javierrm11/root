@@ -24,13 +24,15 @@ import {
   saveTopicSummary,
   setMastery,
   toggleStudyTask,
+  updatePractice,
 } from "@/features/estudios/actions";
 import { StudyTaskInput } from "@/features/estudios/plan";
 import { CropInput, DescriptionInput, SvgInput, figureIds, figureMarkdown } from "@/features/estudios/figure-input";
 import { saveCrop, saveDrawing, viewPage } from "@/features/estudios/figures";
 import { fileTextForClaude } from "@/features/estudios/file-text";
-import { ExerciseTypeInput, PracticeItemInput, loadExerciseType, practiceHistory } from "@/features/estudios/practice";
-import { startAdvice } from "@/features/estudios/logic";
+import { ExerciseTypeInput, PracticeItemInput, loadExerciseType, practiceHistory, viewPractice } from "@/features/estudios/practice";
+import { PracticeEditInput } from "@/features/estudios/practice-edit";
+import { practiceSetTitle, startAdvice } from "@/features/estudios/logic";
 import { loadTopicSummary } from "@/features/estudios/summary";
 import { SummaryInput } from "@/features/estudios/summary-input";
 import { getExamsView, getStudyPlan, getSubjectDetail, getSubjectsOverview } from "@/features/estudios/queries";
@@ -349,6 +351,70 @@ export const MCP_TOOLS: ToolDef[] = [
         url: `/estudios/practica/${result.id}`,
       });
       return { ...result, mensaje: "Tanda creada: aparece en la app, en el tipo de ejercicio, y le ha llegado un aviso." };
+    },
+  }),
+  tool({
+    name: "ver_practica",
+    description:
+      "Una tanda de práctica tal como está: título, modalidad, tipo, tema, si está terminada, aciertos y cada ejercicio con su id, enunciado, pista, solución, " +
+      "opciones y correcta (test) o resultado (desarrollo), y lo que marcó el usuario. Los id sirven para editar_practica. Léela antes de editarla. Solo lectura.",
+    input: z.object({ practice_set_id: id }),
+    run: async ({ practice_set_id }) => {
+      const { supabase } = await requireUser();
+      const view = await viewPractice(supabase, practice_set_id);
+      if (!view) return { error: "Tanda no encontrada" };
+      const { set, items, type, topic, number } = view;
+      return {
+        id: set.id,
+        titulo: practiceSetTitle(set, number),
+        modalidad: set.mode,
+        tipo: type.name,
+        exercise_type_id: type.id,
+        tema: topic.title,
+        asignatura: topic.subjectName,
+        terminada: Boolean(set.finished_at),
+        aciertos: items.filter((i) => i.correct === true).length,
+        total: items.length,
+        sin_responder: items.filter((i) => i.correct === null).length,
+        ejercicios: items.map((i) => ({
+          id: i.id,
+          enunciado: i.question,
+          pista: i.hint,
+          solucion: i.solution,
+          respondido: i.correct !== null,
+          acerto: i.correct,
+          ...(set.mode === "test"
+            ? { opciones: i.options ?? [], correcta: i.correct_option, marcada: i.chosen_option }
+            : { resultado: i.answer }),
+        })),
+      };
+    },
+  }),
+  tool({
+    name: "editar_practica",
+    description:
+      "Cambia el título y/o los ejercicios de una tanda ya creada y avisa al móvil. Manda la lista completa de ejercicios (la de ver_practica con tus cambios): " +
+      "conserva el id de los que no cambian, copiando tal cual su enunciado y sus opciones, para que no pierdan las respuestas del usuario; sin id, el ejercicio es nuevo; " +
+      "lo que falte en la lista se borra; si cambias el enunciado o las opciones, se borra su respuesta. La modalidad no se cambia. " +
+      "Sin titulo ni ejercicios no hace nada. Si el usuario tiene respuestas, la tanda terminada se reabre si queda algo sin responder.",
+    input: z.object({ practice_set_id: id, ...PracticeEditInput.shape }),
+    run: async ({ practice_set_id, titulo, ejercicios }) => {
+      const result = await updatePractice(practice_set_id, { titulo, ejercicios });
+      if (!("set" in result)) return { error: result.error ?? "Algo ha fallado" };
+      const { set } = result;
+      const { supabase } = await requireUser();
+      await notify(supabase, {
+        kind: "claude",
+        title: `Claude ha cambiado la tanda «${set.title}»`,
+        body: set.pending > 0 ? `Sin responder: ${plural(set.pending, "ejercicio")}.` : "No queda nada sin responder.",
+        url: `/estudios/practica/${set.id}`,
+      });
+      return {
+        mensaje: "Tanda cambiada y avisado al móvil.",
+        terminada: set.outcome === "terminada",
+        reabierta: set.outcome === "reabierta",
+        sin_responder: set.pending,
+      };
     },
   }),
   tool({

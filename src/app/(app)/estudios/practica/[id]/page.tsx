@@ -89,7 +89,12 @@ async function PracticeView({ id }: { id: string }) {
   return (
     <>
       <StudyTracker subjectId={topic.subjectId} topicId={topic.id} todaySeconds={time.today} timerRunning={Boolean(time.timer)} />
-      <PageHeader title={practiceSetTitle(set, number)} eyebrow={`${PRACTICE_MODES[set.mode].label} · ${type.name}`} back={{ href: typeHref, label: "Tipo de ejercicio" }} />
+      <PageHeader
+        title={practiceSetTitle(set, number)}
+        eyebrow={`${PRACTICE_MODES[set.mode].label} · ${type.name}`}
+        back={{ href: typeHref, label: "Tipo de ejercicio" }}
+        actions={<AskClaude kind="edit_practice" context={{ ...ctx, setId: set.id, setTitle: practiceSetTitle(set, number) }} label="Pedir cambios a Claude" />}
+      />
       {live.length ? (
         <PracticeLive setId={set.id} mode={set.mode} items={live} finished={Boolean(set.finished_at)} outcome={outcome} />
       ) : (
