@@ -236,6 +236,16 @@ export const CALENDAR_AREAS = catalog({
 export type StudyTaskKind = keyof typeof STUDY_TASK_KINDS;
 export type CalendarArea = keyof typeof CALENDAR_AREAS;
 
+// ─── Currículum (spec 013) ──────────────────────────────────────────
+/** Tipo de cada recomendación de Claude sobre el CV. Es un `check` de Postgres, no un enum. */
+export const RESUME_ADVICE_KINDS = catalog({
+  mejora: { label: "Mejorar el CV", tone: "acc" },
+  oferta: { label: "Adaptar a una oferta", tone: "work" },
+  aprender: { label: "Qué aprender o hacer", tone: "study" },
+});
+
+export type ResumeAdviceKind = keyof typeof RESUME_ADVICE_KINDS;
+
 export type PhotoAngle = keyof typeof PHOTO_ANGLES;
 export type SetKind = keyof typeof SET_KINDS;
 export type GoalMetric = keyof typeof GOAL_METRICS;
