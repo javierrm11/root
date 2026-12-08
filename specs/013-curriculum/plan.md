@@ -1,6 +1,6 @@
 # Plan 013 — Currículum con recomendaciones de Claude
 
-> Estado: pendiente de aprobación · Spec: `spec.md` (aprobada) · Rama: `feat/013-curriculum`
+> Estado: aprobado · Spec: `spec.md` (aprobada) · Rama: `feat/013-curriculum`
 
 Decisiones que respeta:
 - **DP-1 a DP-6 de la spec**, todas decididas. Este plan no las reabre. T5 las registra como **D-038** en `docs/decisiones.md` (un PDF por usuario que se sustituye; recomendaciones de 3 tipos guardadas y borrables; Claude ve formación y proyectos sin clientes ni dinero).
@@ -152,12 +152,12 @@ No reabren ninguna DP de la spec.
 
 | # | Pregunta | Opciones | Recomendación (confianza) | Decisión |
 |---|----------|----------|---------------------------|----------|
-| DP-P1 | ¿Dónde va lo común del PDF? | (a) exportar `pdfText` en `file-text.ts` y `previewPdfPage` en `figures.ts`; (b) módulo nuevo `lib/pdf.ts`, moviendo `registerFonts`, `toPng` y `FIGURE_FONT` | (a): cambio mínimo y sin mover la fuente de las figuras; Currículum ya importa `AskClaude` de Estudios (media) | |
-| DP-P2 | ¿Cuándo se saca el texto del CV? | (a) en `saveResume`, antes de guardar, que además comprueba que es un PDF de verdad; (b) con `after()`, como `study_files` | (a): un CV es corto, rechaza lo que no abre y los tests ven el texto al momento (media-alta) | |
-| DP-P3 | ¿Dónde se escriben la oferta y el objetivo? | (a) en el cuadro de texto libre de `AskClaude`, con etiqueta y tope propios; (b) campos nuevos de tipo área de texto en `ASK_FIELDS` | (a): reutiliza `needsExtra` y el `Textarea`; dos líneas en `ask-claude.tsx`. (b) obliga a otro tipo de campo y a quitar el recorte de 300 letras de `cleanValues` (media) | |
-| DP-P4 | `guardar_consejo_curriculum` sin CV subido | (a) error `NO_RESUME`; (b) guardarla igual | (a): una recomendación sin CV no tiene a qué referirse, y es coherente con `ver_curriculum` (media) | |
-| DP-P5 | «De un CV anterior» si se ha borrado el CV | (a) todas marcadas; (b) ninguna | (a): el CV del que salieron ya no está (media) | |
-| DP-P6 | Icono y sitio en el menú | (a) `FileUser`, tono `work`, antes de «Ajustes»; (b) otro | (a) (baja; es cosmético) | |
+| DP-P1 | ¿Dónde va lo común del PDF? | (a) exportar `pdfText` en `file-text.ts` y `previewPdfPage` en `figures.ts`; (b) módulo nuevo `lib/pdf.ts`, moviendo `registerFonts`, `toPng` y `FIGURE_FONT` | (a): cambio mínimo y sin mover la fuente de las figuras; Currículum ya importa `AskClaude` de Estudios (media) | (a), aprobada con el plan (2026-12-08) |
+| DP-P2 | ¿Cuándo se saca el texto del CV? | (a) en `saveResume`, antes de guardar, que además comprueba que es un PDF de verdad; (b) con `after()`, como `study_files` | (a): un CV es corto, rechaza lo que no abre y los tests ven el texto al momento (media-alta) | (a), aprobada con el plan (2026-12-08) |
+| DP-P3 | ¿Dónde se escriben la oferta y el objetivo? | (a) en el cuadro de texto libre de `AskClaude`, con etiqueta y tope propios; (b) campos nuevos de tipo área de texto en `ASK_FIELDS` | (a): reutiliza `needsExtra` y el `Textarea`; dos líneas en `ask-claude.tsx`. (b) obliga a otro tipo de campo y a quitar el recorte de 300 letras de `cleanValues` (media) | (a), aprobada con el plan (2026-12-08) |
+| DP-P4 | `guardar_consejo_curriculum` sin CV subido | (a) error `NO_RESUME`; (b) guardarla igual | (a): una recomendación sin CV no tiene a qué referirse, y es coherente con `ver_curriculum` (media) | (a), aprobada con el plan (2026-12-08) |
+| DP-P5 | «De un CV anterior» si se ha borrado el CV | (a) todas marcadas; (b) ninguna | (a): el CV del que salieron ya no está (media) | (a), aprobada con el plan (2026-12-08) |
+| DP-P6 | Icono y sitio en el menú | (a) `FileUser`, tono `work`, antes de «Ajustes»; (b) otro | (a) (baja; es cosmético) | (a), aprobada con el plan (2026-12-08) |
 
 ## Riesgos de implementación
 - **Choque con `uploadedFile`:** solo comprueba `{userId}/`. Sin exigir `/curriculum/`, cambiar o borrar el CV podría borrar un archivo de Estudios. → `resumeUploadError` lo exige y hay test.
