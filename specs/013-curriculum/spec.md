@@ -1,6 +1,6 @@
 # Spec 013 — Currículum con recomendaciones de Claude
 
-> Estado: pendiente de aprobar · Fecha: 2026-12-08 · Backlog: #16 · Rama: `feat/013-curriculum`
+> Estado: aprobada por el usuario (2026-12-08) · Fecha: 2026-12-08 · Backlog: #16 · Rama: `feat/013-curriculum`
 
 ## 1. Resumen
 Una pantalla **«Currículum»** en el menú de Brote donde cada usuario sube su CV en PDF, lo ve y lo descarga, y le pide a Claude tres cosas: **mejorarlo**, **adaptarlo a una oferta** y **qué aprender o hacer** para su objetivo. Claude lee el CV por MCP y guarda sus recomendaciones en la app. Es para el dueño y su pareja, cada uno con sus datos.
@@ -82,6 +82,6 @@ Importancia 6/10 · Esfuerzo 6/10 · Prioridad 6,0.
 | DP-1 | Formato | Subir el PDF · Elegida por el usuario (2026-12-08) |
 | DP-2 | Recomendaciones | Mejorar, adaptar a una oferta y qué aprender · Elegida por el usuario |
 | DP-3 | Dónde | Pantalla propia en el menú · Elegida por el usuario |
-| DP-4 | ¿Un CV o varios? | Uno, que se sustituye · Recomendada, pendiente |
-| DP-5 | ¿Se guardan todas las recomendaciones? | Sí, y se pueden borrar · Recomendada, pendiente |
-| DP-6 | ¿Claude ve proyectos y formación de la app? | Sí, sin clientes ni dinero · Recomendada, pendiente |
+| DP-4 | ¿Un CV o varios? | Uno, que se sustituye · Aprobada con la spec |
+| DP-5 | ¿Se guardan todas las recomendaciones? | Sí, y se pueden borrar · Aprobada con la spec |
+| DP-6 | ¿Claude ve proyectos y formación de la app? | Sí, sin clientes ni dinero · Aprobada con la spec |
