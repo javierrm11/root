@@ -11,13 +11,14 @@ import { Sheet } from "@/components/ui/sheet";
 import type { ClaudeRequest } from "@/lib/types";
 import { deleteRow } from "@/features/common/actions";
 import {
-  MAX_EXTRA,
   buildPrompt,
   claudeUrl,
   cleanValues,
   describeRequest,
   deviceOf,
+  extraLabel,
   isSavedKind,
+  maxExtra,
   needsExtra,
   visibleFields,
   type AskContext,
@@ -128,8 +129,8 @@ export function AskClaude({
             </Field>
           );
         })}
-        <Field label={needsExtra(kind, values) ? "Qué necesitas" : "Algo más (opcional)"}>
-          <Textarea value={extra} maxLength={MAX_EXTRA} onChange={(e) => setExtra(e.target.value)} placeholder="Escríbelo con tus palabras" />
+        <Field label={extraLabel(kind, values)}>
+          <Textarea value={extra} maxLength={maxExtra(kind)}onChange={(e) => setExtra(e.target.value)} placeholder="Escríbelo con tus palabras" />
         </Field>
 
         <details>
