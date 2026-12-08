@@ -25,6 +25,13 @@ async function pdfPages(bytes: Uint8Array) {
   return text.map((page) => page.replace(/[ \t]+\n/g, "\n").trim());
 }
 
+/** Texto de un PDF con una marca por página, o null si no tiene texto. Lanza si no es un PDF. */
+export async function pdfText(bytes: Uint8Array) {
+  const pages = await pdfPages(bytes);
+  if (!pages.some(Boolean)) return null;
+  return pages.map((p, i) => `${pageMark(i + 1)}\n${p}`).join("\n\n");
+}
+
 /**
  * Lee un archivo de Storage y guarda su texto en la fila. Devuelve el texto,
  * o null si no es un PDF o no tiene texto.
@@ -35,9 +42,8 @@ export async function readFileText(supabase: Db, file: FileRef) {
   if (!blob) return null;
   const bytes = new Uint8Array(await blob.arrayBuffer());
 
-  const pages = await pdfPages(bytes);
-  if (!pages.some(Boolean)) return null;
-  const text = pages.map((p, i) => `${pageMark(i + 1)}\n${p}`).join("\n\n");
+  const text = await pdfText(bytes);
+  if (!text) return null;
 
   await supabase
     .from("study_files")

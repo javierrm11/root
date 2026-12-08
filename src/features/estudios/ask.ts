@@ -181,7 +181,7 @@ const FIGURES =
 
 // Spec 013: frases del currículum (literales: los tests las comprueban tal cual).
 const CV_READ = "Lee mi CV con ver_curriculum; si tiene poco texto, o para ver el diseño, mira sus páginas con ver_pagina_curriculum.";
-const NO_INVENT = "No inventes experiencia, títulos ni cifras que no estén en mi CV o en la app: si te falta un dato, pregúntamelo.";
+export const NO_INVENT = "No inventes experiencia, títulos ni cifras que no estén en mi CV o en la app: si te falta un dato, pregúntamelo.";
 const TERM = { "3m": "3 meses", "6m": "6 meses", "1a": "1 año" };
 /** Peticiones en las que el texto libre ya va dentro del mensaje (no se añade al final). */
 const EXTRA_INSIDE: AskKind[] = ["cv_offer", "cv_learn"];
