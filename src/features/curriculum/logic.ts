@@ -7,7 +7,9 @@ import { NOT_PDF, RESUME_FOLDER } from "./input";
  * se borra su archivo, y no puede ser uno de otro módulo.
  */
 export function resumeUploadError(file: UploadedFile | null, userId: string): string | null {
-  if (!file || !file.path.startsWith(`${userId}/${RESUME_FOLDER}/`)) return "Elige un archivo";
+  const folder = `${userId}/${RESUME_FOLDER}/`;
+  // Detrás de la carpeta, solo lo que genera la subida: un «%2e%2e» se convertiría en «..» al descargar.
+  if (!file || !file.path.startsWith(folder) || !/^[\w.-]+$/.test(file.path.slice(folder.length))) return "Elige un archivo";
   if (file.mime !== "application/pdf" || !file.name.toLowerCase().endsWith(".pdf")) return NOT_PDF;
   return null;
 }

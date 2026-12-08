@@ -25,9 +25,14 @@ const currentResume = (supabase: Db) =>
 export async function saveResume(fd: FormData): Promise<ActionResult> {
   return mutate(async ({ supabase, userId }) => {
     const file = uploadedFile(fd, userId);
+    const previous = await currentResume(supabase);
+    // Lo que se rechaza se borra, salvo que sea el archivo del CV que ya está guardado.
+    const discard = async (path: string | undefined) => {
+      if (path !== previous?.file_path) await removeResumeFile(supabase, userId, path);
+    };
     const rejected = resumeUploadError(file, userId);
     if (!file || rejected) {
-      await removeResumeFile(supabase, userId, file?.path);
+      await discard(file?.path);
       return invalid(rejected ?? "Elige un archivo");
     }
 
@@ -35,19 +40,20 @@ export async function saveResume(fd: FormData): Promise<ActionResult> {
     // undefined = no se ha podido abrir; null = es un PDF sin texto, que sí vale.
     const content = bytes ? await pdfText(bytes).catch(() => undefined) : undefined;
     if (content === undefined) {
-      await removeResumeFile(supabase, userId, file.path);
+      await discard(file.path);
       return invalid(UNREADABLE_PDF);
     }
 
-    const previous = await currentResume(supabase);
     const result = await supabase
       .from("resumes")
       .upsert(
-        { file_path: file.path, file_name: file.name, content_md: content, uploaded_at: new Date().toISOString() },
+        // Postgres no admite el carácter nulo, que algún PDF trae en su texto.
+        { file_path: file.path, file_name: file.name, content_md: content?.replaceAll("\u0000", "") ?? null, uploaded_at: new Date().toISOString() },
         { onConflict: "user_id" },
       );
     // El anterior se borra después de guardar: si falla, sigue estando el CV de antes.
-    if (!result.error && previous?.file_path !== file.path) await removeResumeFile(supabase, userId, previous?.file_path);
+    if (result.error) await discard(file.path);
+    else if (previous?.file_path !== file.path) await removeResumeFile(supabase, userId, previous?.file_path);
     return result;
   });
 }
