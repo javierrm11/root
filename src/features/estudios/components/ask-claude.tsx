@@ -130,7 +130,7 @@ export function AskClaude({
           );
         })}
         <Field label={extraLabel(kind, values)}>
-          <Textarea value={extra} maxLength={maxExtra(kind)}onChange={(e) => setExtra(e.target.value)} placeholder="Escríbelo con tus palabras" />
+          <Textarea value={extra} maxLength={maxExtra(kind)} onChange={(e) => setExtra(e.target.value)} placeholder="Escríbelo con tus palabras" />
         </Field>
 
         <details>
