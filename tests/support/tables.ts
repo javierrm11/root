@@ -67,6 +67,9 @@ export const MINIMAL_ROWS: Record<string, RowFactory> = {
   // fase 7
   study_tasks: async () => ({ day: DAY, title: "Estudiar" }),
   notifications: async () => ({ kind: "claude", title: "Aviso" }),
+  // spec 013: currículum (resumes admite una sola fila por usuario)
+  resumes: async () => ({ file_path: `x/${uid()}.pdf`, file_name: "cv.pdf" }),
+  resume_advice: async () => ({ kind: "mejora", title: "Consejo", body: "Texto" }),
 };
 
 /** Tablas cuya clave no es `id` (y que no tienen `created_at`). */

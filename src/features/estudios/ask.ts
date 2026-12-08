@@ -4,7 +4,7 @@ import { z } from "zod";
 import { formatShortDay } from "@/lib/dates";
 import { plural } from "@/lib/format";
 
-export type AskKind = "types" | "guide" | "practice" | "plan" | "subject" | "summary" | "edit_practice";
+export type AskKind = "types" | "guide" | "practice" | "plan" | "subject" | "summary" | "edit_practice" | "cv_review" | "cv_offer" | "cv_learn";
 /** Dónde se pide: nombres e ids que van en el mensaje (no se guardan con la petición). */
 export type AskContext = {
   subject?: string;
@@ -29,6 +29,18 @@ export const SAVED_LIMIT = 10;
 /** Tope del texto libre: el enlace de Claude admite unas 14 000 letras en total. */
 export const MAX_EXTRA = 4000;
 export const MAX_MESSAGE = 14_000;
+/** Spec 013: tope de la oferta pegada. */
+export const MAX_OFFER = 10_000;
+
+// STUB de la spec 013 (paso de tests).
+export function maxExtra(kind: AskKind): number {
+  void kind;
+  throw new Error("no implementado");
+}
+export function extraLabel(kind: AskKind, values: AskValues = {}): string {
+  void [kind, values];
+  throw new Error("no implementado");
+}
 
 export type AskField = { name: string; label: string; default: string; onlyIf?: "hasSummary" } & (
   | { type: "select"; options: Array<{ value: string; label: string }> }
@@ -85,6 +97,10 @@ export const ASK_FIELDS: Record<AskKind, AskField[]> = {
     }),
     FIGURES_FIELD,
   ],
+  // STUB de la spec 013: faltan sus campos.
+  cv_review: [],
+  cv_offer: [],
+  cv_learn: [],
 };
 
 export type AskValues = Record<string, string>;
@@ -161,6 +177,10 @@ const EDIT_CHANGE = {
 const FIGURES =
   " Si hay alguna figura (grafo, árbol, gráfica, esquema…), ponla: recórtala del boletín con ver_pagina y guardar_figura_recorte, o dibújala con guardar_figura_dibujo, y pega el texto que te devuelva.";
 
+const pendingCv = (): string => {
+  throw new Error("no implementado");
+};
+
 /** El mensaje que se le manda a Claude. */
 export function buildPrompt(kind: AskKind, context: AskContext, values: AskValues = {}, extra = "") {
   const v = cleanValues(kind, values);
@@ -196,6 +216,10 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
         .join(" "),
     edit_practice: () =>
       `Con root: cambia la tanda «${c.setTitle}» (practice_set_id ${c.setId}) del tipo «${c.typeName}» del tema «${c.topic}» de ${c.subject} (exercise_type_id ${c.typeId}). Mírala antes con ver_practica. ${EDIT_CHANGE[v.cambio as keyof typeof EDIT_CHANGE]} Edítala con editar_practica mandando la lista completa: conserva el id de los ejercicios que no cambian para que no pierda mis respuestas. No cambies la modalidad. Mantén el método de la guía del tipo.${figures}`,
+    // STUB de la spec 013: faltan sus mensajes.
+    cv_review: pendingCv,
+    cv_offer: pendingCv,
+    cv_learn: pendingCv,
   };
   const more = extra.trim().slice(0, MAX_EXTRA);
   return more ? `${base[kind]()} ${kind === "subject" ? "Lo que necesito:" : "Además:"} ${more}` : base[kind]();
