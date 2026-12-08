@@ -9,6 +9,13 @@ export const IdeaScoresInput = z.object(
   ) as Record<IdeaCriterion, z.ZodNumber>,
 );
 
+/** Una idea nueva creada por Claude (MCP). Sin notas, los 7 criterios quedan en 5, como en la app. */
+export const IdeaInput = z.object({
+  titulo: z.string().trim().min(1).max(160).describe("La idea en una frase corta"),
+  descripcion: z.string().trim().max(20_000).optional().describe("Qué problema resuelve, para quién y cómo"),
+  notas: IdeaScoresInput.optional().describe("Nota del 1 al 10 en los 7 criterios; 10 es siempre lo mejor"),
+});
+
 export const IdeaReviewText = z.string().trim().min(1).max(20_000);
 
 /** Las notas guardadas (jsonb), o null si faltan o no son válidas. */

@@ -38,10 +38,10 @@ import { SummaryInput } from "@/features/estudios/summary-input";
 import { getExamsView, getStudyPlan, getSubjectDetail, getSubjectsOverview } from "@/features/estudios/queries";
 import { formatDuration } from "@/features/estudios/time";
 import { getStudyTime } from "@/features/estudios/time-queries";
-import { logHours, saveIdeaReview } from "@/features/proyectos/actions";
+import { logHours, saveIdeaReview, createIdea } from "@/features/proyectos/actions";
 import { formatScore, ideaScore } from "@/features/proyectos/logic";
-import { getFinances, getIdea, getProjectsOverview } from "@/features/proyectos/queries";
-import { IdeaReviewText, IdeaScoresInput, parseClaudeScores } from "@/features/proyectos/review";
+import { getFinances, getIdea, getProjectsOverview, getIdeas } from "@/features/proyectos/queries";
+import { IdeaReviewText, IdeaScoresInput, parseClaudeScores, IdeaInput } from "@/features/proyectos/review";
 import { replaceWindows, saveContentIdea } from "@/features/contenido/actions";
 import { getContentCalendar, getPipeline } from "@/features/contenido/queries";
 import { planForClaude } from "@/features/gym/logic";
@@ -594,6 +594,21 @@ export const MCP_TOOLS: ToolDef[] = [
         semanas: time.weeks.map((w) => ({ lunes: w.start, minutos: Math.round(w.seconds / 60) })),
       };
     },
+  }),
+  tool({
+    name: "ver_ideas",
+    description: "Las ideas de proyecto guardadas, con su id y su nota, de mejor a peor. Úsalo para encontrar una idea o no repetirla. Solo lectura.",
+    input: z.object({}),
+    run: async () =>
+      (await getIdeas()).map((i) => ({ id: i.id, titulo: i.title, nota: i.score, valorada: Boolean(i.claude_review), convertida_en_proyecto: Boolean(i.project_id) })),
+  }),
+  tool({
+    name: "crear_idea_proyecto",
+    description:
+      "Crea una idea de proyecto en Proyectos › Ideas (no en la bandeja) y devuelve su id. Si mandas notas (1–10 en los 7 criterios, 10 = lo mejor) quedan como las notas de la idea. " +
+      "Para añadirle tu análisis, usa después guardar_valoracion_idea con ese id.",
+    input: IdeaInput,
+    run: (args) => createIdea(args),
   }),
   tool({
     name: "ver_idea",

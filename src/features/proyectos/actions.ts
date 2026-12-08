@@ -17,7 +17,8 @@ import { todayISO } from "@/lib/dates";
 import { coverFields, list, oneOf, optInt, optNumber, optText, text, uploadedFile } from "@/lib/form";
 import { removeRowFile } from "@/lib/storage";
 import { NEXT_INVOICE_STATUS, reviewBasis } from "./logic";
-import { IdeaReviewText, IdeaScoresInput, parseClaudeScores } from "./review";
+import type { z } from "zod";
+import { IdeaInput, IdeaReviewText, IdeaScoresInput, parseClaudeScores } from "./review";
 
 // ─── Clientes ───────────────────────────────────────────────────────
 export async function saveClient(id: string | null, fd: FormData) {
@@ -106,6 +107,25 @@ export async function saveIdea(id: string | null, fd: FormData) {
     const scores = Object.fromEntries(IDEA_CRITERIA.map((c) => [c.key, Math.min(10, Math.max(1, optInt(fd, c.key) ?? 5))]));
     return upsert(supabase, "ideas", id, { title, description: optText(fd, "description"), ...scores });
   });
+}
+
+/** Crea una idea (la usa Claude por MCP). Devuelve su id, para poder valorarla después. */
+export async function createIdea(input: z.input<typeof IdeaInput>) {
+  let id = "";
+  const result = await mutate(async ({ supabase }) => {
+    const parsed = IdeaInput.safeParse(input);
+    if (!parsed.success) return invalid("La idea no es válida");
+    const { titulo, descripcion, notas } = parsed.data;
+    const scores = notas ?? Object.fromEntries(IDEA_CRITERIA.map((c) => [c.key, 5]));
+    const { data, error } = await supabase
+      .from("ideas")
+      .insert({ title: titulo, description: descripcion || null, ...scores })
+      .select("id")
+      .single();
+    if (error) return { error };
+    id = data.id;
+  });
+  return result ?? { id };
 }
 
 const IDEA_NOT_FOUND = "Idea no encontrada";
