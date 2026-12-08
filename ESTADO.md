@@ -15,7 +15,7 @@ Orden: 002 → 003 → 001 (D-008).
 | 010 | Temas de cada examen y dominio automático | hecha: en `main`, migración aplicada en producción; lint, tipos y unit en verde; integración y e2e sin ejecutar (D-020) | Probarlo en el iPhone: elegir temas en un examen y ver el dominio «auto» |
 | 011 | Resumen del tema escrito por Claude | hecha: en `main`; revisión y seguridad aprobadas; lint, tipos, unit y build en verde; integración y e2e sin ejecutar (D-020); **migración `20261207000000_resumen_tema.sql` pendiente de aplicar en Supabase** | Aplicar la migración, reconectar el conector en claude.ai y pedir un resumen de prueba |
 | 012 | Método de la profesora, títulos de tandas y tandas editables por Claude | hecha: en `main`; lint, tipos y unit en verde; integración y e2e sin ejecutar (D-020); **migración `20261208000000_metodo_guia_titulos_tandas.sql` pendiente de aplicar en Supabase** | Aplicar la migración, reconectar el conector en claude.ai y probar pidiendo una guía, una tanda y un cambio de tanda |
-| 013 | Currículum con recomendaciones de Claude | plan aprobado | `/factory:tests 013` |
+| 013 | Currículum con recomendaciones de Claude | tests bloqueados | `/factory:build 013` |
 
 ## Fixes
 
