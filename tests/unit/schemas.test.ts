@@ -37,9 +37,11 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
 
   // Spec 011 (CA-4) amplió este test de la spec 002 y la spec 012 (CA-18) lo amplía otra vez:
   // «Pedir cambios a Claude» (edit_practice) cita ver_practica y editar_practica.
-  it("CA-4 (spec 011) y CA-18 (spec 012): las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
+  // La spec 013 (CA-4) suma los tres mensajes del currículum y sus herramientas.
+  it("CA-4 (spec 011 y 013) y CA-18 (spec 012): las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
     const ctx = { subject: "Álgebra", topic: "Tema 1", topicId: "t", typeId: "x", typeName: "Tipo", setId: "s", setTitle: "Tanda" };
-    const prompts = (["plan", "types", "guide", "practice", "summary", "edit_practice"] as const).map((kind) => buildPrompt(kind, ctx)).join(" ");
+    const kinds = ["plan", "types", "guide", "practice", "summary", "edit_practice", "cv_review", "cv_offer", "cv_learn"] as const;
+    const prompts = kinds.map((kind) => buildPrompt(kind, ctx)).join(" ");
     const cited = new Set(prompts.match(/\b[a-z]+(?:_[a-z]+)+\b/g)?.filter((n) => !n.endsWith("_id")));
     const names = new Set(MCP_TOOLS.map((t) => t.name));
     expect([...cited].sort()).toEqual(
@@ -47,6 +49,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "crear_plan_estudio",
         "crear_practica",
         "editar_practica",
+        "guardar_consejo_curriculum",
         "guardar_figura_dibujo",
         "guardar_figura_recorte",
         "guardar_guia",
@@ -56,7 +59,9 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "resultados_practica",
         "tiempo_estudio",
         "ver_calendario",
+        "ver_curriculum",
         "ver_pagina",
+        "ver_pagina_curriculum",
         "ver_practica",
         "ver_resumen_tema",
       ],
@@ -223,5 +228,39 @@ describe("método de la profesora, títulos y edición de tandas (spec 012)", ()
     expect(input.safeParse({ practice_set_id: uuid, ejercicios: Array.from({ length: 16 }, () => item) }).success).toBe(false);
     expect(input.safeParse({ practice_set_id: uuid, titulo: "" }).success).toBe(false);
     expect(input.safeParse({ practice_set_id: uuid, titulo: "a".repeat(121) }).success).toBe(false);
+  });
+});
+
+// ─── Spec 013: currículum ───────────────────────────────────────
+describe("currículum (spec 013)", () => {
+  const NO_INVENT = "No inventes experiencia, títulos ni cifras que no estén en mi CV o en la app: si te falta un dato, pregúntamelo.";
+  const find = (name: string) => {
+    const tool = MCP_TOOLS.find((t) => t.name === name);
+    if (!tool) throw new Error(`No existe la herramienta ${name}`);
+    return tool;
+  };
+
+  it("CA-5: ver_curriculum no pide nada", () => {
+    expect(find("ver_curriculum").input.safeParse({}).success).toBe(true);
+  });
+
+  it("CA-6: ver_pagina_curriculum pide una página entera desde 1", () => {
+    const input = find("ver_pagina_curriculum").input;
+    for (const bad of [{}, { pagina: 0 }, { pagina: 1.5 }]) expect(input.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    expect(input.safeParse({ pagina: 1 }).success).toBe(true);
+  });
+
+  it("CA-7: guardar_consejo_curriculum valida el tipo y las longitudes", () => {
+    const input = find("guardar_consejo_curriculum").input;
+    const ok = { tipo: "mejora", titulo: "Título", texto: "## Texto" };
+    expect(input.safeParse(ok).success).toBe(true);
+    expect(input.safeParse({ ...ok, titulo: "a".repeat(120), texto: "a".repeat(30_000) }).success).toBe(true);
+    for (const bad of [{ tipo: "otro" }, { titulo: "   " }, { titulo: "a".repeat(121) }, { texto: "" }, { texto: "a".repeat(30_001) }]) {
+      expect(input.safeParse({ ...ok, ...bad }).success, JSON.stringify(bad).slice(0, 40)).toBe(false);
+    }
+  });
+
+  it("CA-4: las descripciones de leer y guardar piden no inventar", () => {
+    for (const name of ["ver_curriculum", "guardar_consejo_curriculum"]) expect(find(name).description, name).toContain(NO_INVENT);
   });
 });

@@ -25,6 +25,7 @@ import type {
   PracticeMode,
   StudyTaskKind,
   SetKind,
+  ResumeAdviceKind,
 } from "./constants";
 
 type Owned = { id: string; user_id: string; created_at: string };
@@ -389,3 +390,16 @@ export type AppNotification = Owned & {
   sent_at: string | null;
   read_at: string | null;
 };
+
+// ─── Currículum (spec 013) ──────────────────────────────────────────
+/** El CV en PDF del usuario: una sola fila, que se sustituye al subir otro. */
+export type Resume = Owned & {
+  file_path: string;
+  file_name: string;
+  /** Texto del PDF para Claude; la pantalla no lo lee. */
+  content_md: string | null;
+  uploaded_at: string;
+};
+
+/** Recomendación de Claude sobre el CV, en Markdown. */
+export type ResumeAdvice = Owned & { kind: ResumeAdviceKind; title: string; body: string };

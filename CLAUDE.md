@@ -109,6 +109,7 @@ src/app/
     objetivos, revision        se abren desde el avatar de Hoy (Brote)
     calendario                 calendario global (?mes=, ?dia=, ?area=)
     avisos                     la campana: avisos recibidos y programados
+    curriculum                 tu CV en PDF y las recomendaciones de Claude (menú de Brote)
   api/mcp/[secret]        servidor MCP para Claude (mcp-handler)
   api/cron/notificaciones avisos por push (vercel.json: ?momento=manana 07:00 UTC y ?momento=tarde 19:00 UTC)
     habitos, bandeja, ajustes  se abren desde el avatar de Hoy
@@ -208,7 +209,8 @@ la pantalla sale ya con datos.
   - `…_temas_examen_dominio_auto.sql`: `topics.mastery_manual` y `exams.topic_ids` (spec 010);
   - `…_resumen_tema.sql`: figuras colgadas de un tema (`study_figures.topic_id`, check de exactamente un dueño) y peticiones de resumen (`claude_requests.kind = 'summary'`) (spec 011).
   - `…_metodo_guia_titulos_tandas.sql`: título de cada tanda (`practice_sets.title`) y método de la guía (`exercise_types.guide_method` y `guide_source`) (spec 012).
-- Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos) y `{user_id}/education/…`. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
+  - `…_curriculum.sql`: CV (`resumes`, una fila por usuario) y recomendaciones de Claude (`resume_advice`) (spec 013).
+- Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos), `{user_id}/education/…` y `{user_id}/curriculum/` (el CV). Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - La tabla `flashcards` sigue en la base de datos pero sin uso: las flashcards se quitaron (spec 008, D-026).
 
 ## Estudios (cómo funciona)
@@ -327,6 +329,15 @@ la pantalla sale ya con datos.
   - El service worker (`public/sw.js`) muestra la notificación y abre la URL al tocarla.
   - En iPhone solo funciona con la PWA instalada.
 - `/api/*` está fuera del `proxy.ts`: cada ruta hace su propia autenticación.
+
+## Currículum (spec 013)
+
+- Pantalla `/curriculum`, en el menú de Brote (`MENU` de `nav-config.ts`). Un solo CV en PDF por usuario (`resumes`, archivo en `{user_id}/curriculum/`): al cambiarlo o borrarlo se borra el archivo anterior, y las recomendaciones se quedan.
+- `saveResume` saca el texto del PDF (`pdfText`, en `content_md`) y rechaza lo que no abre. `resumeUploadError` exige que la ruta esté en `curriculum/`, para no borrar archivos de Estudios.
+- Recomendaciones en `resume_advice` (`RESUME_ADVICE_KINDS`: `mejora`, `oferta`, `aprender`). Se borran con `deleteRow`. Salen como «De un CV anterior» si son anteriores al CV actual o ya no hay CV.
+- «Pedir a Claude» tiene `cv_review`, `cv_offer` (la oferta pegada, hasta 10 000 letras) y `cv_learn` (objetivo y plazo). No entran en «Usados antes» (`SAVED_KINDS`).
+- MCP: `ver_curriculum` (texto, formación, proyectos sin clientes ni dinero y títulos de recomendaciones anteriores), `ver_pagina_curriculum` (una página como imagen) y `guardar_consejo_curriculum` (avisa al móvil). Sin CV, error `NO_RESUME`. Los mensajes y las descripciones piden no inventar datos.
+- `pdfText` (`file-text.ts`) y `previewPdfPage` (`figures.ts`) son compartidos con Estudios.
 
 ## Decisiones tomadas con el usuario
 

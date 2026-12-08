@@ -37,6 +37,21 @@ function toPng(image: Image, area = { x: 0, y: 0, width: image.width, height: im
   return canvas.toBuffer("image/png");
 }
 
+/** Página de un PDF dibujada al ancho pedido; `image` es null si el PDF no llega a esa página. */
+async function renderPdfPage(bytes: Uint8Array, page: number, width: number) {
+  registerFonts();
+  const pdf = await getDocumentProxy(bytes);
+  if (page > pdf.numPages) return { pages: pdf.numPages, image: null };
+  const png = await renderPageAsImage(pdf, page, { canvasImport: () => import("@napi-rs/canvas"), width });
+  return { pages: pdf.numPages, image: await loadImage(Buffer.from(png)) };
+}
+
+/** Página de un PDF ya descargado, en PNG (base64) para que la vea Claude; `data` es null si no existe. */
+export async function previewPdfPage(bytes: Uint8Array, page: number) {
+  const { pages, image } = await renderPdfPage(bytes, page, PREVIEW_WIDTH);
+  return { pages, data: image && toPng(image, undefined, PREVIEW_WIDTH).toString("base64") };
+}
+
 /** Una página de un PDF (o la foto subida, que es su única página) como imagen. */
 async function loadPage(fileId: string, page: number, width: number) {
   const { supabase } = await requireUser();
@@ -52,11 +67,9 @@ async function loadPage(fileId: string, page: number, width: number) {
     if (page !== 1) throw new Error("Una imagen solo tiene la página 1");
     return { name: file.name as string, pages: 1, image: await loadImage(Buffer.from(bytes)) };
   }
-  registerFonts();
-  const pdf = await getDocumentProxy(bytes);
-  if (page > pdf.numPages) throw new Error(`El archivo tiene ${pdf.numPages} páginas`);
-  const png = await renderPageAsImage(pdf, page, { canvasImport: () => import("@napi-rs/canvas"), width });
-  return { name: file.name as string, pages: pdf.numPages, image: await loadImage(Buffer.from(png)) };
+  const { pages, image } = await renderPdfPage(bytes, page, width);
+  if (!image) throw new Error(`El archivo tiene ${pages} páginas`);
+  return { name: file.name as string, pages, image };
 }
 
 /** Lo que ve Claude antes de recortar. */
