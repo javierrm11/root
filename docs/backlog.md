@@ -19,4 +19,4 @@ Orden acordado: #2 → #3 → #1 (D-007, D-008).
 | 13 | Temas de cada examen (los cálculos usan solo esos temas) y dominio del tema automático (tipos, tandas, contenidos y boletines), con ajuste a mano | `specs/010-examenes-por-temas-y-dominio-auto` | hecha | Petición del usuario (2026-12-03): mejoras 1 y 7 de la revisión de Estudios |
 | 14 | Resumen del tema escrito por Claude (pestaña «Resumen», MCP `ver_resumen_tema` y `guardar_resumen_tema`, figuras del tema) | `specs/011-resumen-tema` | hecha | Petición del usuario (2026-12-05); decisiones delegadas |
 | 15 | Método de la profesora en guías (o «Método Claude»), título en cada tanda y tandas editables por Claude | `specs/012-metodo-profesora-titulos-editar-tandas` | hecha | Petición del usuario (2026-12-06) |
-| 16 | Currículum en PDF con recomendaciones de Claude (mejorar, adaptar a una oferta, qué aprender) | `specs/013-curriculum` | plan aprobado | Petición del usuario (2026-12-08) |
+| 16 | Currículum en PDF con recomendaciones de Claude (mejorar, adaptar a una oferta, qué aprender) | `specs/013-curriculum` | hecha | Petición del usuario (2026-12-08) |
