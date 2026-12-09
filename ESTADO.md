@@ -22,3 +22,4 @@ Orden: 002 → 003 → 001 (D-008).
 | Fix | Fase | Siguiente paso |
 |-----|------|----------------|
 | Brote cambia de color con la paleta (`specs/fixes/2026-12-01-brote-color-paleta.md`) | hecha: en `main`; lint, tipos y unit en verde en local; integración y e2e sin ejecutar (D-020) | Ver Brote en el iPhone con varias paletas (Bosque, Rosa y Ciruela) |
+| Repetir una tanda ya hecha (`specs/fixes/2026-12-09-repetir-tanda.md`) | hecha: en la rama `fix/repetir-tanda`; lint, tipos, unit y build en verde; integración sin ejecutar (D-020) | Probar «Repetir tanda» en el iPhone con una tanda terminada |

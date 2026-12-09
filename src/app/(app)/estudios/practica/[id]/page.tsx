@@ -1,10 +1,13 @@
 import { Suspense } from "react";
 import { screenCache } from "@/lib/cache";
 import { PageHeader } from "@/components/layout/page-header";
-import { ButtonLink } from "@/components/ui/button";
+import { ActionButton } from "@/components/ui/action-button";
+import { ButtonLink, buttonClass } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { Markdown } from "@/components/ui/markdown";
 import { Skeleton } from "@/components/ui/primitives";
 import { PRACTICE_MODES } from "@/lib/constants";
+import { repeatPractice } from "@/features/estudios/actions";
 import { practiceSetTitle } from "@/features/estudios/logic";
 import { PracticeLive, type LiveItem } from "@/features/estudios/components/practice-live";
 import { getPracticeView } from "@/features/estudios/queries";
@@ -52,9 +55,17 @@ async function PracticeView({ id }: { id: string }) {
     correct: i.correct,
   }));
 
+  // Sale en el resumen de una tanda terminada o con todo respondido (PracticeLive no pinta `outcome` antes).
+  const repeat = (
+    <ActionButton action={repeatPractice.bind(null, set.id)} className={buttonClass({ variant: "ghost" })}>
+      <Icon name="repeat" size={18} />
+      Repetir tanda
+    </ActionButton>
+  );
   const anotherSet = (
     <div className="flex flex-wrap gap-2">
       <AskClaude kind="practice" context={ctx} label="Pedir otra tanda a Claude" variant="primary" defaults={{ modalidad: set.mode }} saved={requests} />
+      {repeat}
     </div>
   );
   const outcome = {
@@ -72,6 +83,7 @@ async function PracticeView({ id }: { id: string }) {
           <ButtonLink href={typeHref} variant="ghost">
             Ver la guía
           </ButtonLink>
+          {repeat}
         </div>
       </>
     ),

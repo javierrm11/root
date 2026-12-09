@@ -10,6 +10,7 @@ import {
   passed,
   practiceSetTitle,
   priorityScore,
+  repeatedTitle,
   rescheduleOverdue,
   startAdvice,
   studyDaysNeeded,
@@ -310,6 +311,42 @@ describe("practiceSetTitle (CA-9)", () => {
     expect(practiceSetTitle({ title: null }, 3)).toBe("Tanda 3");
     expect(practiceSetTitle({ title: "  " }, 1)).toBe("Tanda 1");
     expect(practiceSetTitle({ title: "" }, 2)).toBe("Tanda 2");
+  });
+});
+
+describe("repeatedTitle (fix repetir-tanda, criterio 3)", () => {
+  const SUFFIX = " · otra vez";
+
+  it("criterio 3: «<título> · otra vez», con el título recortado", () => {
+    expect(repeatedTitle("Test de Kruskal 1", 3)).toBe("Test de Kruskal 1 · otra vez");
+    expect(repeatedTitle("  Test de Kruskal 1  ", 3)).toBe("Test de Kruskal 1 · otra vez");
+  });
+
+  it("criterio 3: sin título (nulo, vacío o en blanco), «Tanda N · otra vez»", () => {
+    expect(repeatedTitle(null, 3)).toBe("Tanda 3 · otra vez");
+    expect(repeatedTitle("", 1)).toBe("Tanda 1 · otra vez");
+    expect(repeatedTitle("   ", 2)).toBe("Tanda 2 · otra vez");
+  });
+
+  it("criterio 3: repetir una repetición añade otro «· otra vez»", () => {
+    expect(repeatedTitle("Test de Kruskal 1 · otra vez", 4)).toBe("Test de Kruskal 1 · otra vez · otra vez");
+  });
+
+  it("criterio 3: un título que ya llena el hueco se queda entero; uno más largo se recorta para no pasar de 120", () => {
+    const fits = "a".repeat(120 - SUFFIX.length);
+    expect(repeatedTitle(fits, 1)).toBe(fits + SUFFIX);
+
+    const long = "b".repeat(200);
+    const result = repeatedTitle(long, 1);
+    expect(result.length).toBeLessThanOrEqual(120);
+    expect(result.endsWith(SUFFIX)).toBe(true);
+    expect(result.startsWith("b".repeat(50))).toBe(true);
+
+    // Con varias palabras el total tampoco pasa de 120.
+    const words = repeatedTitle("palabra ".repeat(30), 1);
+    expect(words.length).toBeLessThanOrEqual(120);
+    expect(words.endsWith(SUFFIX)).toBe(true);
+    expect(words.startsWith("palabra")).toBe(true);
   });
 });
 

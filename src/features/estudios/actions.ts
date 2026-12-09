@@ -25,7 +25,7 @@ import type { Db } from "@/lib/supabase/server";
 import { readFileText } from "./file-text";
 import { NEXT_FILE_STATUS, isReadable, passed } from "./logic";
 import { insertStudyTasks, rescheduleOverdueTasks, type StudyTaskInput } from "./plan";
-import { editPractice, insertPractice, upsertExerciseTypes, type EditedPractice, type ExerciseTypeInput, type PracticeItemInput } from "./practice";
+import { duplicatePractice, editPractice, insertPractice, upsertExerciseTypes, type EditedPractice, type ExerciseTypeInput, type PracticeItemInput } from "./practice";
 import { GUIDE_SOURCE_REQUIRED, GuideSourceInput, PracticeTitleInput } from "./practice-input";
 import { PracticeEditInput } from "./practice-edit";
 import { SummaryInput } from "./summary-input";
@@ -276,6 +276,16 @@ export async function answerPracticeItem(itemId: string, chosenOption: number | 
         .eq("id", itemId),
     { refreshRoute: false },
   );
+}
+
+/** Repite una tanda: crea una copia sin respuestas y abre la copia. Si falla, devuelve `{ error }`. */
+export async function repeatPractice(setId: string) {
+  let id = "";
+  const result = await mutate(async ({ supabase }) => {
+    id = await duplicatePractice(supabase, setId);
+  });
+  if (result?.error) return result;
+  redirect(`/estudios/practica/${id}`);
 }
 
 /** Cierra la tanda: cuenta aciertos y, si llega al mínimo, da el tipo por dominado. */

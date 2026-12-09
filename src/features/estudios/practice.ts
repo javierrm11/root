@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { PracticeMode } from "@/lib/constants";
 import type { Db } from "@/lib/supabase/server";
 import type { ExerciseType, PracticeItem, PracticeSet } from "@/lib/types";
-import { passed, practiceSetTitle } from "./logic";
+import { passed, practiceSetTitle, repeatedTitle } from "./logic";
 import { checkItems, itemFields, type PracticeItemInput } from "./practice-input";
 import { editOutcome, planPracticeEdit, type EditOutcome, type ExistingItem, type PracticeEditInput } from "./practice-edit";
 
@@ -64,6 +64,51 @@ export async function insertPractice(supabase: Db, typeId: string, mode: Practic
   }
   await supabase.from("exercise_types").update({ status: "practicando" }).eq("id", typeId).eq("status", "pendiente");
   return set!.id as string;
+}
+
+/**
+ * Copia una tanda con sus ejercicios en el mismo orden y sin respuestas (fix repetir-tanda). Devuelve el id de la copia.
+ * La original no se toca y el estado del tipo tampoco. Lanza «Tanda no encontrada» si no existe o no es tuya (RLS).
+ */
+export async function duplicatePractice(supabase: Db, setId: string): Promise<string> {
+  const { data: set, error } = await supabase
+    .from("practice_sets")
+    .select("id, exercise_type_id, mode, title, created_at")
+    .eq("id", setId)
+    .maybeSingle();
+  if (error) fail(error.message);
+  if (!set) return fail("Tanda no encontrada");
+  const [items, before] = await Promise.all([
+    supabase
+      .from("practice_items")
+      .select("question, options, correct_option, answer, hint, solution, position")
+      .eq("set_id", setId)
+      .order("position"),
+    supabase
+      .from("practice_sets")
+      .select("id", { count: "exact", head: true })
+      .eq("exercise_type_id", set.exercise_type_id)
+      .lte("created_at", set.created_at),
+  ]);
+  if (items.error) fail(items.error.message);
+  if (before.error) fail(before.error.message);
+
+  const title = repeatedTitle(set.title, Math.max(before.count ?? 1, 1));
+  const { data: copy, error: copyError } = await supabase
+    .from("practice_sets")
+    .insert({ exercise_type_id: set.exercise_type_id, mode: set.mode, title })
+    .select("id")
+    .single();
+  if (copyError) fail(copyError.message);
+  const rows = items.data ?? [];
+  if (rows.length) {
+    const { error: itemsError } = await supabase.from("practice_items").insert(rows.map((row) => ({ ...row, set_id: copy!.id })));
+    if (itemsError) {
+      await supabase.from("practice_sets").delete().eq("id", copy!.id);
+      fail(itemsError.message);
+    }
+  }
+  return copy!.id as string;
 }
 
 /** Tipo de ejercicio con su tema y asignatura (para los prompts y las cabeceras). */

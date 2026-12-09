@@ -1,0 +1,15 @@
+{
+  "spec": "fix-repetir-tanda",
+  "commit": "1f630b50a9c3de28b748b13efc48e129deaea63a",
+  "globs": [
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/__tests__/**",
+    "**/tests/**",
+    "**/e2e/**",
+    "**/vitest.config.*",
+    "**/vitest.workspace.*",
+    "**/playwright.config.*"
+  ],
+  "fecha": "2026-12-09T12:05:58.522Z"
+}
