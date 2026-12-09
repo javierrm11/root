@@ -70,11 +70,13 @@ export function practiceSetTitle(set: { title: string | null }, number: number):
   return set.title?.trim() || `Tanda ${number}`;
 }
 
-/** STUB (fix repetir-tanda): «<título> · otra vez» (título recortado, 120 letras como máximo) o «Tanda N · otra vez». */
+const REPEAT_SUFFIX = " · otra vez";
+const MAX_TITLE = 120;
+
+/** Título de la copia de una tanda: «<título> · otra vez» (120 letras como máximo) o «Tanda N · otra vez». */
 export function repeatedTitle(title: string | null, number: number): string {
-  void title;
-  void number;
-  throw new Error("no implementado");
+  const base = practiceSetTitle({ title }, number);
+  return base.slice(0, MAX_TITLE - REPEAT_SUFFIX.length).trimEnd() + REPEAT_SUFFIX;
 }
 
 export type GuideMethodInfo = { label: string; tone: Tone; note: string | null; source: string | null };
