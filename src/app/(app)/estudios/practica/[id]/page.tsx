@@ -55,7 +55,7 @@ async function PracticeView({ id }: { id: string }) {
     correct: i.correct,
   }));
 
-  // Solo sale en el resultado de una tanda terminada (PracticeLive no pinta `outcome` antes).
+  // Sale en el resumen de una tanda terminada o con todo respondido (PracticeLive no pinta `outcome` antes).
   const repeat = (
     <ActionButton action={repeatPractice.bind(null, set.id)} className={buttonClass({ variant: "ghost" })}>
       <Icon name="repeat" size={18} />
