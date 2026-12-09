@@ -70,6 +70,13 @@ export function practiceSetTitle(set: { title: string | null }, number: number):
   return set.title?.trim() || `Tanda ${number}`;
 }
 
+/** STUB (fix repetir-tanda): «<título> · otra vez» (título recortado, 120 letras como máximo) o «Tanda N · otra vez». */
+export function repeatedTitle(title: string | null, number: number): string {
+  void title;
+  void number;
+  throw new Error("no implementado");
+}
+
 export type GuideMethodInfo = { label: string; tone: Tone; note: string | null; source: string | null };
 
 /** Chip, nota y fuente que se enseñan sobre la guía; `null` si la guía no tiene método. */

@@ -278,6 +278,12 @@ export async function answerPracticeItem(itemId: string, chosenOption: number | 
   );
 }
 
+/** STUB (fix repetir-tanda): repite una tanda terminada; devuelve `{ error }` o el id de la copia. */
+export async function repeatPractice(setId: string): Promise<{ error?: string; id?: string }> {
+  void setId;
+  throw new Error("no implementado");
+}
+
 /** Cierra la tanda: cuenta aciertos y, si llega al mínimo, da el tipo por dominado. */
 export async function finishPractice(setId: string) {
   return mutate(

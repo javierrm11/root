@@ -66,6 +66,13 @@ export async function insertPractice(supabase: Db, typeId: string, mode: Practic
   return set!.id as string;
 }
 
+/** STUB (fix repetir-tanda): copia una tanda con sus ejercicios sin responder y devuelve el id de la copia. */
+export async function duplicatePractice(supabase: Db, setId: string): Promise<string> {
+  void supabase;
+  void setId;
+  throw new Error("no implementado");
+}
+
 /** Tipo de ejercicio con su tema y asignatura (para los prompts y las cabeceras). */
 export async function loadExerciseType(supabase: Db, typeId: string) {
   const { data } = await supabase
