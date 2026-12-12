@@ -13,6 +13,7 @@ import { addContent, addStudyFile, cycleFileStatus, deleteStudyFile, deleteTopic
 import { MAX_MASTERY, masteryBreakdownLabel, type MasteryBreakdown } from "../logic";
 import type { StudyFileMeta, TopicDetail } from "../queries";
 import { ExerciseTypes } from "./exercise-types";
+import { TopicFormulas } from "./formulas";
 import { formatDuration } from "../time";
 import { StartTimerButton } from "./time";
 import { AskClaude } from "./ask-claude";
@@ -191,7 +192,7 @@ function TopicSummary({
   );
 }
 
-/** Un tema: dominio y, en pestañas, sus archivos, tipos de ejercicio, contenidos y resumen. */
+/** Un tema: dominio y, en pestañas, sus archivos, tipos de ejercicio, contenidos, resumen y fórmulas. */
 export function TopicPanel({
   topic,
   subjectId,
@@ -214,8 +215,8 @@ export function TopicPanel({
   requests: ClaudeRequest[];
   /** Figuras citadas en los resúmenes (id → URL firmada). */
   figures: Record<string, string>;
-  /** Apartado que se abre al entrar (el enlace del aviso abre el resumen); si no, «Tipos». */
-  defaultTab?: "resumen";
+  /** Apartado que se abre al entrar (el enlace del aviso abre el resumen o las fórmulas); si no, «Tipos». */
+  defaultTab?: "resumen" | "formulas";
 }) {
   const types = <ExerciseTypes topic={topic} subjectName={subjectName} requests={requests} />;
   const files = (
@@ -271,6 +272,7 @@ export function TopicPanel({
             { id: "tipos", label: "Tipos", panel: types },
             { id: "contenidos", label: "Contenidos", panel: contents },
             { id: "resumen", label: "Resumen", panel: <TopicSummary topic={topic} subjectName={subjectName} figures={figures} requests={requests} /> },
+            { id: "formulas", label: "Fórmulas", panel: <TopicFormulas topic={topic} subjectName={subjectName} /> },
           ]}
           defaultId={defaultTab ?? "tipos"}
         />

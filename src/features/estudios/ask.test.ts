@@ -412,3 +412,122 @@ describe("currículum: mensajes (spec 013, CA-4)", () => {
     }
   });
 });
+
+// ─── Spec 014: fórmulas del tema ────────────────────────────────
+
+describe("fórmulas del tema: mensaje (spec 014, CA-1, CA-2)", () => {
+  const formulas = { subject: "Grafos", topic: "Árboles", topicId: "T" };
+  const SOURCES_ALL = "Lee la teoría y los boletines del tema con leer_archivo.";
+  const SOURCES_THEORY = "Lee solo la teoría del tema con leer_archivo.";
+  const AMOUNT_NORMAL = "Las importantes del tema, sin las que son un caso trivial de otra.";
+  const AMOUNT_KEY = "Solo las que hay que saberse de memoria para el examen.";
+  const AMOUNT_ALL = "Todas las que aparecen en el tema.";
+  const EACH =
+    "De cada una: un titulo corto, la formula en LaTeX sin los $ y una explicacion breve (una o dos frases: qué es cada símbolo y cuándo se usa).";
+  const message = (sources: string, amount: string, more = "") =>
+    "Con root: hazme la lista de fórmulas del tema «Árboles» de Grafos (topic_id T). " +
+    "Mira antes con ver_formulas_tema las que ya hay y no repitas ninguna. " +
+    `${sources} ${amount} ${EACH} ` +
+    "Usa solo fórmulas que estén en la teoría o en los boletines: no inventes ninguna. " +
+    `Guárdalas con guardar_formulas_tema.${more}`;
+
+  it("CA-1: con lo de siempre, empieza por «Con root:», nombra el tema y las dos herramientas, y lee teoría y boletines", () => {
+    const text = buildPrompt("formulas", formulas);
+    expect(text.startsWith("Con root:")).toBe(true);
+    for (const part of ["topic_id T", "ver_formulas_tema", "guardar_formulas_tema", SOURCES_ALL, AMOUNT_NORMAL, "no inventes ninguna"]) {
+      expect(text).toContain(part);
+    }
+    expect(text).not.toContain("undefined");
+  });
+
+  it("CA-1: el mensaje por defecto es exactamente el de la spec, con las frases en su orden", () => {
+    expect(buildPrompt("formulas", formulas)).toBe(message(SOURCES_ALL, AMOUNT_NORMAL));
+  });
+
+  it("CA-1: los campos del contexto de otro tipo de petición no se cuelan", () => {
+    const text = buildPrompt("formulas", { ...formulas, typeName: "Kruskal", typeId: "X", hasSummary: true });
+    expect(text).toBe(message(SOURCES_ALL, AMOUNT_NORMAL));
+  });
+
+  it("CA-2: «solo las clave», «solo la teoría» y el texto libre como «Además:»", () => {
+    const text = buildPrompt("formulas", formulas, { cantidad: "clave", fuentes: "teoria" }, "solo probabilidad");
+    expect(text).toContain(AMOUNT_KEY);
+    expect(text).toContain(SOURCES_THEORY);
+    expect(text).toContain("Además: solo probabilidad");
+    expect(text).not.toContain(AMOUNT_NORMAL);
+    expect(text).not.toContain(SOURCES_ALL);
+    expect(text).toBe(message(SOURCES_THEORY, AMOUNT_KEY, " Además: solo probabilidad"));
+  });
+
+  it("CA-2: «todas las del tema»", () => {
+    const text = buildPrompt("formulas", formulas, { cantidad: "todas" });
+    expect(text).toContain(AMOUNT_ALL);
+    expect(text).not.toContain(AMOUNT_NORMAL);
+    expect(text).not.toContain(AMOUNT_KEY);
+    expect(text).not.toContain("Además:");
+  });
+
+  it("CA-2: un valor que no vale pasa a lo de siempre y nunca sale «undefined»", () => {
+    const text = buildPrompt("formulas", formulas, { cantidad: "xx", fuentes: "yy" });
+    expect(text).toBe(message(SOURCES_ALL, AMOUNT_NORMAL));
+    expect(text).not.toContain("undefined");
+  });
+
+  it("CA-2: el texto libre pasa por el tope de siempre", () => {
+    const long = buildPrompt("formulas", formulas, {}, "a".repeat(50_000));
+    expect(long.length).toBeLessThan(MAX_EXTRA + 2000);
+    expect(long.length).toBeLessThan(MAX_MESSAGE);
+  });
+});
+
+describe("fórmulas del tema: campos y «Usados antes» (spec 014, CA-2)", () => {
+  it("CA-2: «Cuántas» y «Qué leer», con sus opciones en orden y lo de siempre por defecto", () => {
+    expect(ASK_FIELDS.formulas.map((f) => f.label)).toEqual(["Cuántas", "Qué leer"]);
+    const [cantidad, fuentes] = ASK_FIELDS.formulas;
+    expect(cantidad).toMatchObject({ type: "select", name: "cantidad", default: "normal" });
+    expect(cantidad.type === "select" && cantidad.options.map((o) => o.value)).toEqual(["clave", "normal", "todas"]);
+    expect(fuentes).toMatchObject({ type: "select", name: "fuentes", default: "todo" });
+    expect(fuentes.type === "select" && fuentes.options.map((o) => o.value)).toEqual(["todo", "teoria"]);
+  });
+
+  it("CA-2: las etiquetas de las opciones", () => {
+    const labels = (name: string) => {
+      const field = ASK_FIELDS.formulas.find((f) => f.name === name)!;
+      return field.type === "select" ? field.options.map((o) => o.label) : [];
+    };
+    expect(labels("cantidad")).toEqual(["Solo las clave", "Las importantes", "Todas las del tema"]);
+    expect(labels("fuentes")).toEqual(["Teoría y boletines", "Solo la teoría"]);
+  });
+
+  it("CA-2: cleanValues cambia lo que no vale por lo de siempre y descarta lo que sobra", () => {
+    expect(cleanValues("formulas", { cantidad: "xx" })).toEqual({ cantidad: "normal", fuentes: "todo" });
+    expect(cleanValues("formulas", { cantidad: "clave", fuentes: "teoria", otra: "x" })).toEqual({ cantidad: "clave", fuentes: "teoria" });
+    expect(cleanValues("formulas", {})).toEqual({ cantidad: "normal", fuentes: "todo" });
+  });
+
+  it("CA-2: los dos campos se ven siempre (no dependen del contexto)", () => {
+    expect(visibleFields("formulas", { topic: "Árboles", topicId: "T" }).map((f) => f.name)).toEqual(["cantidad", "fuentes"]);
+    expect(visibleFields("formulas", { topic: "Árboles", topicId: "T", hasSummary: true }).map((f) => f.name)).toEqual(["cantidad", "fuentes"]);
+  });
+
+  it("CA-2: no entra en «Usados antes»", () => {
+    expect(isSavedKind("formulas")).toBe(false);
+    expect([...SAVED_KINDS]).toEqual(["types", "guide", "practice", "summary"]);
+    expect(SaveRequestInput.safeParse({ kind: "formulas", options: {}, extra: "" }).success).toBe(false);
+  });
+
+  it("CA-2: no hace falta texto libre para abrir Claude y la etiqueta del cuadro es la de siempre", () => {
+    expect(needsExtra("formulas", {})).toBe(false);
+    expect(needsExtra("formulas", { cantidad: "clave" })).toBe(false);
+    expect(extraLabel("formulas")).toBe("Algo más (opcional)");
+    expect(maxExtra("formulas")).toBe(MAX_EXTRA);
+  });
+
+  it("CA-2: describeRequest da un resumen legible, sin «NaN» ni «undefined» (el campo «cantidad» de las tandas cuenta ejercicios)", () => {
+    for (const cantidad of ["clave", "normal", "todas"]) {
+      const text = describeRequest("formulas", { cantidad, fuentes: "teoria" }, "solo probabilidad");
+      expect(text, cantidad).not.toMatch(/NaN|undefined/);
+      expect(text, cantidad).toContain("solo probabilidad");
+    }
+  });
+});

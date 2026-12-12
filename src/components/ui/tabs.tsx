@@ -11,13 +11,13 @@ const LIST = {
   /** Pastillas para elegir un elemento de una lista (los temas). */
   chips: "gap-2 pt-0.5",
   /** Pestañas subrayadas (apartados dentro de una tarjeta). */
-  underline: "gap-4 border-b border-line md:gap-5",
+  underline: "gap-3 border-b border-line md:gap-5",
 };
 
 const TAB = {
-  segmented: (on: boolean) => cn("flex-[1_0_auto] rounded-[14px] px-4 font-extrabold", on ? "tinted tone-acc" : "text-muted"),
-  chips: (on: boolean) => cn("max-w-[220px] shrink-0 truncate rounded-full border-[1.5px] px-[18px] font-bold", on ? "border-fg bg-fg text-bg" : "border-line bg-surface text-fg"),
-  underline: (on: boolean) => cn("-mb-px shrink-0 border-b-[3px] font-extrabold", on ? "border-accent text-fg" : "border-transparent text-muted"),
+  segmented: (on: boolean) => cn("flex-[1_0_auto] rounded-[14px] px-4 text-sm font-extrabold", on ? "tinted tone-acc" : "text-muted"),
+  chips: (on: boolean) => cn("max-w-[220px] shrink-0 truncate rounded-full border-[1.5px] px-[18px] text-sm font-bold", on ? "border-fg bg-fg text-bg" : "border-line bg-surface text-fg"),
+  underline: (on: boolean) => cn("-mb-px shrink-0 border-b-[3px] text-[13px] font-extrabold md:text-sm", on ? "border-accent text-fg" : "border-transparent text-muted"),
 };
 
 /**
@@ -52,8 +52,12 @@ export function Tabs({
             role="tab"
             aria-selected={item.id === current}
             aria-controls={`${base}-panel-${item.id}`}
-            onClick={() => setSelected(item.id)}
-            className={cn("min-h-11 text-sm whitespace-nowrap", TAB[variant](item.id === current))}
+            onClick={(event) => {
+              setSelected(item.id);
+              // Si la barra se desplaza (no caben todas), la pestaña elegida se centra; sin mover la página en vertical.
+              if (variant === "underline") event.currentTarget.scrollIntoView({ inline: "center", block: "nearest" });
+            }}
+            className={cn("min-h-11 whitespace-nowrap", TAB[variant](item.id === current))}
           >
             {item.label}
           </button>

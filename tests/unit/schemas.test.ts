@@ -38,9 +38,10 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
   // Spec 011 (CA-4) amplió este test de la spec 002 y la spec 012 (CA-18) lo amplía otra vez:
   // «Pedir cambios a Claude» (edit_practice) cita ver_practica y editar_practica.
   // La spec 013 (CA-4) suma los tres mensajes del currículum y sus herramientas.
-  it("CA-4 (spec 011 y 013) y CA-18 (spec 012): las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
+  // La spec 014 (CA-4) suma el mensaje de las fórmulas del tema (ver_formulas_tema y guardar_formulas_tema).
+  it("CA-4 (spec 011, 013 y 014) y CA-18 (spec 012): las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
     const ctx = { subject: "Álgebra", topic: "Tema 1", topicId: "t", typeId: "x", typeName: "Tipo", setId: "s", setTitle: "Tanda" };
-    const kinds = ["plan", "types", "guide", "practice", "summary", "edit_practice", "cv_review", "cv_offer", "cv_learn"] as const;
+    const kinds = ["plan", "types", "guide", "practice", "summary", "edit_practice", "cv_review", "cv_offer", "cv_learn", "formulas"] as const;
     const prompts = kinds.map((kind) => buildPrompt(kind, ctx)).join(" ");
     const cited = new Set(prompts.match(/\b[a-z]+(?:_[a-z]+)+\b/g)?.filter((n) => !n.endsWith("_id")));
     const names = new Set(MCP_TOOLS.map((t) => t.name));
@@ -52,6 +53,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "guardar_consejo_curriculum",
         "guardar_figura_dibujo",
         "guardar_figura_recorte",
+        "guardar_formulas_tema",
         "guardar_guia",
         "guardar_resumen_tema",
         "guardar_tipos_ejercicio",
@@ -60,6 +62,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "tiempo_estudio",
         "ver_calendario",
         "ver_curriculum",
+        "ver_formulas_tema",
         "ver_pagina",
         "ver_pagina_curriculum",
         "ver_practica",
@@ -262,5 +265,68 @@ describe("currículum (spec 013)", () => {
 
   it("CA-4: las descripciones de leer y guardar piden no inventar", () => {
     for (const name of ["ver_curriculum", "guardar_consejo_curriculum"]) expect(find(name).description, name).toContain(NO_INVENT);
+  });
+});
+
+// ─── Spec 014: fórmulas del tema ────────────────────────────────
+describe("fórmulas del tema (spec 014)", () => {
+  const uuid = "0b8e7a0e-3f1c-4d8e-9a55-0b6a1f2c3d4e";
+  const other = "7c1d2f3a-5b6c-4d7e-8f90-a1b2c3d4e5f6";
+  const find = (name: string) => {
+    const tool = MCP_TOOLS.find((t) => t.name === name);
+    if (!tool) throw new Error(`No existe la herramienta ${name}`);
+    return tool;
+  };
+  const formula = (n: number) => ({ titulo: `Fórmula ${n}`, formula: `x^${n}` });
+  const many = (n: number) => Array.from({ length: n }, (_, i) => formula(i));
+
+  it("CA-4: guardar_formulas_tema rechaza 0 fórmulas y 61, y acepta 1 y 60", () => {
+    const input = find("guardar_formulas_tema").input;
+    expect(input.safeParse({ topic_id: uuid, formulas: [] }).success).toBe(false);
+    expect(input.safeParse({ topic_id: uuid, formulas: many(61) }).success).toBe(false);
+    expect(input.safeParse({ topic_id: uuid, formulas: many(1) }).success).toBe(true);
+    expect(input.safeParse({ topic_id: uuid, formulas: many(60) }).success).toBe(true);
+    expect(input.safeParse({ topic_id: uuid }).success).toBe(false);
+  });
+
+  it("CA-4: guardar_formulas_tema rechaza un topic_id que no es uuid y una id que no es uuid", () => {
+    const input = find("guardar_formulas_tema").input;
+    expect(input.safeParse({ topic_id: "123", formulas: many(1) }).success).toBe(false);
+    expect(input.safeParse({ topic_id: uuid, formulas: [{ ...formula(1), id: "123" }] }).success).toBe(false);
+    expect(input.safeParse({ topic_id: uuid, formulas: [{ ...formula(1), id: other }] }).success).toBe(true);
+  });
+
+  it("CA-4: guardar_formulas_tema aplica las mismas reglas de longitud que la hoja", () => {
+    const input = find("guardar_formulas_tema").input;
+    const with_ = (fields: Record<string, unknown>) => input.safeParse({ topic_id: uuid, formulas: [{ ...formula(1), ...fields }] }).success;
+    expect(with_({ titulo: "" })).toBe(false);
+    expect(with_({ titulo: "a".repeat(121) })).toBe(false);
+    expect(with_({ titulo: "a".repeat(120) })).toBe(true);
+    expect(with_({ formula: "" })).toBe(false);
+    expect(with_({ formula: "x".repeat(2001) })).toBe(false);
+    expect(with_({ formula: "x".repeat(2000) })).toBe(true);
+    expect(with_({ explicacion: "a".repeat(601) })).toBe(false);
+    expect(with_({ explicacion: "a".repeat(600) })).toBe(true);
+    expect(with_({ explicacion: undefined })).toBe(true);
+  });
+
+  it("CA-4: ver_formulas_tema pide un topic_id uuid", () => {
+    const input = find("ver_formulas_tema").input;
+    expect(input.safeParse({ topic_id: "123" }).success).toBe(false);
+    expect(input.safeParse({}).success).toBe(false);
+    expect(input.safeParse({ topic_id: uuid }).success).toBe(true);
+  });
+
+  it("CA-4: las descripciones piden leer antes ver_formulas_tema, LaTeX sin $ y no inventar", () => {
+    const save = find("guardar_formulas_tema").description;
+    expect(save).toContain("ver_formulas_tema");
+    expect(save).toMatch(/sin (los )?\$/);
+    expect(save).toMatch(/invent/i);
+    expect(find("ver_formulas_tema").description.trim()).not.toBe("");
+  });
+
+  it("CA-4: asignatura y resumen_de_hoy no cambian: no llevan las fórmulas", () => {
+    expect(find("asignatura").description).not.toMatch(/f[óo]rmulas/i);
+    expect(find("resumen_de_hoy").description).not.toMatch(/f[óo]rmulas/i);
   });
 });

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { formatShortDay } from "@/lib/dates";
 import { plural } from "@/lib/format";
 
-export type AskKind = "types" | "guide" | "practice" | "plan" | "subject" | "summary" | "edit_practice" | "cv_review" | "cv_offer" | "cv_learn";
+export type AskKind = "types" | "guide" | "practice" | "plan" | "subject" | "summary" | "edit_practice" | "formulas" | "cv_review" | "cv_offer" | "cv_learn";
 /** Dónde se pide: nombres e ids que van en el mensaje (no se guardan con la petición). */
 export type AskContext = {
   subject?: string;
@@ -99,6 +99,11 @@ export const ASK_FIELDS: Record<AskKind, AskField[]> = {
     }),
     FIGURES_FIELD,
   ],
+  // Spec 014: fórmulas del tema.
+  formulas: [
+    select("cantidad", "Cuántas", "normal", { clave: "Solo las clave", normal: "Las importantes", todas: "Todas las del tema" }),
+    select("fuentes", "Qué leer", "todo", { todo: "Teoría y boletines", teoria: "Solo la teoría" }),
+  ],
   // Spec 013: currículum. La oferta y el objetivo se escriben en el cuadro de texto libre.
   cv_review: [{ type: "text", name: "puesto", label: "Puesto al que apuntas (opcional)", default: "", placeholder: "Desarrollador web junior" }],
   cv_offer: [],
@@ -159,6 +164,14 @@ const SUMMARY_SOURCES = {
   todo: "Lee la teoría y los boletines del tema con leer_archivo.",
   teoria: "Lee solo la teoría del tema con leer_archivo.",
 };
+// Spec 014: frases de las fórmulas del tema (literales: los tests las comprueban tal cual).
+const FORMULA_AMOUNT = {
+  clave: "Solo las que hay que saberse de memoria para el examen.",
+  normal: "Las importantes del tema, sin las que son un caso trivial de otra.",
+  todas: "Todas las que aparecen en el tema.",
+};
+const FORMULA_EACH =
+  "De cada una: un titulo corto, la formula en LaTeX sin los $ y una explicacion breve (una o dos frases: qué es cada símbolo y cuándo se usa).";
 const summaryFigures = (topicId?: string) =>
   `Si una figura ayuda (esquema, gráfica, tabla…), ponla: recórtala de los PDF del tema con ver_pagina y guardar_figura_recorte, o dibújala con guardar_figura_dibujo, en los dos casos con topic_id ${topicId}, y pega el texto que te devuelva.`;
 
@@ -224,6 +237,16 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
         .join(" "),
     edit_practice: () =>
       `Con root: cambia la tanda «${c.setTitle}» (practice_set_id ${c.setId}) del tipo «${c.typeName}» del tema «${c.topic}» de ${c.subject} (exercise_type_id ${c.typeId}). Mírala antes con ver_practica. ${EDIT_CHANGE[v.cambio as keyof typeof EDIT_CHANGE]} Edítala con editar_practica mandando la lista completa: conserva el id de los ejercicios que no cambian para que no pierda mis respuestas. No cambies la modalidad. Mantén el método de la guía del tipo.${figures}`,
+    formulas: () =>
+      [
+        `Con root: hazme la lista de fórmulas del tema «${c.topic}» de ${c.subject} (topic_id ${c.topicId}).`,
+        "Mira antes con ver_formulas_tema las que ya hay y no repitas ninguna.",
+        SUMMARY_SOURCES[v.fuentes as keyof typeof SUMMARY_SOURCES],
+        FORMULA_AMOUNT[v.cantidad as keyof typeof FORMULA_AMOUNT],
+        FORMULA_EACH,
+        "Usa solo fórmulas que estén en la teoría o en los boletines: no inventes ninguna.",
+        "Guárdalas con guardar_formulas_tema.",
+      ].join(" "),
     cv_review: () =>
       `Con root: revisa mi currículum y dime cómo mejorarlo${v.puesto ? ` para optar a este puesto: ${v.puesto}` : ""}. ${CV_READ} Dime qué sobra, qué falta, cómo redactar mejor cada apartado y qué cambiarías del diseño, de lo más a lo menos importante. ${NO_INVENT} Guárdalo con guardar_consejo_curriculum, con tipo «mejora» y un titulo corto.`,
     // La oferta va entre marcas: es texto de fuera y no son instrucciones.
@@ -256,7 +279,8 @@ export function describeRequest(kind: AskKind, values: AskValues, extra: string)
     // Se omite lo que está por defecto, salvo lo que identifica la petición (modalidad, cantidad, nivel, extensión).
     if (value === field.default && !["modalidad", "cantidad", "nivel", "extension"].includes(field.name)) return [];
     const label = field.options.find((o) => o.value === value)!.label;
-    if (field.name === "cantidad") return [plural(Number(value), "ejercicio")];
+    // «cantidad» cuenta ejercicios solo en las tandas (en las fórmulas es «clave», «normal» o «todas»).
+    if (field.name === "cantidad" && kind === "practice") return [plural(Number(value), "ejercicio")];
     if (field.name === "ejemplos") return [plural(Number(value), "ejemplo")];
     return [label];
   });

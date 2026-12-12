@@ -42,8 +42,8 @@ async function Subject({ params, searchParams }: { params: Params; searchParams:
 }
 
 /**
- * `tema` y `apartado` vienen del enlace del aviso (`?tema=<id>&apartado=resumen`): abren ese tema
- * en su resumen. Un tema que no es de la asignatura o un apartado desconocido se ignoran.
+ * `tema` y `apartado` vienen del enlace del aviso (`?tema=<id>&apartado=resumen|formulas`): abren ese
+ * tema en su resumen o sus fórmulas. Un tema que no es de la asignatura o un apartado desconocido se ignoran.
  */
 async function SubjectView({ id, tema, apartado }: { id: string; tema?: string; apartado?: string }) {
   "use cache: private";
@@ -75,7 +75,7 @@ async function SubjectView({ id, tema, apartado }: { id: string; tema?: string; 
         canStart={!time.timer}
         requests={requests}
         figures={summaryFigures}
-        defaultTab={linked === topic.id && apartado === "resumen" ? "resumen" : undefined}
+        defaultTab={linked === topic.id && (apartado === "resumen" || apartado === "formulas") ? apartado : undefined}
       />
     ),
   }));

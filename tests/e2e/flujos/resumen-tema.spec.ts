@@ -6,7 +6,8 @@ import type { Locator, Page } from "@playwright/test";
 import { abrirTema, expect, sheet, test } from "../support/fixtures";
 import { unique } from "../support/seed";
 
-const TABS = ["Archivos", "Tipos", "Contenidos", "Resumen"];
+// Spec 014 suma «Fórmulas» al final: con cinco pestañas la barra puede desplazarse en el iPhone.
+const TABS = ["Archivos", "Tipos", "Contenidos", "Resumen", "Fórmulas"];
 const EMPTY =
   "Aún no hay resumen de este tema. Claude lo escribe leyendo la teoría y los boletines del tema, con ejemplos e imágenes si se los pides. " +
   "Luego puedes pedirle que lo amplíe o lo rehaga.";
@@ -81,7 +82,10 @@ test("CA-16: el resumen con fecha, título, fórmula y figuras; sin fecha si no 
   await page.waitForLoadState("networkidle");
 });
 
-test("CA-17: en el iPhone, las cuatro pestañas del tema caben sin desplazarse", async ({ page, sembrar }) => {
+test("CA-17: en el iPhone, las cinco pestañas del tema están en orden y las dos primeras y la elegida se ven (la barra puede desplazarse)", async ({
+  page,
+  sembrar,
+}) => {
   const subject = await sembrar("subjects", { name: unique("Grafos") });
   await sembrar("topics", { subject_id: subject.id, title: "Árboles" });
 
@@ -89,8 +93,13 @@ test("CA-17: en el iPhone, las cuatro pestañas del tema caben sin desplazarse",
   const panel = await abrirTema(page, "Árboles");
   const tablist = apartados(panel, "Árboles");
   await expect(tablist.getByRole("tab")).toHaveText(TABS);
-  const size = await tablist.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
-  expect(size.scrollWidth).toBeLessThanOrEqual(size.clientWidth);
+  await expect(tablist.getByRole("tab", { name: "Archivos", exact: true })).toBeInViewport();
+  await expect(tablist.getByRole("tab", { name: "Tipos", exact: true })).toBeInViewport();
+  // La pestaña elegida siempre se alcanza (si no cabe, se centra al elegirla).
+  await abrirResumen(panel);
+  await expect(tablist.getByRole("tab", { name: "Resumen", exact: true })).toBeInViewport();
+  await panel.getByRole("tab", { name: "Fórmulas", exact: true }).click();
+  await expect(tablist.getByRole("tab", { name: "Fórmulas", exact: true })).toBeInViewport();
 });
 
 test("CA-18: ?tema=&apartado=resumen abre ese tema en su resumen; un tema ajeno o un apartado desconocido se ignoran", async ({

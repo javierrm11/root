@@ -66,6 +66,14 @@ export type TopicContent = Owned & {
   position: number;
 };
 
+export type TopicFormula = Owned & {
+  topic_id: string;
+  title: string;
+  formula: string;
+  explanation: string | null;
+  position: number;
+};
+
 export type StudyFile = Owned & {
   subject_id: string;
   topic_id: string | null;

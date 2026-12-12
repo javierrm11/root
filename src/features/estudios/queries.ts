@@ -5,7 +5,7 @@ import { requireUser, must, type Db } from "@/lib/supabase/server";
 import { signPaths } from "@/lib/storage";
 import { groupBy } from "@/lib/collections";
 import { addDays, addMonths, daysBetween, monthStart, todayISO } from "@/lib/dates";
-import type { Education, Exam, ExerciseType, PracticeItem, PracticeSet, StudyFile, StudyTask, Subject, Topic, TopicContent } from "@/lib/types";
+import type { Education, Exam, ExerciseType, PracticeItem, PracticeSet, StudyFile, StudyTask, Subject, Topic, TopicContent, TopicFormula } from "@/lib/types";
 import { examTopics, masteryPct, nextExerciseType, priorityScore, type MasteryBreakdown } from "./logic";
 import { figureUrls, figureUrlsById } from "./figures";
 import { figureIds } from "./figure-input";
@@ -124,6 +124,7 @@ export type TopicDetail = Topic & {
   masteryComputed: number;
   masteryBreakdown: MasteryBreakdown;
   contents: TopicContent[];
+  formulas: TopicFormula[];
   files: Array<StudyFileMeta & { url: string | null }>;
   exerciseTypes: ExerciseType[];
 };
@@ -141,13 +142,14 @@ export async function getSubjectDetail(id: string) {
     supabase.from("exams").select("*").eq("subject_id", id).order("exam_date").then(must<Exam[]>),
   ]);
   const topicIds = rawTopics.map((t) => t.id);
-  const [contents, exerciseTypes, masteries] = rawTopics.length
+  const [contents, formulas, exerciseTypes, masteries] = rawTopics.length
     ? await Promise.all([
         supabase.from("topic_contents").select("*").in("topic_id", topicIds).order("position").order("created_at").then(must<TopicContent[]>),
+        supabase.from("topic_formulas").select("*").in("topic_id", topicIds).order("position").order("created_at").then(must<TopicFormula[]>),
         supabase.from("exercise_types").select("*").in("topic_id", topicIds).order("position").order("created_at").then(must<ExerciseType[]>),
         loadMasteries(supabase, rawTopics),
       ])
-    : [[], [], new Map()];
+    : [[], [], [], new Map()];
   const topics = rawTopics.map((t) => withMastery(t, masteries));
 
   // Figuras que citan los resúmenes (del tema o de un tipo; RLS deja fuera las ajenas). `figureIds` solo da uuid,
@@ -158,6 +160,7 @@ export async function getSubjectDetail(id: string) {
   ]);
   const signed = files.map((f) => ({ ...f, url: urls.get(f.storage_path) ?? null }));
   const contentsByTopic = groupBy(contents, (c) => c.topic_id);
+  const formulasByTopic = groupBy(formulas, (f) => f.topic_id);
   const typesByTopic = groupBy(exerciseTypes, (t) => t.topic_id);
   const filesByTopic = groupBy(signed, (f) => f.topic_id);
   const boletines = signed.filter((f) => f.kind === "boletin");
@@ -172,6 +175,7 @@ export async function getSubjectDetail(id: string) {
     topics: topics.map<TopicDetail>((t) => ({
       ...t,
       contents: contentsByTopic.get(t.id) ?? [],
+      formulas: formulasByTopic.get(t.id) ?? [],
       files: filesByTopic.get(t.id) ?? [],
       exerciseTypes: typesByTopic.get(t.id) ?? [],
     })),
