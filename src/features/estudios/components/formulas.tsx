@@ -10,10 +10,8 @@ import type { TopicDetail } from "../queries";
 import { AskClaude } from "./ask-claude";
 import { FormulaFields } from "./formula-fields";
 
-export { FormulaFields, FormulaPreview } from "./formula-fields";
-
-/** La fórmula como bloque `$$…$$` de KaTeX (sin líneas en blanco, que cortarían el bloque). */
-const asBlock = (latex: string) => `$$\n${latex.replace(/\n\s*\n/g, "\n")}\n$$`;
+/** La fórmula como bloque `$$…$$` de KaTeX (sin líneas en blanco ni `$$` dentro, que cerrarían el bloque). */
+const asBlock = (latex: string) => `$$\n${latex.replace(/\n\s*\n/g, "\n").replace(/\$\$/g, "$ $")}\n$$`;
 
 function FormulaCard({ formula }: { formula: TopicFormula }) {
   return (

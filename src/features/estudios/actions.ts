@@ -275,11 +275,12 @@ export async function saveFormulas(
 ): Promise<{ error: string } | { topic: { title: string; subject_id: string }; creadas: number; editadas: number; omitidas: string[] }> {
   let done = null as { topic: { title: string; subject_id: string }; creadas: number; editadas: number; omitidas: string[] } | null;
   const result = await mutate(async ({ supabase }) => {
-    const items: Array<{ id?: string; title: string; formula: string; explanation: string | null }> = [];
+    // `explanation` undefined = Claude no la mandó: al editar se conserva la que hay (puede ser del usuario).
+    const items: Array<{ id?: string; title: string; formula: string; explanation: string | null | undefined }> = [];
     for (const item of formulas) {
       const parsed = FormulaInput.safeParse({ ...item, formula: cleanFormula(item.formula) });
       if (!parsed.success) return invalid(parsed.error.issues[0]?.message ?? "Fórmula no válida");
-      items.push({ id: item.id, title: parsed.data.titulo, formula: parsed.data.formula, explanation: parsed.data.explicacion || null });
+      items.push({ id: item.id, title: parsed.data.titulo, formula: parsed.data.formula, explanation: item.explicacion === undefined ? undefined : parsed.data.explicacion || null });
     }
 
     const { data: topic } = await supabase.from("topics").select("title, subject_id").eq("id", topicId).maybeSingle();
@@ -308,14 +309,15 @@ export async function saveFormulas(
     }
 
     for (const { id, title, formula, explanation } of edits) {
-      const { error: updateError } = await supabase.from("topic_formulas").update({ title, formula, explanation }).eq("id", id!);
+      const changes = explanation === undefined ? { title, formula } : { title, formula, explanation };
+      const { error: updateError } = await supabase.from("topic_formulas").update(changes).eq("id", id!);
       if (updateError) return { error: updateError };
     }
     if (created.length) {
       const first = current.length ? Math.max(...current.map((f) => f.position)) + 1 : 0;
       const { error: insertError } = await supabase
         .from("topic_formulas")
-        .insert(created.map((f, i) => ({ topic_id: topicId, title: f.title, formula: f.formula, explanation: f.explanation, position: first + i })));
+        .insert(created.map((f, i) => ({ topic_id: topicId, title: f.title, formula: f.formula, explanation: f.explanation ?? null, position: first + i })));
       if (insertError) return { error: insertError };
     }
     done = { topic: { title: topic.title, subject_id: topic.subject_id }, creadas: created.length, editadas: edits.length, omitidas };
