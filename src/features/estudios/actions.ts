@@ -29,6 +29,7 @@ import { duplicatePractice, editPractice, insertPractice, upsertExerciseTypes, t
 import { GUIDE_SOURCE_REQUIRED, GuideSourceInput, PracticeTitleInput } from "./practice-input";
 import { PracticeEditInput } from "./practice-edit";
 import { SummaryInput } from "./summary-input";
+import { FormulaInput, cleanFormula, formulaKey, type FormulaItemValue } from "./formula-input";
 
 /** Siguiente posición al final de una lista ordenada. */
 async function nextPosition(table: string, column: string, value: string, supabase: Db) {
@@ -218,6 +219,108 @@ export async function saveTopicSummary(
     return supabase.from("topics").update({ summary: input.data, summary_at: new Date().toISOString() }).eq("id", topicId);
   });
   return result ?? { topic: topic! };
+}
+
+// ─── Fórmulas del tema (spec 014) ───────────────────────────────────
+/** Posición al final de las fórmulas del tema (la mayor + 1: borrar una no deja huecos que se pisen). */
+async function nextFormulaPosition(supabase: Db, topicId: string) {
+  const { data } = await supabase.from("topic_formulas").select("position").eq("topic_id", topicId).order("position", { ascending: false }).limit(1);
+  return data?.length ? data[0].position + 1 : 0;
+}
+
+/** Los campos de la hoja (título, fórmula y explicación) validados, con la fórmula sin los $ de los extremos. */
+function formulaFields(fd: FormData): { error: string } | { error?: undefined; fields: { title: string; formula: string; explanation: string | null } } {
+  const parsed = FormulaInput.safeParse({
+    titulo: text(fd, "title"),
+    formula: cleanFormula(text(fd, "formula")),
+    explicacion: text(fd, "explanation"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Fórmula no válida" };
+  const { titulo, formula, explicacion } = parsed.data;
+  return { fields: { title: titulo, formula, explanation: explicacion || null } };
+}
+
+/** Añade una fórmula a mano al final de la lista del tema. */
+export async function addFormula(topicId: string, fd: FormData) {
+  return mutate(async ({ supabase }) => {
+    const parsed = formulaFields(fd);
+    if (parsed.error !== undefined) return invalid(parsed.error);
+    // La FK de `topic_id` no pasa por RLS (backlog #4): se comprueba que el tema es del usuario.
+    const { data: topic } = await supabase.from("topics").select("id").eq("id", topicId).maybeSingle();
+    if (!topic) return invalid("Tema no encontrado");
+    const position = await nextFormulaPosition(supabase, topicId);
+    return supabase.from("topic_formulas").insert({ topic_id: topicId, ...parsed.fields, position });
+  });
+}
+
+/** Edita título, fórmula y explicación de una fórmula (la posición no cambia). */
+export async function updateFormula(id: string, fd: FormData) {
+  return mutate(async ({ supabase }) => {
+    const parsed = formulaFields(fd);
+    if (parsed.error !== undefined) return invalid(parsed.error);
+    const { data, error } = await supabase.from("topic_formulas").update(parsed.fields).eq("id", id).select("id");
+    if (error) return { error };
+    if (!data?.length) return invalid(`Fórmula no encontrada: ${id}`);
+  });
+}
+
+/**
+ * Guarda las fórmulas que manda Claude por MCP (spec 014): las que llevan `id` se editan y las demás se añaden al final.
+ * Nunca borra. Las repetidas (por `formulaKey`) se omiten y se devuelven con su título. Si alguna `id` no es de este tema,
+ * no se guarda nada. Devuelve lo que necesita el aviso con variables de fuera, como `saveTopicSummary`.
+ */
+export async function saveFormulas(
+  topicId: string,
+  formulas: FormulaItemValue[],
+): Promise<{ error: string } | { topic: { title: string; subject_id: string }; creadas: number; editadas: number; omitidas: string[] }> {
+  let done = null as { topic: { title: string; subject_id: string }; creadas: number; editadas: number; omitidas: string[] } | null;
+  const result = await mutate(async ({ supabase }) => {
+    const items: Array<{ id?: string; title: string; formula: string; explanation: string | null }> = [];
+    for (const item of formulas) {
+      const parsed = FormulaInput.safeParse({ ...item, formula: cleanFormula(item.formula) });
+      if (!parsed.success) return invalid(parsed.error.issues[0]?.message ?? "Fórmula no válida");
+      items.push({ id: item.id, title: parsed.data.titulo, formula: parsed.data.formula, explanation: parsed.data.explicacion || null });
+    }
+
+    const { data: topic } = await supabase.from("topics").select("title, subject_id").eq("id", topicId).maybeSingle();
+    if (!topic) return invalid("Tema no encontrado");
+    const { data: existing, error } = await supabase.from("topic_formulas").select("id, formula, position").eq("topic_id", topicId);
+    if (error) return { error };
+    const current = existing ?? [];
+
+    // Todas las `id` tienen que ser de este tema: si no, no se guarda nada.
+    const known = new Set(current.map((f) => f.id));
+    const unknown = items.find((f) => f.id && !known.has(f.id));
+    if (unknown) return invalid(`Fórmula no encontrada: ${unknown.id}`);
+
+    const edits = items.filter((f) => f.id);
+    const editedIds = new Set(edits.map((f) => f.id));
+    const seen = new Set([...current.filter((f) => !editedIds.has(f.id)).map((f) => formulaKey(f.formula)), ...edits.map((f) => formulaKey(f.formula))]);
+    const omitidas: string[] = [];
+    const created: typeof items = [];
+    for (const item of items.filter((f) => !f.id)) {
+      const key = formulaKey(item.formula);
+      if (seen.has(key)) omitidas.push(item.title);
+      else {
+        seen.add(key);
+        created.push(item);
+      }
+    }
+
+    for (const { id, title, formula, explanation } of edits) {
+      const { error: updateError } = await supabase.from("topic_formulas").update({ title, formula, explanation }).eq("id", id!);
+      if (updateError) return { error: updateError };
+    }
+    if (created.length) {
+      const first = current.length ? Math.max(...current.map((f) => f.position)) + 1 : 0;
+      const { error: insertError } = await supabase
+        .from("topic_formulas")
+        .insert(created.map((f, i) => ({ topic_id: topicId, title: f.title, formula: f.formula, explanation: f.explanation, position: first + i })));
+      if (insertError) return { error: insertError };
+    }
+    done = { topic: { title: topic.title, subject_id: topic.subject_id }, creadas: created.length, editadas: edits.length, omitidas };
+  });
+  return result?.error ? { error: result.error } : { ...done! };
 }
 
 export async function setExerciseStatus(typeId: string, status: ExerciseStatus) {

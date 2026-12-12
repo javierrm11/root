@@ -23,6 +23,7 @@ import {
   rescheduleStudyPlan,
   resetMastery,
   saveExam,
+  saveFormulas,
   saveExerciseTypes,
   saveGuide,
   saveTopicSummary,
@@ -38,6 +39,8 @@ import { ExerciseTypeInput, PracticeItemInput, loadExerciseType, practiceHistory
 import { PracticeEditInput } from "@/features/estudios/practice-edit";
 import { practiceSetTitle, startAdvice } from "@/features/estudios/logic";
 import { loadTopicSummary } from "@/features/estudios/summary";
+import { FormulaItem } from "@/features/estudios/formula-input";
+import { loadTopicFormulas } from "@/features/estudios/formulas";
 import { SummaryInput } from "@/features/estudios/summary-input";
 import { getExamsView, getStudyPlan, getSubjectDetail, getSubjectsOverview } from "@/features/estudios/queries";
 import { formatDuration } from "@/features/estudios/time";
@@ -329,6 +332,55 @@ export const MCP_TOOLS: ToolDef[] = [
           `Estas figuras no existen y saldrán como texto: ${missing.join(", ")}. ` +
           "Guárdalas con guardar_figura_recorte o guardar_figura_dibujo (con topic_id) y vuelve a guardar el resumen.",
       };
+    },
+  }),
+  tool({
+    name: "ver_formulas_tema",
+    description:
+      "Fórmulas de un tema (id, titulo, formula en LaTeX y explicacion, en orden) y los archivos del tema (ids para leer_archivo y ver_pagina). " +
+      "Léelo antes de guardar_formulas_tema para no repetir ninguna. Solo lectura.",
+    input: z.object({ topic_id: id }),
+    run: async ({ topic_id }) => {
+      const { supabase } = await requireUser();
+      const view = await loadTopicFormulas(supabase, topic_id);
+      if (!view) return { error: "Tema no encontrado" };
+      return {
+        tema: view.topic.title,
+        asignatura: view.subjectName,
+        formulas: view.formulas.map((f) => ({ id: f.id, titulo: f.title, formula: f.formula, explicacion: f.explanation })),
+        archivos: view.files.map((f) => ({ id: f.id, nombre: f.name, tipo: f.kind, estado: f.status, leido: Boolean(f.content_source) })),
+      };
+    },
+  }),
+  tool({
+    name: "guardar_formulas_tema",
+    description:
+      "Guarda fórmulas de un tema (de 1 a 60 por llamada) y avisa al móvil. Lee antes ver_formulas_tema. " +
+      "Cada una: titulo corto, formula en LaTeX sin los $ (p. ej. \\frac{a}{b}) y explicacion breve opcional (qué es cada símbolo y cuándo se usa). " +
+      "Sin id crea una nueva al final; con el id de una existente la corrige. Las repetidas se omiten y vuelven en omitidas. " +
+      "No borra nada. Usa solo fórmulas que estén en la teoría o los boletines del tema: no inventes ninguna.",
+    input: z.object({ topic_id: id, formulas: z.array(FormulaItem).min(1).max(60) }),
+    run: async ({ topic_id, formulas }) => {
+      const result = await saveFormulas(topic_id, formulas);
+      if ("error" in result) return { error: result.error };
+      const { topic, creadas, editadas, omitidas } = result;
+      if (creadas + editadas > 0) {
+        const { supabase } = await requireUser();
+        const title =
+          creadas && editadas
+            ? `Claude ha actualizado las fórmulas de «${topic.title}»`
+            : creadas
+              ? `Claude ha añadido ${plural(creadas, "fórmula")} a «${topic.title}»`
+              : `Claude ha corregido ${plural(editadas, "fórmula")} de «${topic.title}»`;
+        await notify(supabase, {
+          kind: "claude",
+          title,
+          body: "Ya las tienes en la pestaña Fórmulas del tema.",
+          url: `/estudios/asignatura/${topic.subject_id}?tema=${topic_id}&apartado=formulas`,
+        });
+      }
+      const parts = [`${creadas} nueva${creadas === 1 ? "" : "s"}`, `${editadas} editada${editadas === 1 ? "" : "s"}`, `${omitidas.length} omitida${omitidas.length === 1 ? "" : "s"} por repetida${omitidas.length === 1 ? "" : "s"}`];
+      return { mensaje: `Fórmulas guardadas (${parts.join(", ")})${creadas + editadas > 0 ? " y avisado al móvil" : ""}.`, creadas, editadas, omitidas };
     },
   }),
   tool({
