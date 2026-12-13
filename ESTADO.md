@@ -17,7 +17,7 @@ Orden: 002 → 003 → 001 (D-008).
 | 012 | Método de la profesora, títulos de tandas y tandas editables por Claude | hecha: en `main`; lint, tipos y unit en verde; integración y e2e sin ejecutar (D-020); **migración `20261208000000_metodo_guia_titulos_tandas.sql` pendiente de aplicar en Supabase** | Aplicar la migración, reconectar el conector en claude.ai y probar pidiendo una guía, una tanda y un cambio de tanda |
 | 013 | Currículum con recomendaciones de Claude | hecha: en `main`; lint, tipos, unit y build en verde; integración y e2e sin ejecutar (D-020); **migración `20261209000000_curriculum.sql` pendiente de aplicar en Supabase** | Aplicar la migración, reconectar el conector y subir un CV de prueba |
 | 014 | Fórmulas del tema (pestaña con título, fórmula y explicación; las rellenan Claude y tú) | hecha: en `main`; lint, tipos, unit y build en verde; integración y e2e sin ejecutar (D-020); **migración `20261210000000_formulas_tema.sql` pendiente de aplicar en Supabase: aplicarla ANTES de subir el código** | Aplicar la migración (si no está), reconectar el conector y probar la pestaña en el iPhone |
-| 015 | Publicaciones de LinkedIn escritas por Claude (texto listo para pegar, imagen, día y hora recomendados) | tests bloqueados, en la rama `feat/015-linkedin` | `/factory:build 015` |
+| 015 | Publicaciones de LinkedIn escritas por Claude (texto listo para pegar, imagen, día y hora recomendados) | en desarrollo, en la rama `feat/015-linkedin` | `/factory:build 015` |
 
 ## Fixes
 

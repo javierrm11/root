@@ -128,13 +128,18 @@ export async function saveCrop(owner: FigureOwner, fileId: string, page: number,
   return saveFigure(columns, toPng(image, area), description, "recorte");
 }
 
-export async function saveDrawing(owner: FigureOwner, svg: string, description: string) {
-  const columns = await figureOwner(owner);
+/** Dibuja un SVG (con nuestra fuente) y devuelve el PNG. Lo usan las figuras de Estudios y las imágenes de LinkedIn. */
+export async function drawSvgToPng(svg: string): Promise<Buffer> {
   registerFonts();
   const image = await loadImage(Buffer.from(prepareSvg(svg))).catch(() => {
     throw new Error("No se pudo dibujar el SVG: revisa que esté bien formado");
   });
-  return saveFigure(columns, toPng(image), description, "dibujo");
+  return toPng(image);
+}
+
+export async function saveDrawing(owner: FigureOwner, svg: string, description: string) {
+  const columns = await figureOwner(owner);
+  return saveFigure(columns, await drawSvgToPng(svg), description, "dibujo");
 }
 
 /** id → URL temporal de las figuras de un tipo de ejercicio, para pintar su Markdown. */
