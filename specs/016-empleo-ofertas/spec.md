@@ -1,6 +1,6 @@
 # Spec 016 — Empleo: radar de ofertas, encaje y CV adaptado
 
-> Estado: borrador (2026-12-13) · Fecha: 2026-12-13 · Backlog: #19 · Rama: `feat/016-empleo-ofertas`
+> Estado: aprobada (2026-12-13) · Fecha: 2026-12-13 · Backlog: #19 · Rama: `feat/016-empleo-ofertas`
 
 ## 1. Resumen
 La sección **Currículum** pasa a llamarse **Empleo** y tiene dos pestañas: **Currículum** (lo de hoy, sin cambios) y **Ofertas**, un radar de ofertas de trabajo donde vive todo junto: las que Claude encuentra **en los portales** (LinkedIn, InfoJobs, Indeed…), las que encuentra **en tu correo** (Gmail), y las que trabajas **por teléfono** (Claude te escribe el guion de la llamada). Cada oferta guarda su enlace, un **porcentaje de encaje** con tu CV, lo que **te falta o no cuadra**, un **CV adaptado en PDF** a esa oferta y, si hace falta, el guion de la llamada. Es para el dueño y su pareja, cada uno con sus datos. Ahora, porque el usuario busca trabajo y quiere tenerlo todo en root en vez de repartido entre portales, correo y notas.
@@ -17,7 +17,7 @@ La app **no rastrea portales ni lee el correo por su cuenta**: LinkedIn e InfoJo
 
 ### 2.3 Pestaña «Ofertas»
 - **Arriba, tarjeta «Buscar ofertas»** con tres botones, cada uno un «Pedir a Claude» con su formulario:
-  - **Buscar en portales** (`job_search`): puesto (texto), ubicación o remoto (texto), portales (LinkedIn, InfoJobs, Indeed, otros: casillas), cuántas (3, 5, 10) y «algo más» (texto libre).
+  - **Buscar en portales** (`job_search`): puesto (texto), ubicación o remoto (texto), portales (un selector: Todos, LinkedIn, InfoJobs, Indeed u otros), cuántas (3, 5, 10) y «algo más» (texto libre).
   - **Buscar en el correo** (`job_mail`): desde cuándo mirar (7 días, 30 días, 90 días) y «algo más». Pide a Claude que mire el correo en busca de ofertas, alertas de portales y mensajes de reclutadores.
   - **Guion de llamada** (`job_call`): empresa, puesto, a quién llamas (reclutador, empresa en frío, seguimiento tras enviar el CV) y «algo más». Claude crea una oferta de fuente «Teléfono» con su guion (2.6).
   - Si no hay CV subido, sale una línea «Sube tu CV en la pestaña Currículum para que Claude pueda valorar el encaje y adaptarlo» (los botones siguen funcionando).
@@ -35,7 +35,7 @@ Cabecera con título, empresa, ubicación, salario, chip de la fuente, **enlace 
   - El **consejo** (qué hacer: aprender algo, matizar el CV, descartar).
   - Una nota fija: «Estimación de Claude a partir de tu CV y de la oferta. No es la probabilidad real de que te llamen».
   - Si la valoración se hizo con un CV anterior al actual: aviso «Valorada con un CV anterior» y el botón **«Valorar de nuevo»**. Sin valorar: «Valorar encaje» (`job_rate`). Siempre se puede pedir de nuevo.
-- **Mi CV.** Botón **«Adaptar mi CV a esta oferta»** (`job_adapt`, con casilla «Incluir una carta de presentación corta»). Cuando Claude lo guarda: el **PDF** del CV adaptado (enlace «Abrir PDF», con la fecha) y, si hay, el texto de la carta con «Copiar texto». Un solo CV adaptado por oferta: pedirlo otra vez lo sustituye (y borra el PDF anterior).
+- **Mi CV.** Botón **«Adaptar mi CV a esta oferta»** (`job_adapt`, con un selector «Con carta de presentación corta» / «Sin carta»). Cuando Claude lo guarda: el **PDF** del CV adaptado (enlace «Abrir PDF», con la fecha) y, si hay, el texto de la carta con «Copiar texto». Un solo CV adaptado por oferta: pedirlo otra vez lo sustituye (y borra el PDF anterior).
 - **Llamada.** El guion en Markdown (apertura de 15 segundos, qué preguntar, respuestas a las objeciones típicas, cierre y qué apuntar) y el botón «Pedir guion de llamada» (`job_call` con esta oferta). Sin guion, el botón y una línea de qué es.
 - **Oferta.** El texto de la oferta tal como lo guardó Claude (Markdown), el contacto (si lo hay) y de dónde salió.
 
