@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { invalid, mutate, type ActionResult } from "@/lib/actions";
 import { JOB_SOURCES, JOB_STATUS, keysOf } from "@/lib/constants";
 import { oneOf, optText, text } from "@/lib/form";
@@ -49,4 +50,11 @@ export async function deleteOffer(id: string): Promise<ActionResult> {
     if (error) return { error };
     await removePaths(supabase, [offer.cv_path]);
   });
+}
+
+/** «Borrar oferta» de la ficha: la borra y vuelve a la lista (la ficha ya no existe). */
+export async function deleteOfferAndLeave(id: string): Promise<ActionResult> {
+  const result = await deleteOffer(id);
+  if (result?.error) return result;
+  redirect("/empleo/ofertas");
 }

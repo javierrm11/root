@@ -23,7 +23,7 @@ export async function downloadResume(supabase: Db, path: string) {
   return data ? new Uint8Array(await data.arrayBuffer()) : null;
 }
 
-/** Pantalla /curriculum: el CV (con un enlace para verlo) y las recomendaciones, de la más nueva a la más antigua. */
+/** Pantalla /empleo/curriculum: el CV (con un enlace para verlo) y las recomendaciones, de la más nueva a la más antigua. */
 export async function getResumeScreen() {
   const { supabase, userId } = await requireUser();
   const [resume, advice] = await Promise.all([

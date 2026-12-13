@@ -34,6 +34,17 @@ export function sortOffers<T extends { match_score: number | null; created_at: s
   });
 }
 
+/** true si es un enlace http o https (lo único que se abre desde la ficha: nunca `javascript:` ni otros esquemas). */
+export function isHttpUrl(value: string | null | undefined): value is string {
+  if (!value) return false;
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 /** Cuántos puntos de «te falta» bloquean (los que dan el chip «Te falta algo clave»). */
 export function blockerCount(gaps: Gap[]): number {
   return gaps.filter((gap) => gap.gravedad === "bloquea").length;

@@ -24,7 +24,7 @@ Las siete fases están implementadas. El prototipo de diseño de todas las panta
 - **Next.js 16.4** (App Router, Turbopack) con `cacheComponents` y `partialPrefetching`. Lee `node_modules/next/dist/docs/` antes de usar APIs de Next: hay cambios importantes respecto a versiones anteriores (`proxy.ts` en vez de `middleware.ts`, `refresh()` de `next/cache`, reglas de `<Suspense>`).
 - **React 19.3**, **TypeScript** estricto, **Tailwind CSS 4** (tokens en `src/app/globals.css`).
 - **Supabase**: Postgres + Auth (email y contraseña) + Storage (bucket privado `files`). Cliente `@supabase/ssr`.
-- **lucide-react** para iconos. **unpdf** para sacar el texto de los PDF y **react-markdown + KaTeX** para el Markdown con fórmulas.
+- **lucide-react** para iconos. **unpdf** para sacar el texto de los PDF, **pdf-lib** (+ `@pdf-lib/fontkit`) para montar el PDF del CV adaptado y **react-markdown + KaTeX** para el Markdown con fórmulas.
 - No se usa shadcn/ui: hay primitivas propias en `src/components/ui`.
 
 ## Comandos
@@ -109,7 +109,8 @@ src/app/
     objetivos, revision        se abren desde el avatar de Hoy (Brote)
     calendario                 calendario global (?mes=, ?dia=, ?area=)
     avisos                     la campana: avisos recibidos y programados
-    curriculum                 tu CV en PDF y las recomendaciones de Claude (menú de Brote)
+    empleo/(tabs)/       Currículum · Ofertas (TopNav); `/empleo` y `/curriculum` redirigen a `empleo/curriculum` (menú de Brote: «Empleo»)
+    empleo/oferta/[id]         ficha de una oferta: Encaje · Mi CV · Llamada · Oferta
   api/mcp/[secret]        servidor MCP para Claude (mcp-handler)
   api/cron/notificaciones avisos por push (vercel.json: ?momento=manana 07:00 UTC y ?momento=tarde 19:00 UTC)
     habitos, bandeja, ajustes  se abren desde el avatar de Hoy
@@ -212,7 +213,8 @@ la pantalla sale ya con datos.
   - `…_curriculum.sql`: CV (`resumes`, una fila por usuario) y recomendaciones de Claude (`resume_advice`) (spec 013).
   - `…_formulas_tema.sql`: fórmulas de cada tema (`topic_formulas`) (spec 014).
   - `…_linkedin_posts.sql`: publicaciones de LinkedIn de Claude (`linkedin_posts`) (spec 015).
-- Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos), `{user_id}/education/…` y `{user_id}/curriculum/` (el CV). Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
+  - `…_ofertas_empleo.sql`: ofertas de empleo (`job_offers`, con valoración, CV adaptado y guion de llamada) y sus enums `job_source`, `job_status` y `job_verdict` (spec 016).
+- Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos), `{user_id}/education/…`, `{user_id}/curriculum/` (el CV) y `{user_id}/ofertas/` (los PDF del CV adaptado a cada oferta). Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - La tabla `flashcards` sigue en la base de datos pero sin uso: las flashcards se quitaron (spec 008, D-026).
 
 ## Estudios (cómo funciona)
@@ -339,14 +341,28 @@ la pantalla sale ya con datos.
   - En iPhone solo funciona con la PWA instalada.
 - `/api/*` está fuera del `proxy.ts`: cada ruta hace su propia autenticación.
 
-## Currículum (spec 013)
+## Empleo (specs 013 y 016)
 
-- Pantalla `/curriculum`, en el menú de Brote (`MENU` de `nav-config.ts`). Un solo CV en PDF por usuario (`resumes`, archivo en `{user_id}/curriculum/`): al cambiarlo o borrarlo se borra el archivo anterior, y las recomendaciones se quedan.
+- **Pantallas.** «Empleo» (`/empleo`, menú de Brote, hint «Tu CV y las ofertas») tiene dos pestañas (`empleo/(tabs)/layout.tsx`, `TopNav`): **Currículum** (`/empleo/curriculum`, la pantalla de la spec 013 movida tal cual) y **Ofertas** (`/empleo/ofertas`). `/empleo` y la ruta vieja `/curriculum` redirigen a `/empleo/curriculum`. La ficha de una oferta es `/empleo/oferta/[id]`. Componentes en `features/empleo/components/`.
+
+### Currículum (spec 013)
+
+- Un solo CV en PDF por usuario (`resumes`, archivo en `{user_id}/curriculum/`): al cambiarlo o borrarlo se borra el archivo anterior, y las recomendaciones se quedan.
 - `saveResume` saca el texto del PDF (`pdfText`, en `content_md`) y rechaza lo que no abre. `resumeUploadError` exige que la ruta esté en `curriculum/`, para no borrar archivos de Estudios.
 - Recomendaciones en `resume_advice` (`RESUME_ADVICE_KINDS`: `mejora`, `oferta`, `aprender`). Se borran con `deleteRow`. Salen como «De un CV anterior» si son anteriores al CV actual o ya no hay CV.
 - «Pedir a Claude» tiene `cv_review`, `cv_offer` (la oferta pegada, hasta 10 000 letras) y `cv_learn` (objetivo y plazo). No entran en «Usados antes» (`SAVED_KINDS`).
 - MCP: `ver_curriculum` (texto, formación, proyectos sin clientes ni dinero y títulos de recomendaciones anteriores), `ver_pagina_curriculum` (una página como imagen) y `guardar_consejo_curriculum` (avisa al móvil). Sin CV, error `NO_RESUME`. Los mensajes y las descripciones piden no inventar datos.
 - `pdfText` (`file-text.ts`) y `previewPdfPage` (`figures.ts`) son compartidos con Estudios.
+
+### Ofertas de empleo (spec 016, D-041)
+
+- **Búsqueda.** La app **no rastrea portales ni lee el correo**: cada botón de la tarjeta «Buscar ofertas» es un «Pedir a Claude» (`job_search` «Buscar en portales», `job_mail` «Buscar en el correo» y `job_call` «Guion de llamada»; en la ficha, `job_rate`, `job_adapt` y `job_call` con el id de la oferta en `AskContext`: `offerId`, `offerTitle`, `offerCompany`). Claude busca con la web pública o con el Gmail de su cuenta de claude.ai y guarda por MCP. Ninguno entra en «Usados antes» (`SAVED_KINDS`). Sin CV, la lista avisa de subirlo.
+- **Tabla `job_offers`** (una fila por oferta): datos (`title`, `company`, `source`, `url`, `location`, `salary`, `description`, `contact`, `posted_on`), `status` (`nueva`, `aplicada`, `descartada`: **lo cambia solo el usuario**, `setOfferStatus`), la valoración (`match_*`, `rated_at`, `rated_resume_at`), el CV adaptado (`cv_path`, `cv_letter`, `cv_at`) y el guion (`call_script`, `call_script_at`). `dedupe_key` (`offerKey`: URL sin rastreo, o empresa + título + fuente normalizados) evita repetir; tope de 500 por usuario. Catálogos `JOB_SOURCES`, `JOB_STATUS`, `JOB_VERDICTS` y `GAP_SEVERITY` en `lib/constants.ts`.
+- **Encaje.** El porcentaje se llama «Encaje» y es **una estimación de Claude** (nota fija en la ficha), no la probabilidad de que te llamen. `matchBand` da el tono (verde ≥ 75, ámbar 50–74, rojo < 50). Se guarda con qué CV se valoró (`rated_resume_at`): si el CV cambia (o se borra), la oferta sale con la marca **«CV anterior»** y el aviso «Valorada con un CV anterior» con «Valorar de nuevo» (`isMatchStale`). No se valora sin CV (`NO_RESUME`). La lista se ordena por encaje (las sin valorar al final); «Te falta algo clave» sale si algún punto de «Te falta» bloquea.
+- **Lista y ficha.** `getOffersScreen(estado, fuente)` (filtros `?estado=` y `?fuente=` con contadores, cada uno con el otro aplicado) y `getOffer(id)` están en `empleo/offers.ts`; la lista no trae `description` ni `call_script`. La ficha tiene pestañas Encaje · Mi CV · Llamada · Oferta; el enlace «Abrir oferta» solo sale si es `http(s)` (`isHttpUrl`) y abre en pestaña nueva con `noopener`. «Añadir una oferta» (`addOffer`) y «Borrar oferta» (`deleteOfferAndLeave`, que borra la fila y su PDF y vuelve a la lista) son del usuario.
+- **MCP** (5 herramientas, en `MCP_TOOLS`): `ver_ofertas` (lista de las 200 más recientes, o una entera con `id`), `guardar_ofertas` (1 a 30; valida todo antes; las repetidas vuelven en `omitidas`; avisa al móvil), `guardar_valoracion_oferta` (sustituye la anterior; no avisa), `guardar_cv_adaptado` (monta el PDF y avisa) y `guardar_guion_llamada` (avisa). **Claude no cambia el estado ni borra ofertas.** Las descripciones piden guardar solo los datos de la oferta (nunca el correo entero), valorar cada oferta, ser exigente y no inventar nada que no esté en `ver_curriculum`.
+- **PDF del CV adaptado** (`features/empleo/cv-pdf.ts`, `renderCvPdf`): lo monta la app con `pdf-lib` + `@pdf-lib/fontkit` y DejaVu Sans de `assets/fonts` (tildes, eñes y «€»), A4, una columna y texto real; Claude solo manda el contenido (`CvInput`). Se guarda en `{user_id}/ofertas/<uuid>.pdf` y se firma al abrirlo; un solo CV adaptado por oferta: pedirlo otra vez sustituye el PDF y borra el anterior. No es el diseño del CV original.
+- **Teléfono** no registra llamadas: la fuente «Teléfono» es una oferta que se trabaja llamando, y lo que aporta Claude es el guion.
 
 ## Decisiones tomadas con el usuario
 
