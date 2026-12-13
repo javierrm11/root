@@ -26,6 +26,10 @@ import type {
   StudyTaskKind,
   SetKind,
   ResumeAdviceKind,
+  JobSource,
+  JobStatus,
+  JobVerdict,
+  GapSeverity,
 } from "./constants";
 
 type Owned = { id: string; user_id: string; created_at: string };
@@ -423,3 +427,38 @@ export type Resume = Owned & {
 
 /** Recomendación de Claude sobre el CV, en Markdown. */
 export type ResumeAdvice = Owned & { kind: ResumeAdviceKind; title: string; body: string };
+
+/** Lo que le falta al CV frente a una oferta, con su gravedad. */
+export type JobGap = { texto: string; gravedad: GapSeverity };
+
+/** Oferta de trabajo (spec 016): lo que guarda Claude, su valoración, el CV adaptado y el guion de la llamada. */
+export type JobOffer = Owned & {
+  title: string;
+  company: string;
+  source: JobSource;
+  status: JobStatus;
+  /** Clave para no repetir ofertas (`offerKey`). */
+  dedupe_key: string;
+  url: string | null;
+  location: string | null;
+  salary: string | null;
+  description: string | null;
+  contact: string | null;
+  posted_on: string | null;
+  match_score: number | null;
+  match_verdict: JobVerdict | null;
+  match_summary: string | null;
+  match_fits: string[];
+  match_gaps: JobGap[];
+  match_mismatch: string[];
+  match_advice: string | null;
+  rated_at: string | null;
+  /** `resumes.uploaded_at` del CV con el que se valoró (null si no se registró). */
+  rated_resume_at: string | null;
+  /** PDF del CV adaptado en Storage: {user_id}/ofertas/<uuid>.pdf. */
+  cv_path: string | null;
+  cv_letter: string | null;
+  cv_at: string | null;
+  call_script: string | null;
+  call_script_at: string | null;
+};
