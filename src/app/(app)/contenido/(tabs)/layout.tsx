@@ -10,7 +10,7 @@ const TABS: NavItem[] = [
   { href: "/contenido/linkedin", label: "LinkedIn" },
 ];
 
-/** Contenido (TikTok y LinkedIn):pestañas arriba del todo y, debajo, el título con lo que toca hoy. */
+/** Contenido (TikTok y LinkedIn): pestañas arriba del todo y, debajo, el título con lo que toca hoy. */
 export default function ContenidoLayout({ children }: { children: React.ReactNode }) {
   return (
     <>

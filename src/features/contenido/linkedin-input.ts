@@ -8,9 +8,12 @@ export const POST_DAY_PASSED = "El día ya pasó: elige hoy o uno posterior";
 
 /** \r\n → \n, sin espacios al final de línea, tres o más saltos pasan a dos y se recortan los extremos. */
 export function normalizePostText(text: string): string {
+  // Línea a línea (no con una regex de «espacios al final»: es cuadrática con una tirada larga de espacios).
   return text
     .replace(/\r\n?/g, "\n")
-    .replace(/[^\S\n]+$/gm, "")
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
@@ -26,6 +29,8 @@ function isRealDay(value: string) {
 /** El límite de LinkedIn se cuenta con el texto ya normalizado, que es lo que se guarda. */
 const PostText = z
   .string()
+  // Tope previo a normalizar: no se procesa un texto de tamaño arbitrario (el definitivo es el de después).
+  .max(20_000, "El post es demasiado largo (máx. 3 000 letras)")
   .transform(normalizePostText)
   .pipe(z.string().min(1, "Escribe el texto del post").max(3000, "El post es demasiado largo (máx. 3 000 letras)"));
 
