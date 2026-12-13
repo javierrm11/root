@@ -1,6 +1,6 @@
 # Plan 016 — Empleo: radar de ofertas, encaje y CV adaptado
 
-> Estado: borrador (2026-12-13) · Spec: `spec.md` (aprobada) · Rama: `feat/016-empleo-ofertas`
+> Estado: aprobado (2026-12-13) · Spec: `spec.md` (aprobada) · Rama: `feat/016-empleo-ofertas`
 
 Decisiones que respeta:
 - **DP-1 a DP-10 de la spec**, todas decididas. Este plan no las reabre. T7 las registra como **D-041** en `docs/decisiones.md` (Currículum pasa a Empleo; tabla `job_offers`; búsqueda por «Pedir a Claude» y MCP, sin rastrear portales ni leer el correo; «Teléfono» es un guion; CV adaptado en PDF con plantilla propia; el % se llama «Encaje»).
