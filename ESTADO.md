@@ -18,7 +18,7 @@ Orden: 002 → 003 → 001 (D-008).
 | 013 | Currículum con recomendaciones de Claude | hecha: en `main`; lint, tipos, unit y build en verde; integración y e2e sin ejecutar (D-020); **migración `20261209000000_curriculum.sql` pendiente de aplicar en Supabase** | Aplicar la migración, reconectar el conector y subir un CV de prueba |
 | 014 | Fórmulas del tema (pestaña con título, fórmula y explicación; las rellenan Claude y tú) | hecha: en `main`; lint, tipos, unit y build en verde; integración y e2e sin ejecutar (D-020); **migración `20261210000000_formulas_tema.sql` pendiente de aplicar en Supabase: aplicarla ANTES de subir el código** | Aplicar la migración (si no está), reconectar el conector y probar la pestaña en el iPhone |
 | 015 | Publicaciones de LinkedIn escritas por Claude (texto listo para pegar, imagen, día y hora recomendados) | hecha: en `main`; revisión y seguridad aprobadas; lint, tipos, unit y build en verde; integración y e2e sin ejecutar (D-020); **migración `20261213000000_linkedin_posts.sql` pendiente de aplicar en Supabase (si no está, el calendario global falla)** | Aplicar la migración, reconectar el conector y pedirle a Claude un post de prueba |
-| 016 | Empleo: radar de ofertas (portales, correo y guion de llamada), % de encaje y CV adaptado en PDF | tests bloqueados (`specs/016-empleo-ofertas`, rama `feat/016-empleo-ofertas`) | `/factory:build 016` |
+| 016 | Empleo: radar de ofertas (portales, correo y guion de llamada), % de encaje y CV adaptado en PDF | en desarrollo (`specs/016-empleo-ofertas`, rama `feat/016-empleo-ofertas`; tests bloqueados) | Terminar el build y verificar |
 
 ## Fixes
 
