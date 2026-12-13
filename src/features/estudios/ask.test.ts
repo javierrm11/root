@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   ASK_FIELDS,
+  NO_INVENT,
+  type AskKind,
+  type AskValues,
   MAX_EXTRA,
   MAX_MESSAGE,
   MAX_OFFER,
@@ -528,6 +531,148 @@ describe("fórmulas del tema: campos y «Usados antes» (spec 014, CA-2)", () =>
       const text = describeRequest("formulas", { cantidad, fuentes: "teoria" }, "solo probabilidad");
       expect(text, cantidad).not.toMatch(/NaN|undefined/);
       expect(text, cantidad).toContain("solo probabilidad");
+    }
+  });
+});
+
+// ─── Spec 016: empleo (ofertas, encaje, CV adaptado y guion de llamada) ────────
+
+describe("empleo: mensajes (spec 016, CA-7)", () => {
+  const offer = { offerId: "OFERTA-1", offerTitle: "Desarrollador backend", offerCompany: "Acme" };
+  const JOB_KINDS = ["job_search", "job_mail", "job_call", "job_rate", "job_adapt"] as const;
+
+  type Field = (typeof ASK_FIELDS)[AskKind][number];
+  /** Un campo del formulario por su etiqueta (la que ve el usuario), sin depender de su nombre interno. */
+  const field = (kind: AskKind, label: RegExp): Field => {
+    const found = ASK_FIELDS[kind].find((f) => label.test(f.label));
+    if (!found) throw new Error(`${kind}: no hay un campo que case con ${label} (hay: ${ASK_FIELDS[kind].map((f) => f.label).join(" | ")})`);
+    return found;
+  };
+  /** El valor de la opción de un selector por su etiqueta. */
+  const option = (f: Field, label: RegExp): string => {
+    if (f.type !== "select") throw new Error(`${f.label} no es un selector`);
+    const found = f.options.find((o) => label.test(o.label));
+    if (!found) throw new Error(`${f.label}: no hay una opción que case con ${label} (hay: ${f.options.map((o) => o.label).join(" | ")})`);
+    return found.value;
+  };
+  const values = (...pairs: Array<[Field, string]>): AskValues => Object.fromEntries(pairs.map(([f, value]) => [f.name, value]));
+
+  it("CA-7: los cinco mensajes empiezan por «Con root:», incluyen NO_INVENT y no dejan «undefined»", () => {
+    for (const kind of JOB_KINDS) {
+      const text = buildPrompt(kind, offer);
+      expect(text.startsWith("Con root:"), kind).toBe(true);
+      expect(text, kind).toContain(NO_INVENT);
+      expect(text, kind).not.toContain("undefined");
+    }
+    // Y también sin contexto de oferta (los de búsqueda se piden desde la lista).
+    for (const kind of ["job_search", "job_mail", "job_call"] as const) expect(buildPrompt(kind, {}), kind).not.toContain("undefined");
+  });
+
+  it("CA-7: job_search lleva el puesto, la ubicación y el portal elegidos, y manda mirar ver_ofertas y ver_curriculum antes de guardar y valorar", () => {
+    const [puesto, ubicacion, portales, cuantas] = [/puesto/i, /ubicaci|remoto/i, /portal/i, /cu[aá]nt/i].map((label) => field("job_search", label));
+    const text = buildPrompt(
+      "job_search",
+      {},
+      values([puesto, "Desarrollador web junior"], [ubicacion, "Remoto en España"], [portales, option(portales, /infojobs/i)], [cuantas, option(cuantas, /^10\b/)]),
+    );
+    expect(text).toContain("Desarrollador web junior");
+    expect(text).toContain("Remoto en España");
+    expect(text).toMatch(/infojobs/i);
+    expect(text).toContain("10");
+    for (const tool of ["ver_ofertas", "ver_curriculum", "guardar_ofertas", "guardar_valoracion_oferta"]) expect(text, tool).toContain(tool);
+    // Mira lo que ya hay antes de guardar, y guarda antes de valorar.
+    expect(text.indexOf("ver_ofertas")).toBeLessThan(text.indexOf("guardar_ofertas"));
+    expect(text.indexOf("guardar_ofertas")).toBeLessThan(text.indexOf("guardar_valoracion_oferta"));
+  });
+
+  it("CA-7: job_search ofrece los portales y los números de ofertas de la spec", () => {
+    const portales = field("job_search", /portal/i);
+    const cuantas = field("job_search", /cu[aá]nt/i);
+    expect(portales.type === "select" && portales.options.map((o) => o.label)).toEqual(["Todos", "LinkedIn", "InfoJobs", "Indeed", "Otros"].map((label) => expect.stringMatching(new RegExp(`^${label}`, "i"))));
+    expect(cuantas.type === "select" && cuantas.options.map((o) => o.label)).toEqual([/^3\b/, /^5\b/, /^10\b/].map((re) => expect.stringMatching(re)));
+  });
+
+  it("CA-7: job_search lleva el texto libre como «Además:»", () => {
+    expect(buildPrompt("job_search", {}, {}, "solo empresas de producto")).toContain("Además: solo empresas de producto");
+  });
+
+  it("CA-7: job_mail lleva el plazo, menciona Gmail y pide guardar solo los datos de la oferta, nunca el correo entero", () => {
+    const desde = field("job_mail", /desde|cu[aá]ndo|d[ií]as/i);
+    const text = buildPrompt("job_mail", {}, values([desde, option(desde, /30/)]));
+    expect(text).toContain("30");
+    expect(text).toMatch(/gmail/i);
+    expect(text).toContain("guardar_ofertas");
+    expect(text).toMatch(/solo los datos de la oferta/i);
+    expect(text).toMatch(/correo entero/i);
+    expect(text).toContain("ver_ofertas");
+  });
+
+  it("CA-7: job_mail ofrece 7, 30 y 90 días", () => {
+    const desde = field("job_mail", /desde|cu[aá]ndo|d[ií]as/i);
+    expect(desde.type === "select" && desde.options.map((o) => o.label)).toEqual([/7/, /30/, /90/].map((re) => expect.stringMatching(re)));
+  });
+
+  it("CA-7: job_call pide guardar_guion_llamada y, sin oferta, crearla con fuente telefono", () => {
+    const [empresa, puesto, aQuien] = [/empresa/i, /puesto/i, /qui[eé]n/i].map((label) => field("job_call", label));
+    const text = buildPrompt("job_call", {}, values([empresa, "Acme"], [puesto, "Backend"], [aQuien, option(aQuien, /fr[ií]o/i)]));
+    expect(text).toContain("Acme");
+    expect(text).toContain("Backend");
+    expect(text).toContain("guardar_guion_llamada");
+    expect(text).toContain("guardar_ofertas");
+    expect(text).toMatch(/fuente:?\s*[«"]?telefono/i);
+    expect(text).toContain("ver_curriculum");
+  });
+
+  it("CA-7: job_call ofrece reclutador, empresa en frío y seguimiento tras enviar el CV", () => {
+    const aQuien = field("job_call", /qui[eé]n/i);
+    expect(aQuien.type === "select" && aQuien.options.map((o) => o.label)).toEqual([/reclutador/i, /fr[ií]o/i, /seguimiento/i].map((re) => expect.stringMatching(re)));
+  });
+
+  it("CA-7: job_call desde la ficha de una oferta lleva su id y guarda el guion en ella", () => {
+    const text = buildPrompt("job_call", offer);
+    expect(text).toContain("OFERTA-1");
+    expect(text).toContain("guardar_guion_llamada");
+  });
+
+  it("CA-7: job_rate lleva el id de la oferta, lee el CV y la oferta y guarda la valoración", () => {
+    const text = buildPrompt("job_rate", offer);
+    expect(text).toContain("OFERTA-1");
+    expect(text).toContain("Desarrollador backend");
+    for (const tool of ["ver_ofertas", "ver_curriculum", "guardar_valoracion_oferta"]) expect(text, tool).toContain(tool);
+    expect(ASK_FIELDS.job_rate).toEqual([]);
+  });
+
+  it("CA-7: job_adapt lleva el id de la oferta, lee el CV y guarda el CV adaptado; con carta la pide y sin carta no", () => {
+    const carta = field("job_adapt", /carta/i);
+    const con = buildPrompt("job_adapt", offer, values([carta, option(carta, /^con carta/i)]));
+    const sin = buildPrompt("job_adapt", offer, values([carta, option(carta, /^sin carta/i)]));
+    for (const text of [con, sin]) {
+      expect(text).toContain("OFERTA-1");
+      for (const tool of ["ver_ofertas", "ver_curriculum", "guardar_cv_adaptado"]) expect(text, tool).toContain(tool);
+    }
+    expect(con).toMatch(/carta/i);
+    expect(con).not.toBe(sin);
+    expect(carta.type === "select" && carta.options.map((o) => o.label)).toEqual([/^con carta/i, /^sin carta/i].map((re) => expect.stringMatching(re)));
+  });
+
+  it("CA-7: los valores que no valen pasan a lo de siempre y el texto libre pasa por el tope de siempre", () => {
+    for (const kind of JOB_KINDS) {
+      const clean = cleanValues(kind, { otra: "x" });
+      expect(Object.keys(clean), kind).toEqual(ASK_FIELDS[kind].map((f) => f.name));
+      const long = buildPrompt(kind, offer, {}, "a".repeat(50_000));
+      expect(long.length, kind).toBeLessThan(MAX_EXTRA + 3000);
+      expect(long.length, kind).toBeLessThan(MAX_MESSAGE);
+    }
+  });
+
+  it("CA-7: ninguno entra en «Usados antes» (SAVED_KINDS no cambia) ni hace falta texto libre para abrir Claude", () => {
+    expect([...SAVED_KINDS]).toEqual(["types", "guide", "practice", "summary"]);
+    for (const kind of JOB_KINDS) {
+      expect(isSavedKind(kind), kind).toBe(false);
+      expect(SaveRequestInput.safeParse({ kind, options: {}, extra: "" }).success, kind).toBe(false);
+      expect(needsExtra(kind, {}), kind).toBe(false);
+      expect(maxExtra(kind), kind).toBe(MAX_EXTRA);
+      expect(extraLabel(kind), kind).toBe("Algo más (opcional)");
     }
   });
 });

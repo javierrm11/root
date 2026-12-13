@@ -26,6 +26,10 @@ const PAIRS: Record<string, readonly string[]> = {
   practice_mode: C.keysOf(C.PRACTICE_MODES),
   study_task_kind: C.keysOf(C.STUDY_TASK_KINDS),
   set_kind: C.keysOf(C.SET_KINDS),
+  // spec 016: ofertas de empleo (la gravedad de «Te falta» va dentro de un jsonb: no es un enum de Postgres)
+  job_source: C.keysOf(C.JOB_SOURCES),
+  job_status: C.keysOf(C.JOB_STATUS),
+  job_verdict: C.keysOf(C.JOB_VERDICTS),
 };
 /** Enums internos que no tienen catálogo en la app (no se eligen en ninguna pantalla). */
 const INTERNAL = new Set(["file_text_source"]);

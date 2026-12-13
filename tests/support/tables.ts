@@ -74,6 +74,8 @@ export const MINIMAL_ROWS: Record<string, RowFactory> = {
   topic_formulas: async (db) => ({ topic_id: await topic(db), title: "Fórmula", formula: "x" }),
   // spec 015: publicaciones de LinkedIn
   linkedin_posts: async () => ({ title: "Post", body: "Texto", publish_date: "2026-12-20", publish_time: "09:00" }),
+  // spec 016: ofertas de empleo
+  job_offers: async () => ({ title: "Oferta", company: "Acme", source: "linkedin", dedupe_key: "acme|oferta|linkedin" }),
 };
 
 /** Tablas cuya clave no es `id` (y que no tienen `created_at`). */
