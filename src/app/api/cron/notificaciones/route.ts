@@ -4,6 +4,7 @@ import { deliverDue, queueNotifications, type NewNotification } from "@/lib/noti
 import { appUserEmails, runAsOwner, runAsUser, sameSecret } from "@/lib/supabase/owner";
 import { requireUser } from "@/lib/supabase/server";
 import { getSettings } from "@/features/ajustes/queries";
+import { postsOn } from "@/features/contenido/linkedin";
 import { getContentToday } from "@/features/contenido/queries";
 import { getGymToday } from "@/features/gym/queries";
 import { getToday } from "@/features/hoy/queries";
@@ -79,7 +80,13 @@ async function morningNotifications(today: string, on: On): Promise<NewNotificat
   }
   if (on.contenido) {
     const content = await getContentToday();
-    if (content.today.length) lines.push(`Contenido: ${content.today.map((t) => `${t.task.label.toLowerCase()} «${t.video.title}»`).join(" · ")}`);
+    // Los vídeos y los posts de LinkedIn pendientes de hoy van en la misma línea.
+    const posts = await postsOn(supabase, today);
+    const parts = [
+      ...content.today.map((t) => `${t.task.label.toLowerCase()} «${t.video.title}»`),
+      ...posts.map((p) => `LinkedIn: «${p.title}» a las ${formatTime(p.publish_time)}`),
+    ];
+    if (parts.length) lines.push(`Contenido: ${parts.join(" · ")}`);
   }
   if (on.gym) {
     const gym = await getGymToday();
