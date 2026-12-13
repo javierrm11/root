@@ -21,3 +21,4 @@ Orden acordado: #2 → #3 → #1 (D-007, D-008).
 | 15 | Método de la profesora en guías (o «Método Claude»), título en cada tanda y tandas editables por Claude | `specs/012-metodo-profesora-titulos-editar-tandas` | hecha | Petición del usuario (2026-12-06) |
 | 16 | Currículum en PDF con recomendaciones de Claude (mejorar, adaptar a una oferta, qué aprender) | `specs/013-curriculum` | hecha | Petición del usuario (2026-12-08) |
 | 17 | Fórmulas del tema: pestaña «Fórmulas» con título, fórmula y explicación; las rellenan Claude (MCP) y el usuario a mano | `specs/014-formulas-tema` | hecha | Petición del usuario (2026-12-12) |
+| 18 | Publicaciones de LinkedIn escritas por Claude: texto listo para pegar, imagen dibujada, día y hora recomendados, pestaña en Contenido | `specs/015-linkedin` | hecha | Petición del usuario (2026-12-13) |

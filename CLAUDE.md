@@ -10,7 +10,7 @@ PWA personal del dueño (en iPhone), que también puede usar **otra persona con 
 |---|---|---|
 | 1 | Base (login, diseño, PWA, bottom nav, Hoy, captura rápida) + **Estudios** completo | ✅ hecha |
 | 2 | **Proyectos** y freelance: proyectos con features por columnas, horas apuntadas a mano, ideas puntuadas, clientes, facturas registradas, gastos, €/hora real | ✅ hecha |
-| 3 | **Contenido** (solo TikTok, nicho programación e IA): calendario de grabar, editar y publicar; pipeline; guion; ideas; ventanas de publicación. Sin métricas ni puntuación de ideas | ✅ hecha |
+| 3 | **Contenido** (TikTok, nicho programación e IA, y después LinkedIn): calendario de grabar, editar y publicar; pipeline; guion; ideas; ventanas de publicación. Sin métricas ni puntuación de ideas | ✅ hecha |
 | 4 | **Gym** (entreno en directo, rutinas, progreso, cuerpo) + **Objetivos** del trimestre conectados a los módulos | ✅ hecha |
 | 5 | **IA**: **servidor MCP** para Claude, **notificaciones push** con resumen diario, Ajustes | ✅ hecha |
 | 6 | **Estudiar con Claude**: Claude lee los PDF por MCP (`leer_archivo`) y prepara tipos de ejercicio, guías y tandas de práctica que se hacen en la app | ✅ hecha |
@@ -211,6 +211,7 @@ la pantalla sale ya con datos.
   - `…_metodo_guia_titulos_tandas.sql`: título de cada tanda (`practice_sets.title`) y método de la guía (`exercise_types.guide_method` y `guide_source`) (spec 012).
   - `…_curriculum.sql`: CV (`resumes`, una fila por usuario) y recomendaciones de Claude (`resume_advice`) (spec 013).
   - `…_formulas_tema.sql`: fórmulas de cada tema (`topic_formulas`) (spec 014).
+  - `…_linkedin_posts.sql`: publicaciones de LinkedIn de Claude (`linkedin_posts`) (spec 015).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos), `{user_id}/education/…` y `{user_id}/curriculum/` (el CV). Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - La tabla `flashcards` sigue en la base de datos pero sin uso: las flashcards se quitaron (spec 008, D-026).
 
@@ -290,7 +291,7 @@ la pantalla sale ya con datos.
 
 ## Contenido (cómo funciona)
 
-- Solo **TikTok**; el nicho es programación e IA. **Sin métricas ni puntuación de ideas** (decisión del usuario).
+- **TikTok** (calendario, pipeline e ideas; el nicho es programación e IA) y **LinkedIn** (pestaña propia, ver abajo). **Sin métricas ni puntuación de ideas** (decisión del usuario).
 - **Pipeline** de cada vídeo: Guion → Grabar → Editar → Programado → Publicado (`VIDEO_STAGES`).
 - Cada vídeo tiene:
   - fechas de grabar, editar y publicar (`VIDEO_TASKS`) y hora de publicación;
@@ -299,6 +300,12 @@ la pantalla sale ya con datos.
 - **Calendario** (`?mes=` y `?dia=`): puntos por tarea y borde en los días con ventana recomendada (`publish_windows`, con lunes = 0). Las ventanas las rellenará Claude por MCP en la fase 5; mientras, se añaden a mano.
 - **Ideas**: título, gancho, formato y hashtags. "Pasar a guion" crea el vídeo enlazado (`idea_id`).
 - En **Hoy** aparecen las tareas de hoy y lo que se publica mañana. La cabecera de Contenido muestra "Hoy: grabar…".
+
+### LinkedIn (spec 015, D-040)
+- Pestaña «LinkedIn» de Contenido (`/contenido/linkedin`). Claude guarda **publicaciones completas** por MCP, también por iniciativa propia cuando de la conversación sale algo que valga un post: `guardar_post_linkedin` (título, texto de hasta 3 000 letras con párrafos separados por una línea en blanco, día y hora recomendados, motivo, y el dibujo de una imagen en SVG con su descripción) y `ver_posts_linkedin` (pendientes y los 10 últimos publicados). **Guarda en silencio**: no manda push. Con `id` edita (conserva la imagen y el motivo si no los manda); no borra ni marca como publicado.
+- Tabla `linkedin_posts` (`title`, `body`, `image_path`, `image_alt`, `publish_date`, `publish_time`, `reason`, `published_at`). La imagen es un PNG dibujado en el servidor con `drawSvgToPng` (`figures.ts`, el mismo método de las figuras) en `{user_id}/linkedin/`; se borra con el post o al sustituirla.
+- Lógica pura en `features/contenido/linkedin-input.ts` (`LinkedinPostInput`, que normaliza el texto antes de contar; `normalizePostText`, `postDayError`: no se guarda un día pasado; `postWhenLabel`); servidor en `linkedin.ts` (`savePost`, `listPostsForClaude`, `getLinkedinPosts`, `postsOn`) y `linkedin-actions.ts` (`setPostPublished`, `deleteLinkedinPost`). En la app solo se copia el texto (`CopyButton`), se abre la imagen, se marca como publicado y se borra: para cambiar algo se le pide a Claude.
+- El resumen de la mañana del cron añade «LinkedIn: «T» a las HH:MM» (posts pendientes de hoy) a la línea de contenido, bajo el interruptor «Grabar o publicar hoy»; el calendario global los muestra en el área Contenido (`type: "post"`).
 
 ## Gym y objetivos (fase 4)
 

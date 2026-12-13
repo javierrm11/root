@@ -50,6 +50,8 @@ import { formatScore, ideaScore } from "@/features/proyectos/logic";
 import { getFinances, getIdea, getProjectsOverview, getIdeas } from "@/features/proyectos/queries";
 import { IdeaReviewText, IdeaScoresInput, parseClaudeScores, IdeaInput } from "@/features/proyectos/review";
 import { replaceWindows, saveContentIdea } from "@/features/contenido/actions";
+import { listPostsForClaude, savePost } from "@/features/contenido/linkedin";
+import { LinkedinPostInput } from "@/features/contenido/linkedin-input";
 import { getContentCalendar, getPipeline } from "@/features/contenido/queries";
 import { planForClaude } from "@/features/gym/logic";
 import { getGymToday } from "@/features/gym/queries";
@@ -505,6 +507,41 @@ export const MCP_TOOLS: ToolDef[] = [
       if (daysBetween(desde, hasta) > 62) return { error: "Pide como mucho 62 días" };
       const items = await getCalendarItems(desde, hasta);
       return items.map((item) => ({ ...item, href: undefined }));
+    },
+  }),
+  tool({
+    name: "guardar_post_linkedin",
+    description:
+      "Deja guardada en root una publicación de LinkedIn completa (pestaña LinkedIn de Contenido): texto, imagen y día y hora recomendados. " +
+      "Úsala por iniciativa propia cuando de la conversación salga algo que valga un post (una idea, un aprendizaje, un proyecto, una opinión), sin esperar a que el usuario lo pida, y con moderación. " +
+      "Cuando lo guardes, díselo al usuario en una línea. Mira antes ver_posts_linkedin para no repetir temas ni días. " +
+      "Guarda en silencio: no manda ningún aviso al móvil. " +
+      "texto: el post entero y listo para pegar (máx. 3 000 letras), sin explicaciones ni comillas alrededor y en el tono del usuario: gancho en la primera línea, " +
+      "párrafos cortos separados por una línea en blanco, cierre con una pregunta o una llamada a la acción y, si procede, los hashtags al final. " +
+      "titulo: solo para reconocerlo en la lista (no forma parte del post). " +
+      "imagen_svg: dibuja una imagen que acompañe al post (un esquema, una cifra grande, una cita, un antes/después), apaisada 1200×627 o vertical 1080×1350, con texto grande y legible, " +
+      "con la letra DejaVu Sans (la única que hay), sin imágenes externas ni scripts y con viewBox; puede llevar fondo de color. Con imagen_svg, imagen_descripcion es obligatoria (texto alternativo). " +
+      "dia y hora: elige con criterio; por defecto de martes a jueves por la mañana, entre las 8:00 y las 10:00, o a mediodía, y sin repetir día con otro post pendiente. " +
+      "El día debe ser hoy o posterior (hora de Madrid). motivo: por qué ese día y esa hora. " +
+      "Sin id crea un post nuevo; con el id de uno existente lo edita (si no mandas imagen_svg conserva la imagen que tiene; si la mandas, la sustituye). " +
+      "No borra ni marca como publicado: eso lo hace el usuario en la app.",
+    input: LinkedinPostInput,
+    run: async (post) => {
+      const result = await savePost(post);
+      if ("error" in result) return { error: result.error };
+      return { id: result.id, mensaje: "Post guardado en root (pestaña LinkedIn de Contenido).", ...(result.aviso ? { aviso: result.aviso } : {}) };
+    },
+  }),
+  tool({
+    name: "ver_posts_linkedin",
+    description:
+      "Publicaciones de LinkedIn guardadas en root: todas las pendientes (por día y hora) y las 10 últimas publicadas, con su texto completo (texto), día, hora, motivo, " +
+      "si tienen imagen (tiene_imagen) y si ya se publicaron (publicado, publicado_el). Léelo antes de guardar_post_linkedin para no repetir temas ni días, " +
+      "y para editar un post existente con su id. Solo lectura.",
+    input: z.object({}),
+    run: async () => {
+      const posts = await listPostsForClaude();
+      return { hoy: todayISO(), posts };
     },
   }),
   tool({

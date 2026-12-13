@@ -74,6 +74,18 @@ export type TopicFormula = Owned & {
   position: number;
 };
 
+/** Publicación de LinkedIn que deja Claude (spec 015). `body` es el texto completo, listo para pegar. */
+export type LinkedinPost = Owned & {
+  title: string;
+  body: string;
+  image_path: string | null;
+  image_alt: string | null;
+  publish_date: string;
+  publish_time: string;
+  reason: string | null;
+  published_at: string | null;
+};
+
 export type StudyFile = Owned & {
   subject_id: string;
   topic_id: string | null;
