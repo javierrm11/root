@@ -330,3 +330,65 @@ describe("fórmulas del tema (spec 014)", () => {
     expect(find("resumen_de_hoy").description).not.toMatch(/f[óo]rmulas/i);
   });
 });
+
+// ─── Spec 015: publicaciones de LinkedIn ────────────────────────
+// Ningún mensaje de «Pedir a Claude» cita estas herramientas (no hay botón: se le pide en el chat), así que la
+// lista exacta de «las herramientas que citan los mensajes» no cambia; aquí se comprueba que existen y cómo se describen.
+describe("publicaciones de LinkedIn (spec 015)", () => {
+  const uuid = "0b8e7a0e-3f1c-4d8e-9a55-0b6a1f2c3d4e";
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 627"><rect width="1200" height="627" fill="#112233"/></svg>';
+  const base = { titulo: "Un post", texto: "Gancho.\n\nCuerpo.", dia: "2026-12-20", hora: "09:00" };
+  const find = (name: string) => {
+    const tool = MCP_TOOLS.find((t) => t.name === name);
+    if (!tool) throw new Error(`No existe la herramienta ${name}`);
+    return tool;
+  };
+
+  it("CA-4: guardar_post_linkedin y ver_posts_linkedin existen en MCP_TOOLS", () => {
+    const names = MCP_TOOLS.map((t) => t.name);
+    expect(names).toContain("guardar_post_linkedin");
+    expect(names).toContain("ver_posts_linkedin");
+  });
+
+  it("CA-4: ver_posts_linkedin no pide entrada", () => {
+    const input = find("ver_posts_linkedin").input;
+    expect(Object.keys(input.shape)).toEqual([]);
+    expect(input.safeParse({}).success).toBe(true);
+  });
+
+  it("CA-4: guardar_post_linkedin tiene los campos del contrato", () => {
+    const input = find("guardar_post_linkedin").input;
+    expect(Object.keys(input.shape).sort()).toEqual(["dia", "hora", "id", "imagen_descripcion", "imagen_svg", "motivo", "texto", "titulo"]);
+    expect(input.safeParse(base).success).toBe(true);
+    expect(input.safeParse({ ...base, id: uuid, motivo: "Martes a primera hora", imagen_svg: svg, imagen_descripcion: "Una cifra" }).success).toBe(true);
+  });
+
+  it("CA-4: guardar_post_linkedin aplica las reglas de LinkedinPostInput", () => {
+    const input = find("guardar_post_linkedin").input;
+    const bad = [
+      { titulo: "" },
+      { titulo: "a".repeat(121) },
+      { texto: "" },
+      { texto: "a".repeat(3001) },
+      { motivo: "a".repeat(301) },
+      { dia: "2026-02-30" },
+      { hora: "25:00" },
+      { id: "123" },
+      { imagen_svg: svg },
+    ];
+    for (const fields of bad) expect(input.safeParse({ ...base, ...fields }).success, JSON.stringify(fields).slice(0, 40)).toBe(false);
+  });
+
+  it("CA-4: la descripción de guardar_post_linkedin pide la iniciativa propia, mirar ver_posts_linkedin, la línea en blanco y «hoy o posterior»", () => {
+    const description = find("guardar_post_linkedin").description;
+    expect(description).toMatch(/iniciativa propia/i);
+    expect(description).toContain("ver_posts_linkedin");
+    expect(description).toMatch(/l[ií]nea en blanco/i);
+    expect(description).toContain("hoy o posterior");
+    expect(description).toContain("DejaVu Sans");
+  });
+
+  it("CA-4: ver_posts_linkedin tiene descripción", () => {
+    expect(find("ver_posts_linkedin").description.trim()).not.toBe("");
+  });
+});

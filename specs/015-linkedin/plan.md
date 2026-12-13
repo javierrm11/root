@@ -97,7 +97,7 @@ Archivos nuevos: `src/features/contenido/linkedin-input.test.ts` (unit), `tests/
 | CA-1 | `LinkedinPostInput`: límites 120/121, 3 000/3 001, 300/301, fechas y horas inválidas, `id` no uuid, SVG sin descripción | unit | `linkedin-input.test.ts` |
 | CA-2 | `normalizePostText` con los ejemplos de la spec | unit | `linkedin-input.test.ts` |
 | CA-3 | `postDayError` ayer/hoy/mañana, y `postWhenLabel` | unit | `linkedin-input.test.ts` |
-| CA-4 | Las dos herramientas existen, `ver_posts_linkedin` sin entrada, descripciones con las frases clave, la lista exacta suma las dos | unit | `schemas.test.ts` |
+| CA-4 | Las dos herramientas existen, `ver_posts_linkedin` sin entrada, descripciones con las frases clave, la lista de herramientas citadas por los mensajes no cambia | unit | `schemas.test.ts` |
 | CA-5 | Crear con imagen: fila, texto normalizado, PNG en `<userId>/linkedin/`, sin aviso | integ | `linkedin.test.ts` |
 | CA-6 | Día pasado, SVG con `<script>`, sin `viewBox`, sin descripción: error y nada guardado | integ | `linkedin.test.ts` |
 | CA-7 | Editar por `id` conservando y sustituyendo la imagen; `published_at` intacto | integ | `linkedin.test.ts` |
@@ -111,7 +111,7 @@ Archivos nuevos: `src/features/contenido/linkedin-input.test.ts` (unit), `tests/
 | CA-15 | Orden, chips, día y hora, motivo, imagen y texto con líneas en blanco | e2e | `linkedin.spec.ts` |
 | CA-16 | Copiar, marcar como publicado y pendiente, y borrar | e2e | `linkedin.spec.ts` |
 
-Tests que ya existen y cambian: `schemas.test.ts` (lista exacta, cambio querido). `figures.test.ts` y `figuras-tema.test.ts` deben seguir en verde tras extraer `drawSvgToPng` (*Docker*).
+Tests que ya existen y cambian: `schemas.test.ts` solo se amplía (la lista de herramientas citadas por los mensajes no cambia). `figures.test.ts` y `figuras-tema.test.ts` deben seguir en verde tras extraer `drawSvgToPng` (*Docker*).
 
 ## Migraciones de BD
 `supabase/migrations/20261213000000_linkedin_posts.sql` (T1), posterior a `…_formulas_tema.sql`: el SQL de §6 de la spec. Producción: aplicar en el SQL editor **antes** de subir a `main` y después reconectar el conector.
