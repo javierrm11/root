@@ -34,9 +34,11 @@ function firstMessage(error: z.ZodError): string {
   return root === "ofertas" && typeof index === "number" ? `Oferta ${index + 1}: ${issue.message}` : issue.message;
 }
 
-/** Un `null` de Claude en un campo opcional es lo mismo que no mandarlo. */
+/** Un `null` o una cadena vacía de Claude en un campo opcional es lo mismo que no mandarlo. */
 const withoutNulls = (value: unknown) =>
-  value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null)) : value;
+  value && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null && v !== ""))
+    : value;
 
 /**
  * Inserta las ofertas que aún no estén (por `dedupe_key`, también dentro del propio lote) y devuelve las guardadas y las omitidas.

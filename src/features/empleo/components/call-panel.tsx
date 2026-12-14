@@ -14,7 +14,7 @@ export function CallPanel({ offer }: { offer: Pick<JobOffer, "id" | "title" | "c
     <Section title="Guion de la llamada">
       {offer.call_script ? (
         <article className="rounded-2xl bg-surface-2 px-3.5 pt-3.5 pb-1">
-          <Markdown>{offer.call_script}</Markdown>
+          <Markdown math={false}>{offer.call_script}</Markdown>
         </article>
       ) : (
         <p className="text-sm text-muted">

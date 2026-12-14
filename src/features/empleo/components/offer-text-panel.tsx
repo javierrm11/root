@@ -16,7 +16,7 @@ export function OfferTextPanel({ offer }: { offer: Pick<JobOffer, "description" 
     <div className="flex flex-col gap-3.5">
       <Section title="Texto de la oferta">
         {offer.description ? (
-          <Markdown>{offer.description}</Markdown>
+          <Markdown math={false}>{offer.description}</Markdown>
         ) : (
           <p className="text-sm text-muted">Esta oferta no tiene texto guardado. Sin él, Claude no puede valorar bien el encaje: pídele que lo busque en el enlace o pégalo a mano.</p>
         )}
