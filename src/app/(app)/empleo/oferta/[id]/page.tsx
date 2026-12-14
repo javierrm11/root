@@ -42,7 +42,7 @@ async function OfferView({ id }: { id: string }) {
   screenCache();
   const data = await getOffer(id);
   if (!data) notFound();
-  const { offer, cvUrl, cvUploaded, stale } = data;
+  const { offer, cvUploaded, stale } = data;
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -51,7 +51,7 @@ async function OfferView({ id }: { id: string }) {
         label="Secciones de la oferta"
         items={[
           { id: "encaje", label: "Encaje", panel: <MatchPanel offer={offer} stale={stale} cvUploaded={cvUploaded} /> },
-          { id: "cv", label: "Mi CV", panel: <CvPanel offer={offer} cvUrl={cvUrl} cvUploaded={cvUploaded} /> },
+          { id: "cv", label: "Mi CV", panel: <CvPanel offer={offer} cvUrl={null} cvUploaded={cvUploaded} /> },
           { id: "llamada", label: "Llamada", panel: <CallPanel offer={offer} /> },
           { id: "oferta", label: "Oferta", panel: <OfferTextPanel offer={offer} /> },
         ]}

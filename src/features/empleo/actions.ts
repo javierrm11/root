@@ -3,14 +3,17 @@
 import { redirect } from "next/navigation";
 import { invalid, mutate, type ActionResult } from "@/lib/actions";
 import { JOB_SOURCES, JOB_STATUS, keysOf } from "@/lib/constants";
+import { todayISO } from "@/lib/dates";
 import { oneOf, optText, text } from "@/lib/form";
-import { removePaths } from "@/lib/storage";
 import { JobOfferInput } from "./input";
 import { NOT_FOUND, insertOffers } from "./offers";
 
 // Lo que el usuario hace con las ofertas en la app (spec 016). Claude no cambia el estado ni borra: lo hace el usuario.
 
-/** «Añadir una oferta» a mano: entra como «nueva» y respeta la misma clave que las de Claude (no se repite). */
+/**
+ * «Añadir una oferta» a mano: entra como «nueva», con fecha de publicación de hoy (la oferta que añades es de hoy; así pasa la
+ * misma validación que las de Claude) y respeta la misma clave que las de Claude (no se repite).
+ */
 export async function addOffer(fd: FormData): Promise<ActionResult> {
   return mutate(async ({ supabase }) => {
     const parsed = JobOfferInput.safeParse({
@@ -22,6 +25,7 @@ export async function addOffer(fd: FormData): Promise<ActionResult> {
       salario: optText(fd, "salary") ?? undefined,
       descripcion: optText(fd, "description") ?? undefined,
       contacto: optText(fd, "contact") ?? undefined,
+      publicada: todayISO(),
     });
     if (!parsed.success) return invalid(parsed.error.issues[0].message);
     const result = await insertOffers(supabase, [parsed.data]);
@@ -41,14 +45,12 @@ export async function setOfferStatus(id: string, status: string): Promise<Action
   });
 }
 
-/** Borra la oferta y el PDF de su CV adaptado. Primero la fila y después el archivo: si falla el borrado, el PDF sigue donde apunta. */
+/** Borra la oferta. Solo la fila: ya no se guarda ningún PDF (el CV adaptado es texto) y Storage no se toca. */
 export async function deleteOffer(id: string): Promise<ActionResult> {
   return mutate(async ({ supabase }) => {
-    const { data: offer } = await supabase.from("job_offers").select("cv_path").eq("id", id).maybeSingle();
-    if (!offer) return invalid(NOT_FOUND);
-    const { error } = await supabase.from("job_offers").delete().eq("id", id);
+    const { data, error } = await supabase.from("job_offers").delete().eq("id", id).select("id");
     if (error) return { error };
-    await removePaths(supabase, [offer.cv_path]);
+    if (!data?.length) return invalid(NOT_FOUND);
   });
 }
 

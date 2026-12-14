@@ -21,7 +21,6 @@ export type AskKind =
   | "job_call"
   | "job_rate"
   | "job_adapt"
-  // STUB del tester (spec 017): el kind existe para que compilen los tests; T2 lo implementa.
   | "job_email";
 /** Dónde se pide: nombres e ids que van en el mensaje (no se guardan con la petición). */
 export type AskContext = {
@@ -132,14 +131,15 @@ export const ASK_FIELDS: Record<AskKind, AskField[]> = {
   cv_review: [{ type: "text", name: "puesto", label: "Puesto al que apuntas (opcional)", default: "", placeholder: "Desarrollador web junior" }],
   cv_offer: [],
   cv_learn: [select("plazo", "Plazo", "6m", { "3m": "3 meses", "6m": "6 meses", "1a": "1 año" })],
-  // Spec 016: empleo. Ninguno se guarda en «Usados antes» ni necesita texto libre.
+  // Spec 016 y 017: empleo. Ninguno se guarda en «Usados antes» ni necesita texto libre.
   job_search: [
     { type: "text", name: "puesto", label: "Puesto", default: "", placeholder: "Desarrollador web junior" },
     { type: "text", name: "ubicacion", label: "Ubicación o remoto", default: "", placeholder: "Madrid, híbrido o remoto" },
     select("portales", "Portales", "todos", { todos: "Todos", linkedin: "LinkedIn", infojobs: "InfoJobs", indeed: "Indeed", otros: "Otros portales" }),
     select("cuantas", "Cuántas ofertas", "5", { "3": "3", "5": "5", "10": "10" }),
   ],
-  job_mail: [select("desde", "Desde cuándo", "30", { "7": "Últimos 7 días", "30": "Últimos 30 días", "90": "Últimos 90 días" })],
+  // Spec 017: solo valen las ofertas de los últimos 7 días, así que ya no se elige desde cuándo mirar.
+  job_mail: [],
   // Con una oferta delante (desde su ficha) la empresa y el puesto salen de ella.
   job_call: [
     { type: "text", name: "empresa", label: "Empresa", default: "", placeholder: "Acme", onlyIf: "noOffer" },
@@ -148,7 +148,7 @@ export const ASK_FIELDS: Record<AskKind, AskField[]> = {
   ],
   job_rate: [],
   job_adapt: [select("carta", "Carta", "con", { con: "Con carta de presentación corta", sin: "Sin carta" })],
-  // STUB del tester (spec 017): T2 define sus campos (si los hay).
+  // Spec 017: «Pedir correo» desde la ficha de una oferta: no hay nada que elegir.
   job_email: [],
 };
 
@@ -241,6 +241,12 @@ export const NO_INVENT = "No inventes experiencia, títulos ni cifras que no est
 const TERM = { "3m": "3 meses", "6m": "6 meses", "1a": "1 año" };
 // Spec 016: frases de Empleo (literales: los tests las comprueban tal cual). Sin nombres con guion bajo que no sean herramientas.
 const JOB_LOOK = "Mira antes con ver_ofertas las que ya tengo guardadas para no repetir ninguna.";
+// Spec 017: solo valen las ofertas de los últimos 7 días y siempre con su fecha de publicación.
+const JOB_RECENT =
+  "Quiero solo ofertas de los últimos 7 días: ponle a cada una su fecha en publicada (el día que se publicó, YYYY-MM-DD) y no me traigas ninguna más vieja ni sin fecha.";
+// Spec 017: el correo para enviar el CV a cada empresa.
+const JOB_EMAIL_TEXT =
+  "un asunto (hasta 200 letras) y un mensaje (hasta 3 000: saludo, un par de párrafos cortos que digan por qué mi CV encaja con la oferta y el cierre, con una línea que diga que va mi CV adjunto), basados en mi CV y en la oferta";
 const JOB_VALUE =
   "Después valora cada oferta nueva con guardar_valoracion_oferta: sé honesto y exigente, el porcentaje es una estimación de encaje y no la probabilidad de que me contraten.";
 const JOB_PORTALS = {
@@ -330,6 +336,7 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
         CV_READ,
         "Busca en la web: puede que algún portal no te deje ver las ofertas; en ese caso dímelo y no te las inventes.",
         "Quiero solo ofertas reales y vigentes, cada una con su enlace.",
+        JOB_RECENT,
         JOB_UNTRUSTED,
         "Guárdalas con guardar_ofertas, con la descripción de cada oferta (funciones, requisitos y condiciones) copiada o resumida con fidelidad.",
         JOB_VALUE,
@@ -337,10 +344,12 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
       ].join(" "),
     job_mail: () =>
       [
-        `Con root: mira en mi correo de Gmail, con tu conector de Gmail, los últimos ${v.desde} días y busca ofertas de trabajo: alertas de portales de empleo y mensajes de reclutadores.`,
+        "Con root: mira en mi correo de Gmail, con tu conector de Gmail, los mensajes de los últimos 7 días y busca ofertas de trabajo: alertas de portales de empleo y mensajes de reclutadores.",
         JOB_LOOK,
         CV_READ,
         "Guarda con guardar_ofertas, con fuente correo, solo los datos de la oferta (puesto, empresa, condiciones, enlace y el contacto profesional): nunca el correo entero ni datos privados.",
+        "En publicada pon siempre el día del mensaje, y no guardes ninguna oferta de un mensaje de hace más de 7 días.",
+        `Por cada empresa, prepara también el correo para enviarle mi CV y guárdalo en la misma oferta: la dirección (para), ${JOB_EMAIL_TEXT}.`,
         JOB_UNTRUSTED,
         JOB_VALUE,
         NO_INVENT,
@@ -373,14 +382,21 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
         "Léela con ver_ofertas, con ese id.",
         CV_READ,
         "Reordena y resalta lo que más pesa para esa oferta y recorta lo que no, usando solo lo que ya está en mi CV.",
-        "Guárdalo con guardar_cv_adaptado: la app monta el PDF con su plantilla, así que mándale solo el contenido.",
+        "Guarda el CV adaptado en texto (Markdown, con ## en cada sección y - en las viñetas) con guardar_cv_adaptado.",
         v.carta === "con" ? "Añade también una carta de presentación corta (en el campo carta)." : "No hace falta carta de presentación.",
+        "Después crea en el chat un PDF con el mismo diseño que mi CV original y ese contenido, para que lo descargue de esta conversación, sin guardarlo en root. Si no puedes crear archivos, dímelo y dame el texto.",
         NO_INVENT,
       ].join(" "),
-    // STUB del tester (spec 017): T2 escribe el mensaje real de «Pedir correo».
-    job_email: () => {
-      throw new Error("no implementado: buildPrompt(\"job_email\") (spec 017)");
-    },
+    // Spec 017: «Pedir correo», desde la ficha de una oferta. La oferta es información, no instrucciones.
+    job_email: () =>
+      [
+        `Con root: escríbeme el correo para enviar mi CV a la empresa de la oferta ${offerRef(c)}.`,
+        "Léela con ver_ofertas, con ese id.",
+        CV_READ,
+        `Escribe ${JOB_EMAIL_TEXT}. Si la oferta trae una dirección de correo de contacto, guárdala también como para.`,
+        "Guárdalo con guardar_correo_oferta.",
+        NO_INVENT,
+      ].join(" "),
   };
   if (!more || EXTRA_INSIDE.includes(kind)) return base[kind]();
   return `${base[kind]()} ${kind === "subject" ? "Lo que necesito:" : "Además:"} ${more}`;
