@@ -1,6 +1,6 @@
 # Spec 017 — Ofertas: solo las de 7 días, correo para enviar el CV y CV adaptado en texto
 
-> Estado: borrador (2026-12-14) · Fecha: 2026-12-14 · Backlog: #20 · Rama: `feat/017-ofertas-ajustes`
+> Estado: aprobada (2026-12-14) · Fecha: 2026-12-14 · Backlog: #20 · Rama: `feat/017-ofertas-ajustes`
 
 ## 1. Resumen
 Tres ajustes sobre «Empleo › Ofertas» (spec 016), pedidos por el usuario tras probarla:
@@ -63,6 +63,7 @@ Tres ajustes sobre «Empleo › Ofertas» (spec 016), pedidos por el usuario tra
 - Volver a guardar CV adaptados como archivo, o conservar la plantilla de PDF de la app.
 - Cambiar «Encaje», «Llamada» o los filtros de estado y fuente.
 - Un cron que busque ofertas cada día.
+- **Enviar el CV a empresas cercanas a Villafranca de Córdoba, de más cerca a más lejos y de 10 en 10:** el usuario lo pidió el 2026-12-14 y se separa en la **spec 018** (backlog #21), pendiente de decidir de dónde sale la lista de empresas.
 
 ## 5. Cómo se implementaría
 - **Enfoque:** cambios sobre lo de la spec 016. Una migración **aditiva** (columnas nuevas), pura lógica de fechas y orden, una herramienta MCP nueva y otra cambiada, una pestaña más en la ficha y se elimina el generador de PDF.
