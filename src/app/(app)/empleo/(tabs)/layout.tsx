@@ -1,0 +1,18 @@
+import { PageHeader } from "@/components/layout/page-header";
+import { TopNav, type NavItem } from "@/components/layout/tab-nav";
+
+const TABS: NavItem[] = [
+  { href: "/empleo/curriculum", label: "Currículum" },
+  { href: "/empleo/ofertas", label: "Ofertas" },
+];
+
+/** Empleo (specs 013 y 016): pestañas Currículum y Ofertas arriba del todo y, debajo, el título con la vuelta a Hoy. */
+export default function EmpleoLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <TopNav items={TABS} label="Secciones de empleo" />
+      <PageHeader title="Empleo" back={{ href: "/", label: "Hoy" }} />
+      {children}
+    </>
+  );
+}

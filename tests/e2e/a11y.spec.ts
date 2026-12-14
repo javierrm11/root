@@ -21,7 +21,7 @@ test("/login sin violaciones críticas", async ({ page }) => {
 test.describe("con sesión", () => {
   test.use({ storageState: OWNER.state });
 
-  for (const path of ["/", "/estudios", "/proyectos", "/contenido", "/gym", "/calendario"]) {
+  for (const path of ["/", "/estudios", "/proyectos", "/contenido", "/gym", "/calendario", "/empleo/curriculum", "/empleo/ofertas"]) {
     test(`${path} sin violaciones críticas`, async ({ page }) => {
       expect(await audit(page, path)).toEqual([]);
     });

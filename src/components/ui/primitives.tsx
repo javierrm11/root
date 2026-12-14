@@ -210,9 +210,16 @@ export function DateBlock({ iso }: { iso: string }) {
 }
 
 /** Filtro con pastillas que son enlaces (?periodo=…), sin JS. */
-export function LinkPills({ items }: { items: Array<{ href: string; label: string; active: boolean; count?: number }> }) {
+export function LinkPills({
+  items,
+  label,
+}: {
+  items: Array<{ href: string; label: string; active: boolean; count?: number }>;
+  /** Nombre de la barra para lectores de pantalla (útil si hay varias en la misma pantalla). */
+  label?: string;
+}) {
   return (
-    <nav className="-mx-5 mb-4 flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none]">
+    <nav aria-label={label} className="-mx-5 mb-4 flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none]">
       {items.map((item) => (
         <Link
           key={item.href}

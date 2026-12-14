@@ -246,6 +246,43 @@ export const RESUME_ADVICE_KINDS = catalog({
 
 export type ResumeAdviceKind = keyof typeof RESUME_ADVICE_KINDS;
 
+// ─── Empleo: ofertas (spec 016) ─────────────────────────────────────
+/** De dónde sale una oferta. Coincide con el enum `job_source`. «Teléfono» son las que se trabajan llamando. */
+export const JOB_SOURCES = catalog({
+  linkedin: { label: "LinkedIn", tone: "study" },
+  infojobs: { label: "InfoJobs", tone: "work" },
+  indeed: { label: "Indeed", tone: "gym" },
+  otro: { label: "Otro portal", tone: "mut" },
+  correo: { label: "Correo", tone: "acc" },
+  telefono: { label: "Teléfono", tone: "content" },
+});
+
+/** Cómo va la oferta; lo cambia el usuario. Coincide con el enum `job_status`. */
+export const JOB_STATUS = catalog({
+  nueva: { label: "Nueva", tone: "acc" },
+  aplicada: { label: "Aplicada", tone: "gym" },
+  descartada: { label: "Descartada", tone: "mut" },
+});
+
+/** Qué hacer con la oferta según Claude. Coincide con el enum `job_verdict`. */
+export const JOB_VERDICTS = catalog({
+  aplicar: { label: "Aplica", tone: "gym" },
+  adaptar: { label: "Aplica adaptando el CV", tone: "work" },
+  descartar: { label: "No merece la pena", tone: "mut" },
+});
+
+/** Cuánto pesa lo que le falta al CV frente a la oferta. Va dentro de `match_gaps` (jsonb), no es un enum. */
+export const GAP_SEVERITY = catalog({
+  bloquea: { label: "Bloquea", tone: "content" },
+  pesa: { label: "Pesa", tone: "work" },
+  menor: { label: "Menor", tone: "mut" },
+});
+
+export type JobSource = keyof typeof JOB_SOURCES;
+export type JobStatus = keyof typeof JOB_STATUS;
+export type JobVerdict = keyof typeof JOB_VERDICTS;
+export type GapSeverity = keyof typeof GAP_SEVERITY;
+
 export type PhotoAngle = keyof typeof PHOTO_ANGLES;
 export type SetKind = keyof typeof SET_KINDS;
 export type GoalMetric = keyof typeof GOAL_METRICS;

@@ -10,13 +10,24 @@ import { figureId } from "@/features/estudios/figure-input";
  * Markdown con tablas y fórmulas LaTeX ($…$ y $$…$$), para guías, ejercicios y resúmenes.
  * Es un Server Component: se pinta en el servidor y se puede pasar ya hecho a un Client Component.
  * `figures` (id → URL) resuelve las imágenes `figura:<id>`; si falta una, se lee su descripción.
+ * `math={false}` desactiva las fórmulas: para textos de fuera donde un «$» es un precio («$50k – $60k»), no una fórmula.
  */
-export function Markdown({ children, className, figures }: { children: string; className?: string; figures?: Record<string, string> }) {
+export function Markdown({
+  children,
+  className,
+  figures,
+  math = true,
+}: {
+  children: string;
+  className?: string;
+  figures?: Record<string, string>;
+  math?: boolean;
+}) {
   return (
     <div className={cn("md", className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[rehypeKatex]}
+        remarkPlugins={math ? [remarkGfm, remarkMath] : [remarkGfm]}
+        rehypePlugins={math ? [rehypeKatex] : []}
         urlTransform={(url, key, node) => {
           const id = figureId(url);
           if (id !== null) return figures?.[id] ?? "";

@@ -279,7 +279,7 @@ describe("MCP", () => {
     expect(await call(user, "ver_pagina_curriculum", { pagina: 999 })).toEqual({ error: "El currículum tiene 1 página" });
   });
 
-  it("CA-7: guardar_consejo_curriculum guarda y avisa al móvil con enlace a la pantalla", async () => {
+  it("CA-7 y CA-22 (spec 016): guardar_consejo_curriculum guarda y avisa al móvil con enlace a /empleo/curriculum", async () => {
     const user = await newUser();
     await withResume(user);
 
@@ -291,7 +291,7 @@ describe("MCP", () => {
         kind: "claude",
         title: "Claude te ha dejado una recomendación para tu CV",
         body: "«Backend en Acme» · Adaptar a una oferta",
-        url: "/curriculum",
+        url: "/empleo/curriculum",
       },
     ]);
   });

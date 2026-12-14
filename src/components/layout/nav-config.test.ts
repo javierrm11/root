@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { MENU } from "./nav-config";
 
-describe("menú (spec 013)", () => {
-  it("CA-1: «Currículum» sale en el menú y lleva a /curriculum", () => {
-    expect(MENU.filter((item) => item.href === "/curriculum")).toEqual([
-      expect.objectContaining({ label: "Currículum", hint: "Tu CV y cómo mejorarlo" }),
-    ]);
+describe("menú (specs 013 y 016)", () => {
+  it("CA-9 (spec 016): «Empleo» sale en el menú, lleva a /empleo y dice «Tu CV y las ofertas»", () => {
+    expect(MENU.filter((item) => item.href === "/empleo")).toEqual([expect.objectContaining({ label: "Empleo", hint: "Tu CV y las ofertas" })]);
+  });
+
+  it("CA-9 (spec 016): ya no hay ninguna entrada que lleve a /curriculum ni se llame «Currículum»", () => {
+    expect(MENU.filter((item) => item.href === "/curriculum")).toEqual([]);
+    expect(MENU.filter((item) => item.label === "Currículum")).toEqual([]);
+  });
+
+  it("CA-9 (spec 016): «Empleo» conserva el icono del CV y no repite entradas", () => {
+    expect(MENU.find((item) => item.href === "/empleo")?.icon).toBe("cv");
+    const hrefs = MENU.map((item) => item.href);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 });
