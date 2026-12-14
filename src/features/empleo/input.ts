@@ -1,18 +1,17 @@
-// Empleo (spec 016): lo que se acepta al guardar ofertas, valoraciones y CV adaptados, y cómo se reconoce una
-// oferta repetida. Puro (sin servidor): lo usan la app, el MCP y el generador del PDF.
+// Empleo (spec 016 y 017): lo que se acepta al guardar ofertas (solo de los últimos 7 días, con su correo),
+// valoraciones, CV adaptados en texto y correos, y cómo se reconoce una oferta repetida. Puro (sin servidor):
+// lo usan la app y el MCP.
 import { z } from "zod";
 import { GAP_SEVERITY, JOB_SOURCES, JOB_VERDICTS, keysOf } from "@/lib/constants";
-import { todayISO } from "@/lib/dates";
+import { addDays, todayISO } from "@/lib/dates";
+import { OFFER_WINDOW_DAYS } from "./logic";
 
-/** Carpeta de los CV adaptados dentro de la del usuario en Storage: {user_id}/ofertas/. */
-export const OFFERS_FOLDER = "ofertas";
+// La constante vive en logic.ts (puro, también lo usan los componentes) y se reexporta aquí.
+export { OFFER_WINDOW_DAYS };
 
-/** Máximo de ofertas por usuario y por llamada a `guardar_ofertas`. */
+/** Máximo de ofertas por usuario (las visibles: ver `isVisible`) y por llamada a `guardar_ofertas`. */
 export const MAX_OFFERS = 500;
 export const MAX_OFFERS_PER_CALL = 30;
-
-/** Tope de letras de todo el CV adaptado (para que el PDF siga siendo un CV). */
-export const MAX_CV_LETTERS = 30_000;
 
 /** YYYY-MM-DD y que la fecha exista (no vale 2026-02-30). */
 function isRealDay(value: string) {
@@ -37,7 +36,28 @@ function isHttpUrl(value: string) {
 /** Un texto recortado de 0 a `max` letras (los opcionales de una oferta; los límites coinciden con los `check` de `job_offers`). */
 const text = (max: number, label: string) => z.string().trim().max(max, `${label} es demasiado largo (máx. ${max} letras)`);
 
-export const JobOfferInput = z.object({
+/** Un correo con forma de dirección (algo@dominio.tld): no valida que exista, solo que no sea cualquier texto. */
+const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+/** La dirección a la que se manda el CV (hasta 200). Una cadena vacía es lo mismo que no tenerla. */
+const emailAddress = z
+  .string()
+  .trim()
+  .max(200, "La dirección es demasiado larga (máx. 200 letras)")
+  .refine((value) => value === "" || isEmail(value), "La dirección no parece un correo (algo@empresa.com)");
+
+/** Día de publicación: fecha real, no futura y de hace 7 días como máximo (hora de Madrid). */
+const publicationDay = z.string().superRefine((value, ctx) => {
+  if (!isRealDay(value)) {
+    ctx.addIssue({ code: "custom", message: "La fecha de publicación debe ser una fecha real YYYY-MM-DD" });
+    return;
+  }
+  const today = todayISO();
+  if (value > today) ctx.addIssue({ code: "custom", message: "La fecha de publicación no puede ser futura" });
+  else if (value < addDays(today, -OFFER_WINDOW_DAYS)) ctx.addIssue({ code: "custom", message: "La oferta es de hace más de 7 días: solo se guardan las de los últimos 7" });
+});
+
+const JobOfferFields = z.object({
   titulo: z.string().trim().min(1, "Ponle un título a la oferta").max(160, "El título es demasiado largo (máx. 160 letras)").describe("Puesto tal como lo anuncia la oferta"),
   empresa: z.string().trim().min(1, "Indica la empresa").max(120, "La empresa es demasiado larga (máx. 120 letras)"),
   fuente: z.enum(keysOf(JOB_SOURCES), "La fuente debe ser linkedin, infojobs, indeed, otro, correo o telefono").describe("De dónde sale: linkedin, infojobs, indeed, otro (otro portal), correo o telefono"),
@@ -52,12 +72,21 @@ export const JobOfferInput = z.object({
   salario: text(120, "El salario").optional(),
   descripcion: text(8000, "La descripción").optional().describe("Funciones, requisitos y condiciones copiados o resumidos con fidelidad (máx. 8 000 letras)"),
   contacto: text(200, "El contacto").optional().describe("Nombre de la persona y cómo localizarla (dato profesional)"),
-  publicada: z
-    .string()
-    .refine(isRealDay, "La fecha de publicación debe ser una fecha real YYYY-MM-DD")
-    .refine((day) => day <= todayISO(), "La fecha de publicación no puede ser futura")
-    .optional()
-    .describe("Día en que se publicó, YYYY-MM-DD, hoy o anterior"),
+  publicada: publicationDay.optional().describe("Día en que se publicó, YYYY-MM-DD: de hace 7 días como máximo hasta hoy. Obligatoria salvo con fuente telefono"),
+  para: emailAddress.optional().describe("Dirección de correo de la empresa o del reclutador a la que mandar el CV"),
+  asunto: text(200, "El asunto").optional().describe("Asunto del correo para enviar el CV (máx. 200 letras)"),
+  mensaje: text(3000, "El mensaje").optional().describe("Texto del correo para enviar el CV, con saludo, por qué encajas y el cierre (máx. 3 000 letras)"),
+});
+
+/** La fecha de publicación es obligatoria menos en «telefono» (una llamada que se prepara no tiene fecha de publicación). */
+export const JobOfferInput = JobOfferFields.superRefine((offer, ctx) => {
+  if (offer.publicada === undefined && offer.fuente !== "telefono") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["publicada"],
+      message: "Indica la fecha de publicación (YYYY-MM-DD): solo se guardan las ofertas de los últimos 7 días",
+    });
+  }
 });
 
 export type JobOfferInput = z.infer<typeof JobOfferInput>;
@@ -160,82 +189,35 @@ export const MatchInput = z.object({
 
 export type MatchInput = z.infer<typeof MatchInput>;
 
-// ─── CV adaptado ────────────────────────────────────────────────────
+// ─── CV adaptado en texto y correo de la oferta (spec 017) ──────────
 
-const line = (max: number, label: string) => z.string().trim().min(1, `${label} no puede estar vacío`).max(max, `${label} es demasiado largo (máx. ${max} letras)`);
+const offerId = z.string().uuid("La id de la oferta no es válida").describe("Id de la oferta (la da ver_ofertas)");
 
-const Job = z.object({
-  puesto: line(160, "El puesto"),
-  empresa: line(120, "La empresa"),
-  periodo: text(60, "El periodo").describe("«2022 - 2024», «2023 - actualidad»…"),
-  puntos: z.array(line(300, "Un punto de la experiencia")).max(8, "Demasiados puntos en un empleo (máx. 8)"),
+/** guardar_cv_adaptado: el CV adaptado en texto Markdown (el PDF lo crea Claude en el chat) y una carta opcional. */
+export const AdaptedCvInput = z.object({
+  id: offerId,
+  cv: z
+    .string("El CV debe ser un texto en Markdown")
+    .trim()
+    .min(1, "El CV está vacío")
+    .max(20_000, "El CV es demasiado largo (máx. 20 000 letras)")
+    .describe("El CV adaptado en texto Markdown: secciones con ##, viñetas con -. Solo datos del CV real"),
+  carta: text(3000, "La carta").optional().describe("Carta de presentación corta (máx. 3 000 letras); sin carta se conserva la que hay"),
 });
 
-const Project = z.object({
-  nombre: line(160, "El nombre del proyecto"),
-  descripcion: line(400, "La descripción del proyecto"),
-  tecnologias: z.array(line(60, "Una tecnología")).max(12, "Demasiadas tecnologías en un proyecto (máx. 12)"),
+export type AdaptedCvInput = z.infer<typeof AdaptedCvInput>;
+
+/** guardar_correo_oferta: asunto y mensaje obligatorios; la dirección es opcional (vacía = sin dirección). */
+export const OfferEmailInput = z.object({
+  id: offerId,
+  asunto: z.string().trim().min(1, "El asunto está vacío").max(200, "El asunto es demasiado largo (máx. 200 letras)").describe("Asunto del correo para enviar el CV"),
+  mensaje: z
+    .string()
+    .trim()
+    .min(1, "El mensaje está vacío")
+    .max(3000, "El mensaje es demasiado largo (máx. 3 000 letras)")
+    .describe("Texto del correo: saludo, por qué encajas y el cierre, con una línea que diga que va el CV adjunto"),
+  para: emailAddress.optional().describe("Dirección de correo de la empresa o del reclutador"),
 });
 
-const Study = z.object({
-  titulo: line(160, "El título de la formación"),
-  centro: text(160, "El centro"),
-  periodo: text(60, "El periodo"),
-});
-
-const SkillGroup = z.object({
-  grupo: line(80, "El grupo de habilidades"),
-  items: z.array(line(60, "Una habilidad")).max(20, "Demasiadas habilidades en un grupo (máx. 20)"),
-});
-
-/** Todas las letras de un valor anidado (para el tope total del CV). */
-function letters(value: unknown): number {
-  if (typeof value === "string") return value.length;
-  if (Array.isArray(value)) return value.reduce((total: number, item) => total + letters(item), 0);
-  if (value && typeof value === "object") return Object.values(value).reduce((total: number, item) => total + letters(item), 0);
-  return 0;
-}
-
-export const CvInput = z
-  .object({
-    nombre: line(120, "El nombre"),
-    titular: text(160, "El titular").optional().describe("La línea bajo el nombre: «Desarrollador web full stack»"),
-    contacto: z.array(line(120, "Una línea de contacto")).max(6, "Demasiadas líneas de contacto (máx. 6)").describe("Correo, teléfono, ciudad, enlaces"),
-    resumen: text(800, "El resumen").optional(),
-    experiencia: z.array(Job).max(10, "Demasiados empleos (máx. 10)").optional(),
-    proyectos: z.array(Project).max(8, "Demasiados proyectos (máx. 8)").optional(),
-    formacion: z.array(Study).max(8, "Demasiadas formaciones (máx. 8)").optional(),
-    habilidades: z.array(SkillGroup).max(8, "Demasiados grupos de habilidades (máx. 8)").optional(),
-    idiomas: z.array(line(60, "Un idioma")).max(6, "Demasiados idiomas (máx. 6)").optional(),
-  })
-  .refine((cv) => Boolean(cv.experiencia?.length || cv.proyectos?.length || cv.formacion?.length), {
-    message: "Incluye al menos experiencia, proyectos o formación",
-    path: ["experiencia"],
-  })
-  .refine((cv) => letters(cv) <= MAX_CV_LETTERS, {
-    message: "El CV es demasiado largo (máx. 30 000 letras en total)",
-  });
-
-export type CvInput = z.infer<typeof CvInput>;
-
-// ─── Spec 017: ventana de 7 días, CV adaptado en texto y correo de la oferta ───
-// STUB del tester (spec 017): T1 los sustituye por la implementación real (zod) y T2 quita `CvInput`.
-
-/** Días hacia atrás (y hoy) en los que una oferta es visible y se puede guardar. */
-export const OFFER_WINDOW_DAYS = 7;
-
-export type AdaptedCvInput = { id: string; cv: string; carta?: string };
-// STUB del tester (spec 017): esquema de `guardar_cv_adaptado` (id uuid, cv de 1 a 20 000 letras, carta hasta 3 000).
-export const AdaptedCvInput = {
-  safeParse: (): never => {
-    throw new Error("no implementado: AdaptedCvInput (spec 017)");
-  },
-} as unknown as z.ZodType<AdaptedCvInput>;
-
-export type OfferEmailInput = { id: string; asunto: string; mensaje: string; para?: string };
-// STUB del tester (spec 017): esquema de `guardar_correo_oferta` (id uuid, asunto hasta 200, mensaje hasta 3 000, para opcional).
-export const OfferEmailInput = {
-  safeParse: (): never => {
-    throw new Error("no implementado: OfferEmailInput (spec 017)");
-  },
-} as unknown as z.ZodType<OfferEmailInput>;
+export type OfferEmailInput = z.infer<typeof OfferEmailInput>;
