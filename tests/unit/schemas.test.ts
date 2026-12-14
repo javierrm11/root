@@ -41,7 +41,8 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
   // La spec 014 (CA-4) suma el mensaje de las fórmulas del tema (ver_formulas_tema y guardar_formulas_tema).
   // La spec 016 (CA-8) suma los cinco mensajes de Empleo (job_*): citan ver_ofertas, guardar_ofertas, guardar_valoracion_oferta,
   // guardar_cv_adaptado y guardar_guion_llamada (ver_curriculum ya estaba por la spec 013).
-  it("CA-4 (spec 011, 013 y 014), CA-18 (spec 012) y CA-8 (spec 016): las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
+  // La spec 017 (CA-6 y CA-7) suma el mensaje job_email, que cita guardar_correo_oferta.
+  it("CA-4 (spec 011, 013 y 014), CA-18 (spec 012), CA-8 (spec 016) y CA-7 (spec 017): las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
     const ctx = {
       subject: "Álgebra",
       topic: "Tema 1",
@@ -70,6 +71,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
       "job_call",
       "job_rate",
       "job_adapt",
+      "job_email",
     ] as const;
     const prompts = kinds.map((kind) => buildPrompt(kind, ctx)).join(" ");
     const cited = new Set(prompts.match(/\b[a-z]+(?:_[a-z]+)+\b/g)?.filter((n) => !n.endsWith("_id")));
@@ -80,6 +82,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "crear_practica",
         "editar_practica",
         "guardar_consejo_curriculum",
+        "guardar_correo_oferta",
         "guardar_cv_adaptado",
         "guardar_figura_dibujo",
         "guardar_figura_recorte",
@@ -437,11 +440,8 @@ describe("empleo (spec 016)", () => {
   };
   const shapeKeys = (name: string) => Object.keys((find(name).input as z.ZodObject).shape).sort();
   const offer = { titulo: "Desarrollador web", empresa: "Acme", fuente: "linkedin" };
-  const cv = {
-    nombre: "Ana Pérez",
-    contacto: ["ana@example.com"],
-    experiencia: [{ puesto: "Dev", empresa: "Acme", periodo: "2022 - 2024", puntos: ["Hice cosas"] }],
-  };
+  // Spec 017: el CV adaptado es texto Markdown.
+  const cv = "## Experiencia\n\n- Desarrolladora backend en Ñandú Software (2022 - 2024)";
 
   it("CA-8: existen las cinco herramientas en MCP_TOOLS, con descripción", () => {
     const names = MCP_TOOLS.map((t) => t.name);
@@ -473,7 +473,7 @@ describe("empleo (spec 016)", () => {
     expect(input.safeParse({ ofertas: "una oferta" }).success).toBe(false);
   });
 
-  it("CA-8: guardar_valoracion_oferta y guardar_cv_adaptado validan lo que reciben", () => {
+  it("CA-8 (spec 016) y CA-7 (spec 017): guardar_valoracion_oferta y guardar_cv_adaptado (el CV, en texto) validan lo que reciben", () => {
     const match = find("guardar_valoracion_oferta").input;
     const ok = { id: uuid, encaje: 80, veredicto: "adaptar", resumen: "Encaja.", cuadra: ["TS"], falta: [{ texto: "Docker", gravedad: "pesa" }], no_cuadra: [] };
     expect(match.safeParse(ok).success).toBe(true);
@@ -485,7 +485,6 @@ describe("empleo (spec 016)", () => {
     expect(adapted.safeParse({ id: uuid, cv, carta: "Hola" }).success).toBe(true);
     expect(adapted.safeParse({ id: uuid, cv, carta: "a".repeat(3001) }).success).toBe(false);
     expect(adapted.safeParse({ id: "123", cv }).success).toBe(false);
-    expect(adapted.safeParse({ id: uuid, cv: { nombre: "Ana", contacto: [] } }).success, "sin experiencia, proyectos ni formación").toBe(false);
   });
 
   it("CA-8: guardar_guion_llamada pide una id uuid y un guion", () => {
@@ -524,5 +523,85 @@ describe("empleo (spec 016)", () => {
   it("CA-8: guardar_consejo_curriculum y las herramientas de la spec 013 siguen como estaban", () => {
     expect(shapeKeys("guardar_consejo_curriculum")).toEqual(["texto", "tipo", "titulo"]);
     expect(find("ver_curriculum").input.safeParse({}).success).toBe(true);
+  });
+});
+
+// ─── Spec 017: ofertas de 7 días, correo para enviar el CV y CV adaptado en texto ─────────
+describe("empleo (spec 017)", () => {
+  const uuid = "0b8e7a0e-3f1c-4d8e-9a55-0b6a1f2c3d4e";
+  const find = (name: string) => {
+    const tool = MCP_TOOLS.find((t) => t.name === name);
+    if (!tool) throw new Error(`No existe la herramienta ${name}`);
+    return tool;
+  };
+  const shapeKeys = (name: string) => Object.keys((find(name).input as z.ZodObject).shape).sort();
+  const today = new Date().toISOString().slice(0, 10); // solo para que la entrada sea realista: aquí no se valida la fecha
+
+  it("CA-7: existe guardar_correo_oferta, con descripción y los campos del contrato", () => {
+    expect(MCP_TOOLS.map((t) => t.name)).toContain("guardar_correo_oferta");
+    expect(find("guardar_correo_oferta").description.trim()).not.toBe("");
+    expect(shapeKeys("guardar_correo_oferta")).toEqual(["asunto", "id", "mensaje", "para"]);
+  });
+
+  it("CA-7: guardar_correo_oferta pide id uuid, asunto y mensaje; la dirección es opcional", () => {
+    const input = find("guardar_correo_oferta").input;
+    const ok = { id: uuid, asunto: "Candidatura: Backend", mensaje: "Hola, me interesa el puesto. Adjunto mi CV." };
+    expect(input.safeParse(ok).success).toBe(true);
+    expect(input.safeParse({ ...ok, para: "rrhh@acme.com" }).success).toBe(true);
+    expect(input.safeParse({ ...ok, id: "123" }).success, "id que no es uuid").toBe(false);
+    expect(input.safeParse({ id: uuid, mensaje: ok.mensaje }).success, "sin asunto").toBe(false);
+    expect(input.safeParse({ id: uuid, asunto: ok.asunto }).success, "sin mensaje").toBe(false);
+  });
+
+  it("CA-7: guardar_cv_adaptado pide el CV como texto y no como objeto", () => {
+    const input = find("guardar_cv_adaptado").input;
+    expect(shapeKeys("guardar_cv_adaptado")).toEqual(["carta", "cv", "id"]);
+    expect(input.safeParse({ id: uuid, cv: "## Experiencia\n\n- Algo" }).success).toBe(true);
+    expect(input.safeParse({ id: uuid, cv: { nombre: "Ana", contacto: [], experiencia: [{ puesto: "Dev", empresa: "Acme", periodo: "2022", puntos: ["x"] }] } }).success, "objeto").toBe(false);
+  });
+
+  it("CA-7: la descripción de guardar_cv_adaptado dice que no se guarda ningún PDF, que solo es texto y que el PDF lo crea Claude en el chat", () => {
+    const description = find("guardar_cv_adaptado").description;
+    expect(description).toMatch(/ning[uú]n PDF/i);
+    expect(description).toMatch(/texto/i);
+    expect(description).toMatch(/chat/i);
+    expect(description).toContain("ver_curriculum");
+    expect(description).toMatch(/invent/i);
+    // Ya no habla de montar el PDF con la plantilla de la app ni de una ficha con PDF.
+    expect(description).not.toMatch(/plantilla|monta el PDF/i);
+  });
+
+  it("CA-7: las descripciones de guardar_ofertas y ver_ofertas mencionan los 7 días", () => {
+    expect(find("guardar_ofertas").description).toMatch(/7 d[ií]as/);
+    expect(find("ver_ofertas").description).toMatch(/7 d[ií]as/);
+  });
+
+  it("CA-7: la descripción de guardar_ofertas pide «publicada» y el correo (para, asunto y mensaje) con fuente correo", () => {
+    const description = find("guardar_ofertas").description;
+    expect(description).toContain("publicada");
+    for (const field of ["para", "asunto", "mensaje"]) expect(description, field).toContain(field);
+    expect(description).toMatch(/correo/i);
+  });
+
+  it("CA-7: guardar_ofertas conserva para, asunto, mensaje y publicada de cada oferta (un esquema suelto no puede perderlos)", () => {
+    const input = find("guardar_ofertas").input;
+    const offer = {
+      titulo: "Desarrollador web",
+      empresa: "Acme",
+      fuente: "correo",
+      publicada: today,
+      para: "rrhh@acme.com",
+      asunto: "Candidatura: Desarrollador web",
+      mensaje: "Hola, me interesa el puesto. Adjunto mi CV.",
+    };
+    const parsed = input.safeParse({ ofertas: [offer] });
+    expect(parsed.success).toBe(true);
+    expect((parsed.data as { ofertas: Array<Record<string, unknown>> }).ofertas[0]).toMatchObject({ para: offer.para, asunto: offer.asunto, mensaje: offer.mensaje, publicada: today });
+  });
+
+  it("CA-7: lo demás de Empleo no cambia (valoración y guion de llamada)", () => {
+    expect(shapeKeys("guardar_valoracion_oferta")).toEqual(["consejo", "cuadra", "encaje", "falta", "id", "no_cuadra", "resumen", "veredicto"]);
+    expect(shapeKeys("guardar_guion_llamada")).toEqual(["guion", "id"]);
+    expect(shapeKeys("ver_ofertas")).toEqual(["id"]);
   });
 });

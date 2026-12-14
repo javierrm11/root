@@ -20,7 +20,9 @@ export type AskKind =
   | "job_mail"
   | "job_call"
   | "job_rate"
-  | "job_adapt";
+  | "job_adapt"
+  // STUB del tester (spec 017): el kind existe para que compilen los tests; T2 lo implementa.
+  | "job_email";
 /** Dónde se pide: nombres e ids que van en el mensaje (no se guardan con la petición). */
 export type AskContext = {
   subject?: string;
@@ -146,6 +148,8 @@ export const ASK_FIELDS: Record<AskKind, AskField[]> = {
   ],
   job_rate: [],
   job_adapt: [select("carta", "Carta", "con", { con: "Con carta de presentación corta", sin: "Sin carta" })],
+  // STUB del tester (spec 017): T2 define sus campos (si los hay).
+  job_email: [],
 };
 
 export type AskValues = Record<string, string>;
@@ -373,6 +377,10 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
         v.carta === "con" ? "Añade también una carta de presentación corta (en el campo carta)." : "No hace falta carta de presentación.",
         NO_INVENT,
       ].join(" "),
+    // STUB del tester (spec 017): T2 escribe el mensaje real de «Pedir correo».
+    job_email: () => {
+      throw new Error("no implementado: buildPrompt(\"job_email\") (spec 017)");
+    },
   };
   if (!more || EXTRA_INSIDE.includes(kind)) return base[kind]();
   return `${base[kind]()} ${kind === "subject" ? "Lo que necesito:" : "Además:"} ${more}`;

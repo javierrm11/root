@@ -217,3 +217,25 @@ export const CvInput = z
   });
 
 export type CvInput = z.infer<typeof CvInput>;
+
+// ─── Spec 017: ventana de 7 días, CV adaptado en texto y correo de la oferta ───
+// STUB del tester (spec 017): T1 los sustituye por la implementación real (zod) y T2 quita `CvInput`.
+
+/** Días hacia atrás (y hoy) en los que una oferta es visible y se puede guardar. */
+export const OFFER_WINDOW_DAYS = 7;
+
+export type AdaptedCvInput = { id: string; cv: string; carta?: string };
+// STUB del tester (spec 017): esquema de `guardar_cv_adaptado` (id uuid, cv de 1 a 20 000 letras, carta hasta 3 000).
+export const AdaptedCvInput = {
+  safeParse: (): never => {
+    throw new Error("no implementado: AdaptedCvInput (spec 017)");
+  },
+} as unknown as z.ZodType<AdaptedCvInput>;
+
+export type OfferEmailInput = { id: string; asunto: string; mensaje: string; para?: string };
+// STUB del tester (spec 017): esquema de `guardar_correo_oferta` (id uuid, asunto hasta 200, mensaje hasta 3 000, para opcional).
+export const OfferEmailInput = {
+  safeParse: (): never => {
+    throw new Error("no implementado: OfferEmailInput (spec 017)");
+  },
+} as unknown as z.ZodType<OfferEmailInput>;

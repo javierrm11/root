@@ -1,7 +1,8 @@
 // Empleo (spec 016, CA-23 a CA-27): el menú y las pestañas, la lista de ofertas (vacía y con datos, filtros y orden),
 // la ficha de una oferta y lo que hace el usuario (estado, añadir a mano y borrar). Las ofertas las deja Claude por MCP:
 // aquí se siembran. Solo corre en `movil`.
-import { readFileSync } from "node:fs";
+// Spec 017 (CA-16 a CA-18): la lista enseña solo los últimos 7 días (con «Hoy», «3 días», «7 días» y el orden «Más nuevas»),
+// la pestaña «Correo» de la ficha y el CV adaptado en texto (sin «Abrir PDF»). Las fechas son relativas a hoy (fixture `dia`).
 import { randomUUID } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 import { expect, pastilla, sheet, test } from "../support/fixtures";
@@ -13,7 +14,6 @@ type Sembrar = (table: string, fields: Record<string, unknown>) => Promise<{ id:
 const EMPTY = "Aún no hay ofertas. Pídele a Claude que busque en los portales o en tu correo, o añade una a mano.";
 const NO_CV = "Sube tu CV en la pestaña Currículum para que Claude pueda valorar el encaje y adaptarlo";
 const NOTE = "Estimación de Claude a partir de tu CV y de la oferta. No es la probabilidad real de que te llamen";
-const PDF = readFileSync("tests/e2e/fixtures/boletin.pdf");
 
 /** Siembra una oferta con lo mínimo y lo que se indique. */
 const oferta = (sembrar: Sembrar, fields: Record<string, unknown> = {}) =>
@@ -211,9 +211,6 @@ test("CA-25: la lista ordena por encaje (sin valorar al final), enseña tonos, �
 
 test("CA-26: la ficha enseña el encaje, el CV adaptado, el guion y la oferta, con el enlace seguro", async ({ page, sembrar, usuario }) => {
   const cvAt = await sembrarCv(usuario);
-  const pdfPath = `${usuario.id}/ofertas/${randomUUID()}.pdf`;
-  const { error } = await usuario.db.storage.from("files").upload(pdfPath, PDF, { contentType: "application/pdf" });
-  if (error) throw new Error(`No se pudo subir el PDF: ${error.message}`);
 
   const title = unique("Backend Node");
   const url = "https://jobs.example.com/backend-node-1";
@@ -239,7 +236,7 @@ test("CA-26: la ficha enseña el encaje, el CV adaptado, el guion y la oferta, c
     match_advice: "Matiza el proyecto de la tienda online.",
     rated_at: new Date().toISOString(),
     rated_resume_at: cvAt,
-    cv_path: pdfPath,
+    cv_text: "## Experiencia\n\n- Desarrolladora backend en Ñandú Software",
     cv_letter: "Hola, me interesa el puesto de backend.",
     cv_at: new Date().toISOString(),
     call_script: "## Apertura\n\nHola, soy Ana, te llamo por la oferta de backend.\n\n## Preguntas\n\n- ¿Cuál es el proceso?",
@@ -247,6 +244,9 @@ test("CA-26: la ficha enseña el encaje, el CV adaptado, el guion y la oferta, c
   });
 
   await page.goto(`/empleo/oferta/${id}`);
+
+  // Spec 017: cinco pestañas, con «Correo» entre «Llamada» y «Oferta».
+  await expect(page.getByRole("tablist", { name: "Secciones de la oferta" }).getByRole("tab")).toHaveText(["Encaje", "Mi CV", "Llamada", "Correo", "Oferta"]);
 
   // Cabecera: título, empresa, ubicación, salario, fuente, enlace seguro y estado.
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
@@ -270,16 +270,12 @@ test("CA-26: la ficha enseña el encaje, el CV adaptado, el guion y la oferta, c
   await expect(page.getByText(NOTE)).toBeVisible();
   await expect(page.getByText("Valorada con un CV anterior")).toHaveCount(0); // se valoró con el CV actual
 
-  // Mi CV: el PDF y la carta.
+  // Mi CV: el texto del CV adaptado y la carta (spec 017: ya no hay PDF que abrir).
   await page.getByRole("tab", { name: "Mi CV", exact: true }).click();
-  const pdf = page.getByRole("link", { name: "Abrir PDF" });
-  await expect(pdf).toBeVisible();
-  await expect(pdf).toHaveAttribute("href", /^https?:\/\//);
-  const response = await page.request.get((await pdf.getAttribute("href"))!);
-  expect(response.ok(), "el enlace firmado abre el PDF").toBe(true);
-  expect((await response.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  await expect(page.getByText("Desarrolladora backend en Ñandú Software")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abrir PDF" })).toHaveCount(0);
   await expect(page.getByText("Hola, me interesa el puesto de backend.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copiar texto" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copiar texto" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Adaptar mi CV a esta oferta" })).toBeVisible();
 
   // Llamada: el guion y el botón para pedirlo de nuevo.
@@ -370,4 +366,175 @@ test("CA-27: cambiar el estado persiste, añadir una oferta a mano la pone en la
   await page.reload();
   await expect(page.getByText(first, { exact: true })).toHaveCount(0);
   await expect(page.getByText(added, { exact: true })).toBeVisible();
+});
+
+// ─── Spec 017 ───────────────────────────────────────────────────
+
+test("CA-16: la lista enseña las de 7 días y la aplicada, filtra por «Hoy», «3 días» y «7 días» con su contador, y «Más nuevas» pone la de hoy arriba", async ({
+  page,
+  sembrar,
+  dia,
+}) => {
+  const [hoy, tres, siete, diez, aplicada] = [unique("Backend en Acme"), unique("Frontend en Beta"), unique("Fullstack en Gamma"), unique("Datos en Delta"), unique("Móvil en Épsilon")];
+  const rated = { match_verdict: "adaptar", match_summary: "Resumen de Claude", match_fits: [], match_gaps: [], match_mismatch: [], rated_at: new Date().toISOString() };
+
+  // Fechas de publicación: hoy, hace 3, hace 7 y hace 10 días, y una aplicada de hace 20. El encaje va al revés que la fecha.
+  await oferta(sembrar, { title: hoy, source: "linkedin", posted_on: dia(0), match_score: 40, ...rated });
+  await oferta(sembrar, { title: tres, source: "infojobs", posted_on: dia(-3), match_score: 90, ...rated });
+  await oferta(sembrar, { title: siete, source: "linkedin", posted_on: dia(-7), match_score: 70, ...rated });
+  await oferta(sembrar, { title: diez, source: "linkedin", posted_on: dia(-10), match_score: 95, ...rated });
+  await oferta(sembrar, { title: aplicada, source: "indeed", status: "aplicada", posted_on: dia(-20), match_score: 60, ...rated });
+
+  // Por defecto: 7 días, ordenadas por encaje; sale la aplicada vieja y no la de hace 10 días.
+  await page.goto("/empleo/ofertas");
+  const [cHoy, cTres, cSiete, cAplicada] = [hoy, tres, siete, aplicada].map((title) => tarjeta(page, title));
+  for (const card of [cHoy, cTres, cSiete, cAplicada]) await expect(card).toBeVisible();
+  await expect(page.getByText(diez, { exact: true })).toHaveCount(0);
+  const [yTres, ySiete, yAplicada, yHoy] = [await posicion(cTres), await posicion(cSiete), await posicion(cAplicada), await posicion(cHoy)];
+  expect(yTres, "90 %").toBeLessThan(ySiete);
+  expect(ySiete, "70 %").toBeLessThan(yAplicada);
+  expect(yAplicada, "60 %").toBeLessThan(yHoy);
+
+  // Cada tarjeta dice cuánto hace de la oferta.
+  await expect(cHoy.getByText("Hoy", { exact: true })).toBeVisible();
+  await expect(cTres.getByText("Hace 3 días", { exact: true })).toBeVisible();
+  await expect(cSiete.getByText("Hace 7 días", { exact: true })).toBeVisible();
+  await expect(cAplicada.getByText("Hace 20 días", { exact: true })).toBeVisible();
+
+  // Las pastillas de antigüedad llevan su contador (con los otros filtros aplicados).
+  await expect(pill(page, "7 días", 4)).toBeVisible();
+  await expect(pill(page, "3 días", 2)).toBeVisible();
+  await expect(pill(page, "Hoy", 1)).toBeVisible();
+  await expect(pill(page, "Aplicadas", 1)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+
+  // «Hoy»: solo la de hoy.
+  await pill(page, "Hoy", 1).click();
+  await expect(page).toHaveURL(/edad=hoy/);
+  await expect(tarjeta(page, hoy)).toBeVisible();
+  for (const title of [tres, siete, aplicada, diez]) await expect(page.getByText(title, { exact: true }), title).toHaveCount(0);
+  await expect(pill(page, "Hoy", 1)).toHaveAttribute("aria-current", "page");
+  await page.waitForLoadState("networkidle");
+
+  // «3 días»: la de hoy y la de hace 3; la aplicada vieja ya no sale.
+  await pill(page, "3 días", 2).click();
+  await expect(page).toHaveURL(/edad=3/);
+  await expect(tarjeta(page, hoy)).toBeVisible();
+  await expect(tarjeta(page, tres)).toBeVisible();
+  for (const title of [siete, aplicada, diez]) await expect(page.getByText(title, { exact: true }), title).toHaveCount(0);
+  await expect(pill(page, "Aplicadas", 0)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+
+  // «7 días»: vuelve todo lo visible, con la aplicada vieja.
+  await pill(page, "7 días", 4).click();
+  await expect(tarjeta(page, aplicada)).toBeVisible();
+  await expect(tarjeta(page, siete)).toBeVisible();
+  await expect(page.getByText(diez, { exact: true })).toHaveCount(0);
+  await expect(pill(page, "Aplicadas", 1)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+
+  // «Más nuevas»: la de hoy arriba aunque tenga el peor encaje; luego por fecha de publicación.
+  await page.getByRole("link", { name: "Más nuevas", exact: true }).click();
+  await expect(page).toHaveURL(/orden=nuevas/);
+  await expect(tarjeta(page, hoy)).toBeVisible();
+  const [nHoy, nTres, nSiete, nAplicada] = [await posicion(tarjeta(page, hoy)), await posicion(tarjeta(page, tres)), await posicion(tarjeta(page, siete)), await posicion(tarjeta(page, aplicada))];
+  expect(nHoy).toBeLessThan(nTres);
+  expect(nTres).toBeLessThan(nSiete);
+  expect(nSiete).toBeLessThan(nAplicada);
+  await expect(page.getByRole("link", { name: "Más nuevas", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.waitForLoadState("networkidle");
+
+  // «Mejor encaje» vuelve al orden de siempre.
+  await page.getByRole("link", { name: "Mejor encaje", exact: true }).click();
+  await expect(tarjeta(page, tres)).toBeVisible();
+  expect(await posicion(tarjeta(page, tres))).toBeLessThan(await posicion(tarjeta(page, hoy)));
+  await page.waitForLoadState("networkidle");
+});
+
+test("CA-17: la pestaña «Correo» enseña para, asunto y mensaje con sus botones de copiar y la nota del PDF; sin correo ofrece «Pedir correo»; la lista marca «Correo listo» solo en la primera", async ({
+  page,
+  sembrar,
+  dia,
+}) => {
+  // Que el enlace no salga de la app durante el test.
+  await page.context().route("https://claude.ai/**", (route) => route.fulfill({ body: "Claude" }));
+
+  const [withMail, withoutMail] = [unique("Backend con correo"), unique("Frontend sin correo")];
+  const body = "Hola Laura,\n\nMe interesa el puesto de backend por mi experiencia con Node.js.\n\nAdjunto mi CV.\n\nUn saludo,\nAna";
+  const first = await oferta(sembrar, {
+    title: withMail,
+    source: "correo",
+    posted_on: dia(-1),
+    email_to: "rrhh@acme-labs.com",
+    email_subject: "Candidatura: Backend en Acme Labs",
+    email_body: body,
+    email_at: new Date().toISOString(),
+  });
+  const second = await oferta(sembrar, { title: withoutMail, source: "linkedin", posted_on: dia(-1) });
+
+  // Lista: «Correo listo» solo en la que lo tiene.
+  await page.goto("/empleo/ofertas");
+  await expect(tarjeta(page, withMail).getByText("Correo listo", { exact: true })).toBeVisible();
+  await expect(tarjeta(page, withoutMail)).toBeVisible();
+  await expect(tarjeta(page, withoutMail).getByText("Correo listo")).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+
+  // Ficha con correo: «Para», «Asunto» y el mensaje, cada uno con su botón de copiar, y la nota del PDF.
+  await page.goto(`/empleo/oferta/${first.id}`);
+  await page.getByRole("tab", { name: "Correo", exact: true }).click();
+  await expect(page.getByText("Para", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Asunto", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("rrhh@acme-labs.com")).toBeVisible();
+  await expect(page.getByText("Candidatura: Backend en Acme Labs")).toBeVisible();
+  await expect(page.getByText("Me interesa el puesto de backend por mi experiencia con Node.js.")).toBeVisible();
+  for (const name of ["Copiar dirección", "Copiar asunto", "Copiar mensaje"]) await expect(page.getByRole("button", { name, exact: true }), name).toBeVisible();
+  await expect(page.getByText("Adjunta tu CV en PDF: pídele a Claude en el chat que lo cree (pestaña Mi CV)")).toBeVisible();
+
+  // Ficha sin correo: la explicación y «Pedir correo» (que abre «Pedir a Claude» con la id de la oferta), sin botones de copiar.
+  await page.goto(`/empleo/oferta/${second.id}`);
+  await page.getByRole("tab", { name: "Correo", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Pedir correo" })).toBeVisible();
+  for (const name of ["Copiar dirección", "Copiar asunto", "Copiar mensaje"]) await expect(page.getByRole("button", { name, exact: true }), name).toHaveCount(0);
+  await page.getByRole("button", { name: "Pedir correo" }).click();
+  const form = sheet(page, "Pedir a Claude").filter({ visible: true });
+  const open = form.getByRole("link", { name: "Abrir en Claude" });
+  await expect(open).toHaveAttribute("href", /^https:\/\/claude\.ai\/new\?q=Con%20root/);
+  await expect(open).toHaveAttribute("href", /guardar_correo_oferta/);
+  await expect(open).toHaveAttribute("href", new RegExp(second.id));
+  await page.waitForLoadState("networkidle");
+});
+
+test("CA-18: «Mi CV» enseña el CV adaptado en texto, «Copiar texto», la carta y la nota del PDF, sin «Abrir PDF»; sin CV adaptado ofrece «Adaptar mi CV a esta oferta»", async ({
+  page,
+  sembrar,
+  usuario,
+}) => {
+  await sembrarCv(usuario);
+  const withCv = await oferta(sembrar, {
+    title: unique("Backend con CV"),
+    cv_text: "## Experiencia\n\n- Desarrolladora backend en Ñandú Software\n- Redujo el coste de la nube un 30 %",
+    cv_letter: "Hola, me interesa el puesto de backend.",
+    cv_at: new Date().toISOString(),
+  });
+  const withoutCv = await oferta(sembrar, { title: unique("Frontend sin CV") });
+
+  // Con CV adaptado: el texto, la carta, los botones de copiar y la nota; ningún PDF.
+  await page.goto(`/empleo/oferta/${withCv.id}`);
+  await page.getByRole("tab", { name: "Mi CV", exact: true }).click();
+  await expect(page.getByText("Desarrolladora backend en Ñandú Software")).toBeVisible();
+  await expect(page.getByText("Redujo el coste de la nube un 30 %")).toBeVisible();
+  await expect(page.getByText("Hola, me interesa el puesto de backend.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copiar texto" })).toHaveCount(2); // el CV y la carta
+  await expect(page.getByText("El PDF te lo crea Claude en el chat: descárgalo de la conversación")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Adaptar mi CV a esta oferta" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abrir PDF" })).toHaveCount(0);
+  await expect(page.locator('a[href*=".pdf"]')).toHaveCount(0);
+
+  // Sin CV adaptado: «Adaptar mi CV a esta oferta» y nada que copiar.
+  await page.goto(`/empleo/oferta/${withoutCv.id}`);
+  await page.getByRole("tab", { name: "Mi CV", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Adaptar mi CV a esta oferta" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copiar texto" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Abrir PDF" })).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
 });

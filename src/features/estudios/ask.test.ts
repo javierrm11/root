@@ -539,7 +539,8 @@ describe("fórmulas del tema: campos y «Usados antes» (spec 014, CA-2)", () =>
 
 describe("empleo: mensajes (spec 016, CA-7)", () => {
   const offer = { offerId: "OFERTA-1", offerTitle: "Desarrollador backend", offerCompany: "Acme" };
-  const JOB_KINDS = ["job_search", "job_mail", "job_call", "job_rate", "job_adapt"] as const;
+  // Spec 017 suma job_email («Pedir correo», en la ficha de la oferta).
+  const JOB_KINDS = ["job_search", "job_mail", "job_call", "job_rate", "job_adapt", "job_email"] as const;
 
   type Field = (typeof ASK_FIELDS)[AskKind][number];
   /** Un campo del formulario por su etiqueta (la que ve el usuario), sin depender de su nombre interno. */
@@ -557,7 +558,7 @@ describe("empleo: mensajes (spec 016, CA-7)", () => {
   };
   const values = (...pairs: Array<[Field, string]>): AskValues => Object.fromEntries(pairs.map(([f, value]) => [f.name, value]));
 
-  it("CA-7: los cinco mensajes empiezan por «Con root:», incluyen NO_INVENT y no dejan «undefined»", () => {
+  it("CA-7: los seis mensajes empiezan por «Con root:», incluyen NO_INVENT y no dejan «undefined»", () => {
     for (const kind of JOB_KINDS) {
       const text = buildPrompt(kind, offer);
       expect(text.startsWith("Con root:"), kind).toBe(true);
@@ -596,20 +597,13 @@ describe("empleo: mensajes (spec 016, CA-7)", () => {
     expect(buildPrompt("job_search", {}, {}, "solo empresas de producto")).toContain("Además: solo empresas de producto");
   });
 
-  it("CA-7: job_mail lleva el plazo, menciona Gmail y pide guardar solo los datos de la oferta, nunca el correo entero", () => {
-    const desde = field("job_mail", /desde|cu[aá]ndo|d[ií]as/i);
-    const text = buildPrompt("job_mail", {}, values([desde, option(desde, /30/)]));
-    expect(text).toContain("30");
+  it("CA-7: job_mail menciona Gmail y pide guardar solo los datos de la oferta, nunca el correo entero", () => {
+    const text = buildPrompt("job_mail", {});
     expect(text).toMatch(/gmail/i);
     expect(text).toContain("guardar_ofertas");
     expect(text).toMatch(/solo los datos de la oferta/i);
     expect(text).toMatch(/correo entero/i);
     expect(text).toContain("ver_ofertas");
-  });
-
-  it("CA-7: job_mail ofrece 7, 30 y 90 días", () => {
-    const desde = field("job_mail", /desde|cu[aá]ndo|d[ií]as/i);
-    expect(desde.type === "select" && desde.options.map((o) => o.label)).toEqual([/7/, /30/, /90/].map((re) => expect.stringMatching(re)));
   });
 
   it("CA-7: job_call pide guardar_guion_llamada y, sin oferta, crearla con fuente telefono", () => {
@@ -653,6 +647,75 @@ describe("empleo: mensajes (spec 016, CA-7)", () => {
     expect(con).toMatch(/carta/i);
     expect(con).not.toBe(sin);
     expect(carta.type === "select" && carta.options.map((o) => o.label)).toEqual([/^con carta/i, /^sin carta/i].map((re) => expect.stringMatching(re)));
+  });
+
+  // ─── Spec 017, CA-6 ────────────────────────────────────────────
+
+  it("CA-6 (spec 017): job_search y job_mail piden solo ofertas de los últimos 7 días y que se ponga siempre «publicada»", () => {
+    for (const kind of ["job_search", "job_mail"] as const) {
+      const text = buildPrompt(kind, {});
+      expect(text, kind).toMatch(/últimos 7 días/i);
+      expect(text, kind).toContain("publicada");
+      expect(text, kind).toContain("guardar_ofertas");
+    }
+  });
+
+  it("CA-6 (spec 017): job_mail pide los últimos 7 días elija lo que elija el usuario en sus campos", () => {
+    for (const f of ASK_FIELDS.job_mail) {
+      const choices = f.type === "select" ? f.options.map((o) => o.value) : [f.type === "text" ? "algo" : ""];
+      for (const choice of choices) expect(buildPrompt("job_mail", {}, { [f.name]: choice }), `${f.name}=${choice}`).toMatch(/últimos 7 días/i);
+    }
+  });
+
+  it("CA-6 (spec 017): job_search pide los últimos 7 días con cualquier portal y número de ofertas", () => {
+    const portales = field("job_search", /portal/i);
+    const cuantas = field("job_search", /cu[aá]nt/i);
+    for (const portal of portales.type === "select" ? portales.options : []) {
+      for (const n of cuantas.type === "select" ? cuantas.options : []) {
+        expect(buildPrompt("job_search", {}, values([portales, portal.value], [cuantas, n.value])), `${portal.value} ${n.value}`).toMatch(/últimos 7 días/i);
+      }
+    }
+  });
+
+  it("CA-6 (spec 017): job_mail pide, por cada empresa, un asunto, un mensaje para enviar el CV y la dirección, con fuente correo", () => {
+    const text = buildPrompt("job_mail", {});
+    expect(text).toMatch(/asunto/i);
+    expect(text).toMatch(/mensaje/i);
+    expect(text).toMatch(/direcci[oó]n/i);
+    expect(text).toMatch(/cada empresa/i);
+    expect(text).toMatch(/fuente:?\s*[«"]?correo/i);
+  });
+
+  it("CA-6 (spec 017): job_adapt pide guardar el CV en texto y después crear el PDF en el chat con el diseño del original, sin guardarlo en root", () => {
+    const text = buildPrompt("job_adapt", offer);
+    expect(text).toContain("ver_pagina_curriculum");
+    expect(text).toMatch(/en texto|texto/i);
+    expect(text).toMatch(/PDF/);
+    expect(text).toMatch(/chat/i);
+    expect(text).toMatch(/dise[ñn]o/i);
+    expect(text).toMatch(/sin guardar(?:lo)?[^.]*root|no (?:lo )?guardes[^.]*root/i);
+    // Primero se guarda el texto; el PDF viene después.
+    expect(text.lastIndexOf("PDF")).toBeGreaterThan(text.indexOf("guardar_cv_adaptado"));
+    // Ya no dice que la app monte el PDF con una plantilla.
+    expect(text).not.toMatch(/plantilla|la app monta/i);
+  });
+
+  it("CA-6 (spec 017): job_email lleva el id de la oferta, lee el CV y la oferta y guarda el correo con guardar_correo_oferta", () => {
+    const text = buildPrompt("job_email", offer);
+    expect(text).toContain("OFERTA-1");
+    expect(text).toContain("Desarrollador backend");
+    for (const tool of ["ver_ofertas", "ver_curriculum", "guardar_correo_oferta"]) expect(text, tool).toContain(tool);
+    expect(text).toMatch(/asunto/i);
+    expect(text).toMatch(/mensaje/i);
+    expect(text).toContain(NO_INVENT);
+    expect(text.indexOf("ver_ofertas")).toBeLessThan(text.indexOf("guardar_correo_oferta"));
+  });
+
+  it("CA-6 (spec 017): job_email no entra en «Usados antes» y describeRequest no deja «undefined» ni «NaN» en ningún mensaje de Empleo", () => {
+    expect([...SAVED_KINDS]).toEqual(["types", "guide", "practice", "summary"]);
+    expect(isSavedKind("job_email")).toBe(false);
+    expect(SaveRequestInput.safeParse({ kind: "job_email", options: {}, extra: "" }).success).toBe(false);
+    for (const kind of JOB_KINDS) expect(describeRequest(kind, {}, ""), kind).not.toMatch(/NaN|undefined/);
   });
 
   it("CA-7: los valores que no valen pasan a lo de siempre y el texto libre pasa por el tope de siempre", () => {
