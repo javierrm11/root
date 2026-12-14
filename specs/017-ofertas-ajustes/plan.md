@@ -1,6 +1,6 @@
 # Plan 017 — Ofertas: solo 7 días, correo para enviar el CV y CV adaptado en texto
 
-> Estado: borrador (2026-12-14) · Spec: `spec.md` (aprobada) · Rama: `feat/017-ofertas-ajustes`
+> Estado: aprobado (2026-12-14) · Spec: `spec.md` (aprobada) · Rama: `feat/017-ofertas-ajustes`
 
 Decisiones que respeta:
 - **DP-1 a DP-8 de la spec**, todas decididas (la DP-1 la fijó el planificador y es revisable). Este plan no las reabre. T4 las registra como **D-042** en `docs/decisiones.md` (las ofertas son solo de los últimos 7 días y se ocultan, no se borran; cada oferta puede llevar correo con dirección, asunto y mensaje; el CV adaptado es solo texto y el PDF lo crea Claude en el chat; se quita el generador de PDF y se sustituye lo dicho en D-041 sobre la plantilla propia).
