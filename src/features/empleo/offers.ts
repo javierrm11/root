@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { NO_RESUME } from "@/features/curriculum/input";
 import { JOB_SOURCES, JOB_STATUS, keysOf, type JobSource, type JobStatus } from "@/lib/constants";
-import { todayISO } from "@/lib/dates";
+import { addDays, todayISO } from "@/lib/dates";
 import { must, requireUser, type Db } from "@/lib/supabase/server";
 import type { JobOffer } from "@/lib/types";
 import { AdaptedCvInput, JobOffersInput, MAX_OFFERS, MatchInput, OfferEmailInput, offerKey, type JobOfferInput } from "./input";
-import { ageLabel, blockerCount, filterByAge, isMatchStale, isVisible, offerDay, sortOffers, type AgeFilter, type OfferOrder } from "./logic";
+import { OFFER_WINDOW_DAYS, ageLabel, blockerCount, filterByAge, isMatchStale, isVisible, offerDay, sortOffers, type AgeFilter, type OfferOrder } from "./logic";
 
 // Ofertas de empleo (spec 016 y 017): guardado y lectura. Las guarda Claude por MCP (y el usuario a mano, con `addOffer`).
 // Solo se ven las de los últimos 7 días y las «aplicadas» (`isVisible`): lo demás no se borra, solo deja de verse y de contar.
@@ -21,6 +21,33 @@ const LIST_FOR_CLAUDE = 200;
 
 /** El guion de la llamada (Markdown): el límite coincide con el `check` de `job_offers`. */
 export const CallScriptInput = z.string().trim().min(1, "El guion está vacío").max(12_000, "El guion es demasiado largo (máx. 12 000 letras)");
+
+/**
+ * Filtro de PostgREST con un poco más que lo visible (las «aplicadas» y lo que tenga fecha o se guardara hace poco): así las lecturas
+ * no traen las ofertas ocultas, que se acumulan, ni chocan con el máximo de filas de una respuesta. `isVisible` afina después.
+ */
+const visibleOr = (today: string) => {
+  const from = addDays(today, -OFFER_WINDOW_DAYS);
+  // created_at es un instante (UTC) y el día de la oferta es el de Madrid: un día de margen.
+  return `status.eq.aplicada,posted_on.gte.${from},created_at.gte.${addDays(from, -1)}`;
+};
+
+/** Todas las `dedupe_key` del usuario, por páginas (una respuesta no pasa de 1000 filas). */
+async function allDedupeKeys(supabase: Db): Promise<Set<string>> {
+  const keys = new Set<string>();
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const page = await supabase
+      .from("job_offers")
+      .select("dedupe_key")
+      .order("created_at")
+      .order("id")
+      .range(from, from + PAGE - 1)
+      .then(must<Array<{ dedupe_key: string }>>);
+    for (const row of page) keys.add(row.dedupe_key);
+    if (page.length < PAGE) return keys;
+  }
+}
 
 /** true si la oferta ya tiene correo para enviar el CV (se pone `email_at` al guardar asunto o mensaje). */
 const hasEmail = (offer: { email_at: string | null; email_subject: string | null }) => Boolean(offer.email_at || offer.email_subject);
@@ -47,13 +74,16 @@ const withoutNulls = (value: unknown) =>
  * nuevas no caben, no guarda ninguna. Lo usan Claude y el formulario de «Añadir una oferta».
  */
 export async function insertOffers(supabase: Db, offers: JobOfferInput[]): Promise<{ error: string } | { guardadas: Saved[]; omitidas: Skipped[] }> {
-  const existing = await supabase
-    .from("job_offers")
-    .select("dedupe_key, posted_on, created_at, status")
-    .then(must<Array<Pick<JobOffer, "dedupe_key" | "posted_on" | "created_at" | "status">>>);
-  const known = new Set(existing.map((r) => r.dedupe_key));
   const today = todayISO();
-  const stored = existing.filter((r) => isVisible(r, today)).length;
+  const [known, visible] = await Promise.all([
+    allDedupeKeys(supabase),
+    supabase
+      .from("job_offers")
+      .select("posted_on, created_at, status")
+      .or(visibleOr(today))
+      .then(must<Array<Pick<JobOffer, "posted_on" | "created_at" | "status">>>),
+  ]);
+  const stored = visible.filter((r) => isVisible(r, today)).length;
 
   const fresh: Array<{ offer: JobOfferInput; key: string }> = [];
   const omitidas: Skipped[] = [];
@@ -273,7 +303,7 @@ export async function listOffersForClaude(id?: string) {
     };
   }
 
-  const rows = await supabase.from("job_offers").select(LIST_COLUMNS).order("created_at", { ascending: false }).then(must<ListRow[]>);
+  const rows = await supabase.from("job_offers").select(LIST_COLUMNS).or(visibleOr(today)).order("created_at", { ascending: false }).then(must<ListRow[]>);
   return {
     hoy: today,
     cv_subido: uploadedAt !== null,
@@ -334,8 +364,11 @@ const ORDERS: readonly OfferOrder[] = ["encaje", "nuevas"];
  */
 export async function getOffersScreen(estado?: string, fuente?: string, edad?: string, orden?: string) {
   const { supabase } = await requireUser();
-  const [rows, uploadedAt] = await Promise.all([supabase.from("job_offers").select(SCREEN_COLUMNS).then(must<ScreenRow[]>), resumeUploadedAt(supabase)]);
   const today = todayISO();
+  const [rows, uploadedAt] = await Promise.all([
+    supabase.from("job_offers").select(SCREEN_COLUMNS).or(visibleOr(today)).then(must<ScreenRow[]>),
+    resumeUploadedAt(supabase),
+  ]);
 
   const statuses = keysOf(JOB_STATUS);
   const sources = keysOf(JOB_SOURCES);

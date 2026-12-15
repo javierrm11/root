@@ -37,7 +37,7 @@ function isHttpUrl(value: string) {
 const text = (max: number, label: string) => z.string().trim().max(max, `${label} es demasiado largo (máx. ${max} letras)`);
 
 /** Un correo con forma de dirección (algo@dominio.tld): no valida que exista, solo que no sea cualquier texto. */
-const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const isEmail = (value: string) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(value);
 
 /** La dirección a la que se manda el CV (hasta 200). Una cadena vacía es lo mismo que no tenerla. */
 const emailAddress = z
@@ -217,7 +217,7 @@ export const OfferEmailInput = z.object({
     .min(1, "El mensaje está vacío")
     .max(3000, "El mensaje es demasiado largo (máx. 3 000 letras)")
     .describe("Texto del correo: saludo, por qué encajas y el cierre, con una línea que diga que va el CV adjunto"),
-  para: emailAddress.optional().describe("Dirección de correo de la empresa o del reclutador"),
+  para: emailAddress.nullish().describe("Dirección de correo de la empresa o del reclutador"),
 });
 
 export type OfferEmailInput = z.infer<typeof OfferEmailInput>;

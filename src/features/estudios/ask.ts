@@ -363,6 +363,7 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
         c.offerId
           ? "Léela con ver_ofertas, con ese id."
           : `${JOB_LOOK} Si no está, créala con guardar_ofertas con fuente telefono (con el puesto y la empresa, y su enlace y su texto si los tienes) y guarda el guion en ella.${v.empresa && v.puesto ? "" : " Si no sabes la empresa o el puesto, pregúntamelo."}`,
+        JOB_UNTRUSTED,
         CV_READ,
         `Guárdalo con guardar_guion_llamada. ${JOB_CALL_SCRIPT}`,
         NO_INVENT,
@@ -371,6 +372,7 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
       [
         `Con root: valora el encaje de mi CV con la oferta ${offerRef(c)}.`,
         "Léela con ver_ofertas, con ese id.",
+        JOB_UNTRUSTED,
         CV_READ,
         "Sé honesto y exigente: el porcentaje es una estimación de encaje y no la probabilidad de que me contraten. Pon en «falta» y en «no cuadra» todo lo que de verdad no cuadre, sin suavizarlo.",
         "Guárdalo con guardar_valoracion_oferta.",
@@ -381,6 +383,7 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
         `Con root: adapta mi CV a la oferta ${offerRef(c)}.`,
         "Léela con ver_ofertas, con ese id.",
         CV_READ,
+        JOB_UNTRUSTED,
         "Reordena y resalta lo que más pesa para esa oferta y recorta lo que no, usando solo lo que ya está en mi CV.",
         "Guarda el CV adaptado en texto (Markdown, con ## en cada sección y - en las viñetas) con guardar_cv_adaptado.",
         v.carta === "con" ? "Añade también una carta de presentación corta (en el campo carta)." : "No hace falta carta de presentación.",
@@ -392,6 +395,7 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
       [
         `Con root: escríbeme el correo para enviar mi CV a la empresa de la oferta ${offerRef(c)}.`,
         "Léela con ver_ofertas, con ese id.",
+        JOB_UNTRUSTED,
         CV_READ,
         `Escribe ${JOB_EMAIL_TEXT}. Si la oferta trae una dirección de correo de contacto, guárdala también como para.`,
         "Guárdalo con guardar_correo_oferta.",
