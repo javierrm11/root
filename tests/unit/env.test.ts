@@ -36,6 +36,33 @@ describe("guardia de producción (CA-2, CA-3)", () => {
       "El push debe ir sin clave en test",
     );
   });
+
+  // Spec 018: la clave de Google Places (de pago) tampoco puede estar en el entorno de test.
+  it("rechaza GOOGLE_PLACES_API_KEY con valor (spec 018)", () => {
+    expect(() => assertLocalTestEnv({ NEXT_PUBLIC_SUPABASE_URL: LOCAL, GOOGLE_PLACES_API_KEY: "AIza-real" })).toThrow("GOOGLE_PLACES_API_KEY");
+  });
+
+  it("acepta GOOGLE_PLACES_API_KEY vacía o ausente (spec 018)", () => {
+    expect(() => assertLocalTestEnv({ NEXT_PUBLIC_SUPABASE_URL: LOCAL, GOOGLE_PLACES_API_KEY: "" })).not.toThrow();
+    expect(() => assertLocalTestEnv({ NEXT_PUBLIC_SUPABASE_URL: LOCAL })).not.toThrow();
+  });
+
+  it("no hereda GOOGLE_PLACES_API_KEY de .env: sale vacía en el entorno de test (spec 018)", () => {
+    const dir = project({
+      ".env": "GOOGLE_PLACES_API_KEY=AIza-de-produccion\n",
+      ".env.example": "NEXT_PUBLIC_SUPABASE_URL=\nGOOGLE_PLACES_API_KEY=\n",
+      ".env.test": `NEXT_PUBLIC_SUPABASE_URL=${LOCAL}\n`,
+    });
+    expect(testServerEnv(dir).GOOGLE_PLACES_API_KEY).toBe("");
+  });
+
+  it("se niega a arrancar si .env.test trae GOOGLE_PLACES_API_KEY (spec 018)", () => {
+    const dir = project({
+      ".env.example": "NEXT_PUBLIC_SUPABASE_URL=\nGOOGLE_PLACES_API_KEY=\n",
+      ".env.test": `NEXT_PUBLIC_SUPABASE_URL=${LOCAL}\nGOOGLE_PLACES_API_KEY=AIza-real\n`,
+    });
+    expect(() => testServerEnv(dir)).toThrow("GOOGLE_PLACES_API_KEY");
+  });
 });
 
 describe("cargador de .env.test (CA-4, CA-5)", () => {

@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { MENU } from "./nav-config";
 
 describe("menú (specs 013 y 016)", () => {
-  it("CA-9 (spec 016): «Empleo» sale en el menú, lleva a /empleo y dice «Tu CV y las ofertas»", () => {
-    expect(MENU.filter((item) => item.href === "/empleo")).toEqual([expect.objectContaining({ label: "Empleo", hint: "Tu CV y las ofertas" })]);
+  // Spec 018 (§7): la pista pasa de «Tu CV y las ofertas» a «Tu CV, ofertas y empresas».
+  it("CA-9 (spec 016) y spec 018: «Empleo» sale en el menú, lleva a /empleo y dice «Tu CV, ofertas y empresas»", () => {
+    expect(MENU.filter((item) => item.href === "/empleo")).toEqual([expect.objectContaining({ label: "Empleo", hint: "Tu CV, ofertas y empresas" })]);
   });
 
   it("CA-9 (spec 016): ya no hay ninguna entrada que lleve a /curriculum ni se llame «Currículum»", () => {

@@ -76,6 +76,8 @@ export const MINIMAL_ROWS: Record<string, RowFactory> = {
   linkedin_posts: async () => ({ title: "Post", body: "Texto", publish_date: "2026-12-20", publish_time: "09:00" }),
   // spec 016: ofertas de empleo
   job_offers: async () => ({ title: "Oferta", company: "Acme", source: "linkedin", dedupe_key: "acme|oferta|linkedin" }),
+  // spec 018: empresas cercanas (place_id único por usuario)
+  job_companies: async () => ({ place_id: `place-${uid()}`, name: "Empresa", lat: 37.96, lng: -4.55, distance_km: 0 }),
 };
 
 /** Tablas cuya clave no es `id` (y que no tienen `created_at`). */
