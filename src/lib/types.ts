@@ -459,6 +459,13 @@ export type JobOffer = Owned & {
   cv_path: string | null;
   cv_letter: string | null;
   cv_at: string | null;
+  /** Spec 017: el CV adaptado en texto (Markdown). El PDF ya no se guarda en la app. */
+  cv_text: string | null;
+  /** Spec 017: el correo para enviar el CV (dirección, asunto y texto). */
+  email_to: string | null;
+  email_subject: string | null;
+  email_body: string | null;
+  email_at: string | null;
   call_script: string | null;
   call_script_at: string | null;
 };

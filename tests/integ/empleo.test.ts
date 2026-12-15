@@ -1,6 +1,9 @@
-// Empleo (spec 016): guardar ofertas por MCP (sin repetir, con tope y todo o nada), valorar el encaje, el CV adaptado en PDF,
-// el guion de llamada, la lectura para Claude, las cuentas separadas, lo que hace el usuario en la app (estado, borrar, añadir
-// a mano) y qué pasa con una valoración cuando cambia el CV. Los avisos de Claude y el cron no hacen falta aquí.
+// Empleo (spec 016): guardar ofertas por MCP (sin repetir, con tope y todo o nada), valorar el encaje, el guion de llamada, la
+// lectura para Claude, las cuentas separadas, lo que hace el usuario en la app (estado, borrar, añadir a mano) y qué pasa con una
+// valoración cuando cambia el CV. Los avisos de Claude y el cron no hacen falta aquí.
+// Spec 017 (CA-8 a CA-15): solo ofertas de los últimos 7 días (guardar, listar, filtrar y ordenar, tope de 500 sobre las
+// visibles), el correo de cada oferta (`para`, `asunto`, `mensaje`), el CV adaptado solo en texto (sin Storage) y la ficha y el
+// borrado sin PDF. Las fechas son relativas a «hoy» en Madrid (lib/dates).
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
@@ -10,7 +13,7 @@ import { addOffer, deleteOffer, setOfferStatus } from "@/features/empleo/actions
 import { isMatchStale } from "@/features/empleo/logic";
 import { getOffer, getOffersScreen } from "@/features/empleo/offers";
 import { MCP_TOOLS } from "@/features/mcp/tools";
-import { todayISO } from "@/lib/dates";
+import { addDays, todayISO } from "@/lib/dates";
 import { FILES_BUCKET } from "@/lib/env";
 import { runAsUser } from "@/lib/supabase/owner";
 import { createTestUser, deleteTestUser, quietOff, type TestUser } from "../support/users";
@@ -55,6 +58,11 @@ type Row = {
   cv_path: string | null;
   cv_letter: string | null;
   cv_at: string | null;
+  cv_text: string | null;
+  email_to: string | null;
+  email_subject: string | null;
+  email_body: string | null;
+  email_at: string | null;
   call_script: string | null;
   call_script_at: string | null;
   created_at: string;
@@ -82,12 +90,18 @@ async function failure(user: TestUser, name: string, args: Record<string, unknow
 
 // ─── Datos de prueba ────────────────────────────────────────────
 
-/** Una oferta válida (con URL única, para que no choque con otras). */
+/** Hoy en Madrid y un día de hace `n` días (para las ofertas de la ventana de 7 días, spec 017). */
+const dayAgo = (n: number) => addDays(todayISO(), -n);
+/** Un instante de hace `n` días (para `created_at` de las ofertas viejas sembradas). */
+const instantAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+
+/** Una oferta válida (con URL única, para que no choque con otras, y publicada hoy: «publicada» es obligatoria desde la spec 017). */
 const offerInput = (fields: Record<string, unknown> = {}) => ({
   titulo: `Oferta ${uid()}`,
   empresa: "Acme",
   fuente: "linkedin",
   url: `https://jobs.example.com/${uid()}`,
+  publicada: todayISO(),
   ...fields,
 });
 async function saveOffers(user: TestUser, offers: Array<Record<string, unknown>>) {
@@ -111,14 +125,8 @@ const rating = (id: string, fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 
-const cvInput = (fields: Record<string, unknown> = {}) => ({
-  nombre: "Ana Pérez",
-  titular: "Desarrolladora web",
-  contacto: ["ana@example.com", "Madrid"],
-  resumen: "Desarrolladora con tres años de experiencia en backend.",
-  experiencia: [{ puesto: "Desarrolladora backend", empresa: "Ñandú Software", periodo: "2022 - 2024", puntos: ["Redujo el coste de la nube un 30 %"] }],
-  ...fields,
-});
+/** El CV adaptado de la spec 017: texto Markdown (secciones con «##» y viñetas con «-»), no un objeto. */
+const cvText = (extra = "") => `## Experiencia\n\n- Desarrolladora backend en Ñandú Software (2022 - 2024): redujo el coste de la nube un 30 %${extra}`;
 
 /** Sube el PDF como lo hace el navegador y lo guarda con la acción: el usuario ya tiene CV. */
 async function withResume(user: TestUser) {
@@ -146,10 +154,21 @@ const download = async (user: TestUser, path: string) => {
 const resumeUploadedAt = async (user: TestUser) => ((await user.db.from("resumes").select("uploaded_at").maybeSingle()).data?.uploaded_at ?? null) as string | null;
 
 /** Inserta muchas ofertas de relleno de golpe, sin pasar por la herramienta. */
-async function fill(user: TestUser, n: number, fields: (i: number) => Record<string, unknown> = () => ({})) {
-  const rows = Array.from({ length: n }, (_, i) => ({ title: `Relleno ${i}`, company: "Acme", source: "otro", dedupe_key: `relleno|${i}`, ...fields(i) }));
+async function fill(user: TestUser, n: number, fields: (i: number) => Record<string, unknown> = () => ({}), prefix = "Relleno") {
+  const rows = Array.from({ length: n }, (_, i) => ({ title: `${prefix} ${i}`, company: "Acme", source: "otro", dedupe_key: `${prefix.toLowerCase()}|${i}`, ...fields(i) }));
   const { error } = await user.db.from("job_offers").insert(rows);
   if (error) throw new Error(`No se pudo rellenar: ${error.message}`);
+}
+
+/** Siembra una oferta directamente (sin pasar por la herramienta, que no deja guardar fechas viejas) y devuelve su id. */
+async function plant(user: TestUser, title: string, fields: Record<string, unknown> = {}) {
+  const { data, error } = await user.db
+    .from("job_offers")
+    .insert({ title, company: "Acme", source: "otro", dedupe_key: `sembrada|${title}|${uid()}`, ...fields })
+    .select("id")
+    .single();
+  if (error) throw new Error(`No se pudo sembrar «${title}»: ${error.message}`);
+  return data.id as string;
 }
 
 // ─── CA-10 a CA-13: guardar_ofertas ─────────────────────────────
@@ -388,25 +407,24 @@ describe("guardar_valoracion_oferta (CA-14, CA-15)", () => {
   });
 });
 
-// ─── CA-16: guardar_cv_adaptado ─────────────────────────────────
+// ─── Spec 017, CA-11: guardar_cv_adaptado (solo texto, sin Storage) ───
+// (Sustituye al bloque de la spec 016, que montaba un PDF y lo subía a <userId>/ofertas/.)
 
-describe("guardar_cv_adaptado (CA-16)", () => {
-  it("CA-16: crea el PDF en <userId>/ofertas/, guarda la ruta, la carta y la fecha, y avisa al móvil", async () => {
+describe("guardar_cv_adaptado (spec 017, CA-11)", () => {
+  it("CA-11: guarda el texto, la carta y la fecha, sin crear ningún archivo, y avisa al móvil", async () => {
     const user = await newUser();
     const saved = await saveOne(user, { titulo: "Backend Node" });
     const noticesBefore = (await notices(user)).length;
 
-    const out = await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvInput(), carta: "Hola, me interesa el puesto." });
+    const out = await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvText(), carta: "Hola, me interesa el puesto." });
     expect(out.error, JSON.stringify(out)).toBeUndefined();
 
     const adapted = (await row(user, saved.id))!;
-    expect(adapted.cv_path).toMatch(new RegExp(`^${user.id}/ofertas/[0-9a-f-]{36}\\.pdf$`));
+    expect(adapted.cv_text).toBe(cvText());
     expect(adapted.cv_letter).toBe("Hola, me interesa el puesto.");
     expect(adapted.cv_at).not.toBeNull();
-    const { error, bytes } = await download(user, adapted.cv_path!);
-    expect(error).toBeNull();
-    expect(bytes!.subarray(0, 5).toString("latin1")).toBe("%PDF-");
-    expect(await files(user)).toEqual([adapted.cv_path!.split("/").pop()]);
+    expect(adapted.cv_path, "ya no se guarda ninguna ruta de PDF").toBeNull();
+    expect(await files(user), "ningún archivo en <userId>/ofertas/").toEqual([]);
 
     const sent = (await notices(user)).slice(noticesBefore);
     expect(sent).toHaveLength(1);
@@ -414,52 +432,63 @@ describe("guardar_cv_adaptado (CA-16)", () => {
     expect(JSON.stringify(sent[0])).toContain("Backend Node");
   });
 
-  it("CA-16: otro CV cambia el archivo, borra el viejo y conserva la carta si no llega otra", async () => {
+  it("CA-11: el segundo texto sustituye al primero y conserva la carta si no llega otra; con carta nueva, la sustituye", async () => {
     const user = await newUser();
     const saved = await saveOne(user);
-    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvInput(), carta: "Carta original" });
+    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvText(), carta: "Carta original" });
     const first = (await row(user, saved.id))!;
 
-    const out = await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvInput({ nombre: "Ana Pérez García", resumen: "Otro resumen" }) });
+    const out = await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvText("\n- Otro punto distinto") });
     expect(out.error, JSON.stringify(out)).toBeUndefined();
     const second = (await row(user, saved.id))!;
-    expect(second.cv_path).not.toBe(first.cv_path);
-    expect(second.cv_path).toMatch(new RegExp(`^${user.id}/ofertas/[0-9a-f-]{36}\\.pdf$`));
-    expect(second.cv_letter).toBe("Carta original");
-    expect((await download(user, first.cv_path!)).error, "el PDF viejo ya no existe").not.toBeNull();
-    expect((await download(user, second.cv_path!)).error).toBeNull();
-    expect(await files(user)).toEqual([second.cv_path!.split("/").pop()]);
+    expect(second.cv_text).toBe(cvText("\n- Otro punto distinto"));
+    expect(second.cv_text).not.toBe(first.cv_text);
+    expect(second.cv_letter, "sin carta nueva se conserva la que había").toBe("Carta original");
+    expect(Date.parse(second.cv_at!)).toBeGreaterThanOrEqual(Date.parse(first.cv_at!));
 
-    // Con carta nueva, la sustituye.
-    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvInput(), carta: "Carta nueva" });
+    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvText(), carta: "Carta nueva" });
     expect((await row(user, saved.id))!.cv_letter).toBe("Carta nueva");
-    expect(await files(user)).toHaveLength(1);
+    expect(await files(user)).toEqual([]);
   });
 
-  it("CA-16: un CV inválido da {error} y deja la oferta, el PDF y la carta como estaban, sin archivos sueltos", async () => {
+  it("CA-11: avisa al móvil cada vez que se guarda", async () => {
     const user = await newUser();
     const saved = await saveOne(user);
-    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvInput(), carta: "Carta original" });
-    const before = (await row(user, saved.id))!;
-    const filesBefore = await files(user);
-
-    await failure(user, "guardar_cv_adaptado", { id: saved.id, cv: { nombre: "Ana", contacto: [] } }); // sin experiencia, proyectos ni formación
-    await failure(user, "guardar_cv_adaptado", { id: saved.id, cv: cvInput({ nombre: "" }) });
-    await failure(user, "guardar_cv_adaptado", { id: saved.id, cv: cvInput(), carta: "a".repeat(3001) });
-
-    expect(await row(user, saved.id)).toEqual(before);
-    expect(await files(user)).toEqual(filesBefore);
+    const noticesBefore = (await notices(user)).length;
+    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvText() });
+    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvText(" (otra versión)") });
+    expect((await notices(user)).length).toBe(noticesBefore + 2);
   });
 
-  it("CA-16: una oferta que no es tuya o no existe da «Oferta no encontrada» y no deja archivos", async () => {
+  it("CA-11: acepta 20 000 letras y con 20 001 da {error} dejando lo anterior como estaba", async () => {
+    const user = await newUser();
+    const saved = await saveOne(user);
+    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvText(), carta: "Carta original" });
+    const before = (await row(user, saved.id))!;
+    const noticesBefore = (await notices(user)).length;
+
+    await failure(user, "guardar_cv_adaptado", { id: saved.id, cv: "a".repeat(20_001) });
+    await failure(user, "guardar_cv_adaptado", { id: saved.id, cv: "   " });
+    await failure(user, "guardar_cv_adaptado", { id: saved.id, cv: cvText(), carta: "a".repeat(3001) });
+    expect(await row(user, saved.id)).toEqual(before);
+    expect((await notices(user)).length, "un error no avisa").toBe(noticesBefore);
+
+    expect((await call(user, "guardar_cv_adaptado", { id: saved.id, cv: "a".repeat(20_000) })).error).toBeUndefined();
+    expect((await row(user, saved.id))!.cv_text).toHaveLength(20_000);
+    expect(await files(user)).toEqual([]);
+  });
+
+  it("CA-11: una oferta que no es tuya o no existe da «Oferta no encontrada» y no deja archivos ni cambios", async () => {
     const [a, b] = [await newUser(), await newUser()];
     const mine = await saveOne(a);
+    const before = (await row(a, mine.id))!;
 
-    expect(await call(b, "guardar_cv_adaptado", { id: mine.id, cv: cvInput() })).toEqual(NOT_FOUND);
-    expect(await call(b, "guardar_cv_adaptado", { id: randomUUID(), cv: cvInput() })).toEqual(NOT_FOUND);
+    expect(await call(b, "guardar_cv_adaptado", { id: mine.id, cv: cvText() })).toEqual(NOT_FOUND);
+    expect(await call(b, "guardar_cv_adaptado", { id: randomUUID(), cv: cvText() })).toEqual(NOT_FOUND);
     expect(await files(b)).toEqual([]);
     expect(await files(a)).toEqual([]);
-    expect((await row(a, mine.id))!.cv_path).toBeNull();
+    expect(await row(a, mine.id)).toEqual(before);
+    expect((await row(a, mine.id))!.cv_text).toBeNull();
   });
 });
 
@@ -518,7 +547,7 @@ describe("ver_ofertas (CA-18)", () => {
       ])
     ).guardadas;
     await call(user, "guardar_valoracion_oferta", rating(rated.id));
-    await call(user, "guardar_cv_adaptado", { id: adapted.id, cv: cvInput(), carta: "Carta" });
+    await call(user, "guardar_cv_adaptado", { id: adapted.id, cv: cvText(), carta: "Carta" });
     await call(user, "guardar_guion_llamada", { id: scripted.id, guion: "Guion" });
 
     const out = await call(user, "ver_ofertas");
@@ -527,14 +556,19 @@ describe("ver_ofertas (CA-18)", () => {
     const list = out.ofertas as Array<Record<string, unknown>>;
     expect(list).toHaveLength(3);
     for (const item of list) {
-      expect(Object.keys(item).sort()).toEqual(["empresa", "encaje", "estado", "fuente", "id", "tiene_cv_adaptado", "tiene_guion", "titulo", "url", "valoracion_desactualizada"]);
+      // Spec 017: además de lo de siempre, `tiene_correo`. La lista no lleva el correo ni el texto del CV adaptado (solo con id).
+      expect(Object.keys(item)).toEqual(
+        expect.arrayContaining(["empresa", "encaje", "estado", "fuente", "id", "tiene_correo", "tiene_cv_adaptado", "tiene_guion", "titulo", "url", "valoracion_desactualizada"]),
+      );
+      for (const key of ["para", "asunto", "mensaje", "cv_texto", "descripcion", "guion"]) expect(Object.keys(item), key).not.toContain(key);
     }
     const byId = (id: string) => list.find((o) => o.id === id)!;
-    expect(byId(rated.id)).toMatchObject({ titulo: "Valorada", empresa: "Acme", fuente: "linkedin", estado: "nueva", encaje: 82, valoracion_desactualizada: false, tiene_cv_adaptado: false, tiene_guion: false });
+    expect(byId(rated.id)).toMatchObject({ titulo: "Valorada", empresa: "Acme", fuente: "linkedin", estado: "nueva", encaje: 82, valoracion_desactualizada: false, tiene_cv_adaptado: false, tiene_correo: false, tiene_guion: false });
     expect(byId(adapted.id)).toMatchObject({ encaje: null, valoracion_desactualizada: false, tiene_cv_adaptado: true, tiene_guion: false });
     expect(byId(scripted.id)).toMatchObject({ fuente: "telefono", url: null, encaje: null, tiene_cv_adaptado: false, tiene_guion: true });
-    // La lista no lleva el texto de la oferta: eso es solo con id.
+    // La lista no lleva el texto de la oferta ni el del CV adaptado: eso es solo con id.
     expect(JSON.stringify(list)).not.toContain("Requisitos: Node.js");
+    expect(JSON.stringify(list)).not.toContain("Ñandú Software");
   });
 
   it("CA-18: con id trae la descripción, el contacto, la valoración completa, el guion y la carta", async () => {
@@ -542,7 +576,7 @@ describe("ver_ofertas (CA-18)", () => {
     await withResume(user);
     const saved = await saveOne(user, { descripcion: "Requisitos: Node.js y SQL", contacto: "Laura Gómez, laura@acme.com", ubicacion: "Madrid · híbrido", salario: "30 k€" });
     await call(user, "guardar_valoracion_oferta", rating(saved.id));
-    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvInput(), carta: "Carta de presentación corta" });
+    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvText(), carta: "Carta de presentación corta" });
     await call(user, "guardar_guion_llamada", { id: saved.id, guion: "## Apertura\n\nHola, soy Ana." });
 
     const full = await call(user, "ver_ofertas", { id: saved.id });
@@ -560,6 +594,7 @@ describe("ver_ofertas (CA-18)", () => {
       "Matiza el proyecto de la tienda online.",
       "Hola, soy Ana.",
       "Carta de presentación corta",
+      "Desarrolladora backend en Ñandú Software", // el CV adaptado, en texto (spec 017)
     ]) {
       expect(text, part).toContain(part);
     }
@@ -579,7 +614,8 @@ describe("ver_ofertas (CA-18)", () => {
 
   it("CA-18: trae las 200 más recientes", async () => {
     const user = await newUser();
-    const base = Date.UTC(2026, 0, 1);
+    // Spec 017: solo se ven las de los últimos 7 días, así que las 205 se guardan en las últimas horas.
+    const base = Date.now() - 205 * 60_000;
     await fill(user, 205, (i) => ({ created_at: new Date(base + i * 60_000).toISOString() }));
 
     const list = ((await call(user, "ver_ofertas")).ofertas as Array<{ titulo: string }>).map((o) => o.titulo);
@@ -605,20 +641,22 @@ describe("ver_ofertas (CA-18)", () => {
 // ─── CA-19: cuentas separadas ───────────────────────────────────
 
 describe("cuentas separadas (CA-19)", () => {
-  it("CA-19: B no ve, valora, adapta, guioniza, cambia ni borra la oferta de A, y el PDF de A sigue donde estaba", async () => {
+  it("CA-19: B no ve, valora, adapta, guioniza, escribe el correo, cambia ni borra la oferta de A", async () => {
     const [a, b] = [await newUser(), await newUser()];
     await withResume(a);
     await withResume(b); // para que «sin CV» no oculte el motivo real
     const mine = await saveOne(a, { titulo: "Solo de A" });
-    await call(a, "guardar_cv_adaptado", { id: mine.id, cv: cvInput(), carta: "Carta de A" });
+    await call(a, "guardar_cv_adaptado", { id: mine.id, cv: cvText(), carta: "Carta de A" });
     await call(a, "guardar_guion_llamada", { id: mine.id, guion: "Guion de A" });
+    await call(a, "guardar_correo_oferta", { id: mine.id, asunto: "Asunto de A", mensaje: "Mensaje de A" });
     const before = (await row(a, mine.id))!;
     const counts = { rowsB: await rowCount(b), filesB: await files(b), noticesA: (await notices(a)).length, noticesB: (await notices(b)).length };
 
     expect(await call(b, "ver_ofertas", { id: mine.id })).toEqual(NOT_FOUND);
     expect(await call(b, "guardar_valoracion_oferta", rating(mine.id))).toEqual(NOT_FOUND);
-    expect(await call(b, "guardar_cv_adaptado", { id: mine.id, cv: cvInput({ nombre: "Intruso" }) })).toEqual(NOT_FOUND);
+    expect(await call(b, "guardar_cv_adaptado", { id: mine.id, cv: cvText("\n- Intruso") })).toEqual(NOT_FOUND);
     expect(await call(b, "guardar_guion_llamada", { id: mine.id, guion: "Guion de B" })).toEqual(NOT_FOUND);
+    expect(await call(b, "guardar_correo_oferta", { id: mine.id, asunto: "Asunto de B", mensaje: "Mensaje de B" })).toEqual(NOT_FOUND);
     // Las acciones de la app no hacen nada con una id ajena (RLS): da igual si devuelven error o nada.
     await runAsUser(b.email, () => setOfferStatus(mine.id, "descartada")).catch(() => undefined);
     await runAsUser(b.email, () => deleteOffer(mine.id)).catch(() => undefined);
@@ -627,15 +665,9 @@ describe("cuentas separadas (CA-19)", () => {
     expect((seenByB.ofertas as Array<{ id: string }>).map((o) => o.id)).not.toContain(mine.id);
     expect(JSON.stringify(seenByB)).not.toContain("Solo de A");
 
-    // La oferta de A y su PDF siguen igual.
+    // La oferta de A sigue igual.
     expect(await row(a, mine.id)).toEqual(before);
-    expect((await download(a, before.cv_path!)).error).toBeNull();
     expect({ rowsB: await rowCount(b), filesB: await files(b), noticesA: (await notices(a)).length, noticesB: (await notices(b)).length }).toEqual(counts);
-
-    // B no puede ni bajar ni firmar el PDF de A.
-    expect((await b.db.storage.from(FILES_BUCKET).download(before.cv_path!)).error).not.toBeNull();
-    const signed = await b.db.storage.from(FILES_BUCKET).createSignedUrl(before.cv_path!, 60);
-    expect(signed.error !== null || signed.data === null).toBe(true);
   });
 
   it("CA-19: las pantallas de B tampoco enseñan lo de A", async () => {
@@ -667,16 +699,15 @@ describe("estado, borrado y alta a mano (CA-20)", () => {
     }
   });
 
-  it("CA-20: deleteOffer quita la fila y el PDF del CV adaptado de Storage", async () => {
+  it("CA-20: deleteOffer quita la fila de una oferta con CV adaptado en texto y correo (sin Storage de por medio)", async () => {
     const user = await newUser();
     const saved = await saveOne(user);
-    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvInput() });
-    const path = (await row(user, saved.id))!.cv_path!;
-    expect((await download(user, path)).error).toBeNull();
+    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvText(), carta: "Carta" });
+    await call(user, "guardar_correo_oferta", { id: saved.id, asunto: "Asunto", mensaje: "Mensaje" });
+    expect((await row(user, saved.id))!.cv_text).not.toBeNull();
 
     expect(await runAsUser(user.email, () => deleteOffer(saved.id))).toBeUndefined();
     expect(await row(user, saved.id)).toBeNull();
-    expect((await download(user, path)).error).not.toBeNull();
     expect(await files(user)).toEqual([]);
   });
 
@@ -787,19 +818,338 @@ describe("lecturas de la pantalla (plan T3, CA-24 a CA-26)", () => {
     expect(both).not.toContain(aplicada.titulo);
   });
 
-  it("getOffer enseña el texto, el guion y la carta, y firma el PDF del CV adaptado para abrirlo", async () => {
+  it("getOffer enseña el texto, el guion, la carta, el CV adaptado en texto y el correo, sin firmar ningún PDF (spec 017)", async () => {
     const user = await newUser();
     const saved = await saveOne(user, { descripcion: "Funciones: APIs", contacto: "Laura Gómez" });
-    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvInput(), carta: "Carta para la pantalla" });
+    await call(user, "guardar_cv_adaptado", { id: saved.id, cv: cvText(), carta: "Carta para la pantalla" });
     await call(user, "guardar_guion_llamada", { id: saved.id, guion: "Guion para la pantalla" });
+    await call(user, "guardar_correo_oferta", { id: saved.id, para: "rrhh@acme.com", asunto: "Asunto para la pantalla", mensaje: "Mensaje para la pantalla" });
 
-    const text = JSON.stringify(await runAsUser(user.email, () => getOffer(saved.id)));
-    for (const part of ["Funciones: APIs", "Laura Gómez", "Carta para la pantalla", "Guion para la pantalla"]) expect(text, part).toContain(part);
+    const data = await runAsUser(user.email, () => getOffer(saved.id));
+    const text = JSON.stringify(data);
+    for (const part of ["Funciones: APIs", "Laura Gómez", "Carta para la pantalla", "Guion para la pantalla", "Ñandú Software", "rrhh@acme.com", "Asunto para la pantalla", "Mensaje para la pantalla"]) {
+      expect(text, part).toContain(part);
+    }
+    expect(data).not.toHaveProperty("cvUrl");
+    expect(text, "ninguna URL firmada de un PDF").not.toMatch(/https?:\/\/[^"\\]+\/ofertas\/[^"\\]+\.pdf/);
+  });
+});
 
-    const url = text.match(/https?:\/\/[^"\\]+\/ofertas\/[^"\\]+\.pdf[^"\\]*/)?.[0];
-    expect(url, "una URL firmada del PDF").toBeDefined();
-    const response = await fetch(url!);
-    expect(response.ok).toBe(true);
-    expect(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+// ═══════════════════════════════════════════════════════════════════
+// Spec 017: solo 7 días, correo para enviar el CV y CV adaptado en texto
+// ═══════════════════════════════════════════════════════════════════
+
+describe("guardar_ofertas: solo los últimos 7 días (spec 017, CA-8)", () => {
+  it("CA-8: una de hace 8 días da {error} con su posición y no se guarda ninguna del lote (tampoco la de hoy)", async () => {
+    const user = await newUser();
+    const message = await failure(user, "guardar_ofertas", { ofertas: [offerInput({ publicada: todayISO() }), offerInput({ publicada: dayAgo(8) })] });
+    expect(message).toMatch(/\b2\b/); // «Oferta 2: …»
+    expect(message).toMatch(/7 días/);
+    expect(await rowCount(user)).toBe(0);
+    expect(await notices(user)).toEqual([]);
+  });
+
+  it("CA-8: una futura o sin fecha (en una fuente que no es telefono) también da {error} y no guarda nada", async () => {
+    const user = await newUser();
+    await failure(user, "guardar_ofertas", { ofertas: [offerInput(), offerInput({ publicada: addDays(todayISO(), 1) })] });
+    for (const fuente of ["linkedin", "infojobs", "indeed", "otro", "correo"]) {
+      await failure(user, "guardar_ofertas", { ofertas: [offerInput({ fuente, publicada: undefined })] });
+    }
+    expect(await rowCount(user)).toBe(0);
+  });
+
+  it("CA-8: una de teléfono sin fecha se guarda (su fecha es el día en que se guarda)", async () => {
+    const user = await newUser();
+    const saved = await saveOne(user, { fuente: "telefono", url: undefined, publicada: undefined });
+    const stored = (await row(user, saved.id))!;
+    expect(stored.source).toBe("telefono");
+    expect(stored.posted_on).toBeNull();
+    // Y se ve en la lista: su fecha efectiva es hoy.
+    const list = (await call(user, "ver_ofertas")).ofertas as Array<{ id: string }>;
+    expect(list.map((o) => o.id)).toContain(saved.id);
+  });
+
+  it("CA-8: con solo ofertas válidas (hoy y hace 7 días) se guardan, con su fecha de publicación", async () => {
+    const user = await newUser();
+    const out = await saveOffers(user, [offerInput({ titulo: "De hoy", publicada: todayISO() }), offerInput({ titulo: "De hace 7", publicada: dayAgo(7) })]);
+    expect(out.guardadas).toHaveLength(2);
+    expect((await row(user, out.guardadas[0].id))!.posted_on).toBe(todayISO());
+    expect((await row(user, out.guardadas[1].id))!.posted_on).toBe(dayAgo(7));
+  });
+});
+
+describe("guardar_ofertas: el correo de la oferta (spec 017, CA-9)", () => {
+  const mail = { para: "rrhh@acme.com", asunto: "Candidatura: Backend en Acme", mensaje: "Hola Laura,\n\nMe interesa el puesto de backend por mi experiencia con Node.js.\n\nAdjunto mi CV.\n\nUn saludo,\nAna" };
+
+  it("CA-9: una oferta del correo con para, asunto y mensaje los guarda en la fila", async () => {
+    const user = await newUser();
+    const saved = await saveOne(user, { fuente: "correo", url: undefined, ...mail });
+    const stored = (await row(user, saved.id))!;
+    expect(stored).toMatchObject({ email_to: mail.para, email_subject: mail.asunto, email_body: mail.mensaje });
+    expect(stored.email_at).not.toBeNull();
+  });
+
+  it("CA-9: ver_ofertas sin id marca tiene_correo (true con correo, false sin él) y con id trae para, asunto y mensaje", async () => {
+    const user = await newUser();
+    const [withMail, without] = (
+      await saveOffers(user, [offerInput({ titulo: "Con correo", fuente: "correo", url: undefined, ...mail }), offerInput({ titulo: "Sin correo" })])
+    ).guardadas;
+
+    const list = (await call(user, "ver_ofertas")).ofertas as Array<Record<string, unknown>>;
+    expect(list.find((o) => o.id === withMail.id)).toMatchObject({ tiene_correo: true });
+    expect(list.find((o) => o.id === without.id)).toMatchObject({ tiene_correo: false });
+    // La lista no lleva el texto del correo.
+    expect(JSON.stringify(list)).not.toContain("Me interesa el puesto de backend");
+
+    const full = await call(user, "ver_ofertas", { id: withMail.id });
+    expect(full).toMatchObject({ para: mail.para, asunto: mail.asunto, mensaje: mail.mensaje });
+    const empty = (await row(user, without.id))!;
+    expect(empty).toMatchObject({ email_to: null, email_subject: null, email_body: null, email_at: null });
+  });
+
+  it("CA-9: con para, asunto o mensaje demasiado largos (201, 201 y 3 001) da {error} y no guarda nada", async () => {
+    const user = await newUser();
+    await failure(user, "guardar_ofertas", { ofertas: [offerInput({ para: `${"a".repeat(192)}@acme.com` })] });
+    await failure(user, "guardar_ofertas", { ofertas: [offerInput({ asunto: "a".repeat(201) })] });
+    await failure(user, "guardar_ofertas", { ofertas: [offerInput({ mensaje: "a".repeat(3001) })] });
+    await failure(user, "guardar_ofertas", { ofertas: [offerInput({ para: "sin-arroba" })] });
+    expect(await rowCount(user)).toBe(0);
+  });
+});
+
+describe("guardar_correo_oferta (spec 017, CA-10)", () => {
+  it("CA-10: dos llamadas con textos distintos: la segunda sustituye a la primera y cada una avisa al móvil", async () => {
+    const user = await newUser();
+    const saved = await saveOne(user, { titulo: "Backend Node" });
+    const noticesBefore = (await notices(user)).length;
+
+    const first = await call(user, "guardar_correo_oferta", { id: saved.id, para: "rrhh@acme.com", asunto: "Primer asunto", mensaje: "Primer mensaje" });
+    expect(first.error, JSON.stringify(first)).toBeUndefined();
+    expect(await row(user, saved.id)).toMatchObject({ email_to: "rrhh@acme.com", email_subject: "Primer asunto", email_body: "Primer mensaje" });
+    expect((await row(user, saved.id))!.email_at).not.toBeNull();
+    const sent = (await notices(user)).slice(noticesBefore);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ kind: "claude", url: `/empleo/oferta/${saved.id}` });
+    expect(JSON.stringify(sent[0])).toContain("Backend Node");
+
+    const second = await call(user, "guardar_correo_oferta", { id: saved.id, para: "otra@acme.com", asunto: "Segundo asunto", mensaje: "Segundo mensaje" });
+    expect(second.error, JSON.stringify(second)).toBeUndefined();
+    const replaced = (await row(user, saved.id))!;
+    expect(replaced).toMatchObject({ email_to: "otra@acme.com", email_subject: "Segundo asunto", email_body: "Segundo mensaje" });
+    expect((await notices(user)).length, "un aviso por llamada").toBe(noticesBefore + 2);
+    expect(await rowCount(user), "no crea otra oferta").toBe(1);
+  });
+
+  it("CA-10: sirve para cualquier fuente y sin dirección (la dirección es opcional)", async () => {
+    const user = await newUser();
+    const saved = await saveOne(user, { fuente: "infojobs" });
+    const out = await call(user, "guardar_correo_oferta", { id: saved.id, asunto: "Asunto", mensaje: "Mensaje" });
+    expect(out.error, JSON.stringify(out)).toBeUndefined();
+    expect(await row(user, saved.id)).toMatchObject({ email_subject: "Asunto", email_body: "Mensaje" });
+  });
+
+  it("CA-10: con una id ajena o inexistente da «Oferta no encontrada» sin tocar nada ni avisar", async () => {
+    const [a, b] = [await newUser(), await newUser()];
+    const mine = await saveOne(a);
+    await call(a, "guardar_correo_oferta", { id: mine.id, asunto: "Asunto de A", mensaje: "Mensaje de A" });
+    const before = (await row(a, mine.id))!;
+    const counts = { a: (await notices(a)).length, b: (await notices(b)).length };
+
+    expect(await call(b, "guardar_correo_oferta", { id: mine.id, asunto: "Intruso", mensaje: "Intruso" })).toEqual(NOT_FOUND);
+    expect(await call(b, "guardar_correo_oferta", { id: randomUUID(), asunto: "Asunto", mensaje: "Mensaje" })).toEqual(NOT_FOUND);
+    expect(await row(a, mine.id)).toEqual(before);
+    expect({ a: (await notices(a)).length, b: (await notices(b)).length }).toEqual(counts);
+  });
+
+  it("CA-10: con un mensaje de 3 001 letras (o un asunto de 201) da {error} y lo anterior se queda; los límites exactos valen", async () => {
+    const user = await newUser();
+    const saved = await saveOne(user);
+    await call(user, "guardar_correo_oferta", { id: saved.id, asunto: "Asunto bueno", mensaje: "Mensaje bueno" });
+    const before = (await row(user, saved.id))!;
+    const noticesBefore = (await notices(user)).length;
+
+    await failure(user, "guardar_correo_oferta", { id: saved.id, asunto: "Asunto", mensaje: "a".repeat(3001) });
+    await failure(user, "guardar_correo_oferta", { id: saved.id, asunto: "a".repeat(201), mensaje: "Mensaje" });
+    await failure(user, "guardar_correo_oferta", { id: saved.id, asunto: "Asunto", mensaje: "Mensaje", para: "sin-arroba" });
+    expect(await row(user, saved.id)).toEqual(before);
+    expect((await notices(user)).length, "un error no avisa").toBe(noticesBefore);
+
+    const exact = await call(user, "guardar_correo_oferta", { id: saved.id, asunto: "a".repeat(200), mensaje: "a".repeat(3000) });
+    expect(exact.error, JSON.stringify(exact)).toBeUndefined();
+    expect(await row(user, saved.id)).toMatchObject({ email_subject: "a".repeat(200), email_body: "a".repeat(3000) });
+  });
+});
+
+describe("la lista oculta lo viejo (spec 017, CA-12 y CA-13)", () => {
+  /** Hoy, hace 3, hace 7 y hace 10 días, una «aplicada» de hace 20 y una vieja sin fecha de publicación. */
+  async function seedWindow(user: TestUser) {
+    const [titles, ids] = [{ hoy: `Hoy ${uid()}`, hace3: `Hace tres ${uid()}`, hace7: `Hace siete ${uid()}`, hace10: `Hace diez ${uid()}`, aplicada: `Aplicada vieja ${uid()}`, sinFecha: `Sin fecha vieja ${uid()}` }, {} as Record<string, string>];
+    ids.hoy = await plant(user, titles.hoy, { source: "linkedin", posted_on: dayAgo(0), match_score: 40 });
+    ids.hace3 = await plant(user, titles.hace3, { source: "infojobs", posted_on: dayAgo(3), match_score: 90 });
+    ids.hace7 = await plant(user, titles.hace7, { source: "linkedin", posted_on: dayAgo(7), match_score: 70 });
+    ids.hace10 = await plant(user, titles.hace10, { source: "linkedin", posted_on: dayAgo(10), created_at: instantAgo(10), match_score: 95 });
+    ids.aplicada = await plant(user, titles.aplicada, { source: "indeed", status: "aplicada", posted_on: dayAgo(20), created_at: instantAgo(20), match_score: 60 });
+    ids.sinFecha = await plant(user, titles.sinFecha, { source: "otro", created_at: instantAgo(12) }); // sin posted_on: cuenta el día en que se guardó
+    return { titles, ids };
+  }
+  type Screen = { estado?: string; fuente?: string; edad?: string; orden?: string };
+  const screen = (user: TestUser, f: Screen = {}) => runAsUser(user.email, () => getOffersScreen(f.estado, f.fuente, f.edad, f.orden));
+  const titlesOf = (result: Awaited<ReturnType<typeof screen>>) => result.offers.map((o) => o.title);
+
+  it("CA-12: sin filtros, la lista trae las de hoy y de hace 7 días y la aplicada vieja; no la de hace 10 ni la vieja sin fecha", async () => {
+    const user = await newUser();
+    const { titles } = await seedWindow(user);
+
+    const result = await screen(user);
+    expect(titlesOf(result).sort()).toEqual([titles.hoy, titles.hace3, titles.hace7, titles.aplicada].sort());
+    expect(titlesOf(result)).not.toContain(titles.hace10);
+    expect(titlesOf(result)).not.toContain(titles.sinFecha);
+  });
+
+  it("CA-12: los contadores de estado y fuente cuentan solo las visibles", async () => {
+    const user = await newUser();
+    await seedWindow(user);
+
+    const { counts } = await screen(user);
+    expect(counts.estado).toMatchObject({ todas: 4, nueva: 3, aplicada: 1, descartada: 0 });
+    expect(counts.fuente).toMatchObject({ todas: 4, linkedin: 2, infojobs: 1, indeed: 1, otro: 0 });
+  });
+
+  it("CA-12: ver_ofertas (sin id) trae solo las mismas visibles, y lo viejo sigue en la base de datos", async () => {
+    const user = await newUser();
+    const { titles, ids } = await seedWindow(user);
+
+    const list = (await call(user, "ver_ofertas")).ofertas as Array<{ id: string; titulo: string }>;
+    expect(list.map((o) => o.titulo).sort()).toEqual([titles.hoy, titles.hace3, titles.hace7, titles.aplicada].sort());
+    expect(JSON.stringify(list)).not.toContain(titles.hace10);
+    expect(JSON.stringify(list)).not.toContain(titles.sinFecha);
+    // Ocultar no es borrar: las filas viejas siguen ahí.
+    expect(await row(user, ids.hace10)).not.toBeNull();
+    expect(await row(user, ids.sinFecha)).not.toBeNull();
+    expect(await rowCount(user)).toBe(6);
+  });
+
+  it("CA-13: edad «hoy» deja solo las de hoy y «3» las de hasta 3 días; la aplicada vieja no sale en ellas, solo con «7» (el valor por defecto)", async () => {
+    const user = await newUser();
+    const { titles } = await seedWindow(user);
+
+    expect(titlesOf(await screen(user, { edad: "hoy" }))).toEqual([titles.hoy]);
+    expect(titlesOf(await screen(user, { edad: "3" })).sort()).toEqual([titles.hoy, titles.hace3].sort());
+    const seven = titlesOf(await screen(user, { edad: "7" })).sort();
+    expect(seven).toEqual([titles.hoy, titles.hace3, titles.hace7, titles.aplicada].sort());
+    expect(titlesOf(await screen(user)).sort()).toEqual(seven);
+    // Un valor que no es un filtro se ignora.
+    expect(titlesOf(await screen(user, { edad: "99" })).sort()).toEqual(seven);
+    expect(titlesOf(await screen(user, { edad: "" })).sort()).toEqual(seven);
+  });
+
+  it("CA-13: por defecto ordena por encaje; «nuevas» ordena por fecha efectiva descendente aunque la de hoy tenga peor encaje", async () => {
+    const user = await newUser();
+    const { titles } = await seedWindow(user);
+
+    // Encaje: 90 (hace 3), 70 (hace 7), 60 (aplicada), 40 (hoy).
+    expect(titlesOf(await screen(user))).toEqual([titles.hace3, titles.hace7, titles.aplicada, titles.hoy]);
+    expect(titlesOf(await screen(user, { orden: "encaje" }))).toEqual([titles.hace3, titles.hace7, titles.aplicada, titles.hoy]);
+    // Nuevas: hoy, hace 3, hace 7 y la aplicada de hace 20.
+    expect(titlesOf(await screen(user, { orden: "nuevas" }))).toEqual([titles.hoy, titles.hace3, titles.hace7, titles.aplicada]);
+    // Con filtro de edad a la vez.
+    expect(titlesOf(await screen(user, { orden: "nuevas", edad: "3" }))).toEqual([titles.hoy, titles.hace3]);
+    // Un orden que no existe se ignora (vuelve al de por defecto).
+    expect(titlesOf(await screen(user, { orden: "caos" }))).toEqual([titles.hace3, titles.hace7, titles.aplicada, titles.hoy]);
+  });
+
+  it("CA-13: los contadores de estado y fuente respetan el filtro de edad (con «3» la aplicada vieja no cuenta)", async () => {
+    const user = await newUser();
+    await seedWindow(user);
+
+    const { counts } = await screen(user, { edad: "3" });
+    expect(counts.estado).toMatchObject({ todas: 2, nueva: 2, aplicada: 0 });
+    expect(counts.fuente).toMatchObject({ todas: 2, linkedin: 1, infojobs: 1, indeed: 0 });
+
+    const today = await screen(user, { edad: "hoy" });
+    expect(today.counts.estado).toMatchObject({ todas: 1, nueva: 1, aplicada: 0 });
+    expect(today.counts.fuente).toMatchObject({ todas: 1, linkedin: 1, infojobs: 0 });
+  });
+
+  it("CA-13: los contadores de estado y fuente respetan los otros filtros a la vez (estado, fuente y edad)", async () => {
+    const user = await newUser();
+    const { titles } = await seedWindow(user);
+
+    // Solo «aplicada»: con 7 días sale la vieja; con «hoy» o «3» no sale ninguna.
+    expect(titlesOf(await screen(user, { estado: "aplicada" }))).toEqual([titles.aplicada]);
+    expect(titlesOf(await screen(user, { estado: "aplicada", edad: "hoy" }))).toEqual([]);
+    expect(titlesOf(await screen(user, { estado: "aplicada", edad: "3" }))).toEqual([]);
+
+    // El contador de fuente cuenta con el estado y la edad aplicados: con «aplicada» solo hay una (indeed).
+    const aplicadas = await screen(user, { estado: "aplicada" });
+    expect(aplicadas.counts.fuente).toMatchObject({ todas: 1, indeed: 1, linkedin: 0 });
+    // El contador de estado cuenta con la fuente aplicada: con linkedin hay 2 visibles (hoy y hace 7).
+    const linkedin = await screen(user, { fuente: "linkedin" });
+    expect(titlesOf(linkedin).sort()).toEqual([titles.hoy, titles.hace7].sort());
+    expect(linkedin.counts.estado).toMatchObject({ todas: 2, nueva: 2, aplicada: 0 });
+  });
+});
+
+describe("tope de 500 sobre las visibles (spec 017, CA-14)", () => {
+  it("CA-14: con 500 visibles y 30 antiguas, una nueva da {error} (pide borrar o descartar)", async () => {
+    const user = await newUser();
+    await fill(user, 500);
+    await fill(user, 30, () => ({ created_at: instantAgo(30), posted_on: dayAgo(30) }), "Antigua");
+    expect(await rowCount(user)).toBe(530);
+
+    const message = await failure(user, "guardar_ofertas", { ofertas: [offerInput()] });
+    expect(message).toMatch(/borr|descart/i);
+    expect(await rowCount(user)).toBe(530);
+  });
+
+  it("CA-14: con 499 visibles (y las 30 antiguas) se guarda una nueva, y con 500 visibles la siguiente ya no", async () => {
+    const user = await newUser();
+    await fill(user, 499);
+    await fill(user, 30, () => ({ created_at: instantAgo(30), posted_on: dayAgo(30) }), "Antigua");
+
+    const out = await saveOffers(user, [offerInput()]);
+    expect(out.guardadas).toHaveLength(1);
+    expect(await rowCount(user)).toBe(530);
+    await failure(user, "guardar_ofertas", { ofertas: [offerInput()] });
+    expect(await rowCount(user)).toBe(530);
+  });
+
+  it("CA-14: las «aplicadas» viejas sí cuentan para el tope (se quedan visibles hasta que se borren)", async () => {
+    const user = await newUser();
+    await fill(user, 499);
+    await fill(user, 1, () => ({ status: "aplicada", created_at: instantAgo(30), posted_on: dayAgo(30) }), "Aplicada");
+
+    await failure(user, "guardar_ofertas", { ofertas: [offerInput()] });
+    expect(await rowCount(user)).toBe(500);
+  });
+});
+
+describe("ficha y borrado sin PDF (spec 017, CA-15)", () => {
+  it("CA-15: una oferta de la spec 016 con cv_path: getOffer no devuelve ninguna URL de PDF y deleteOffer borra la fila sin tocar Storage", async () => {
+    const user = await newUser();
+    // Un PDF de la spec 016, ya guardado en <userId>/ofertas/ y enlazado desde la fila.
+    const path = `${user.id}/ofertas/${randomUUID()}.pdf`;
+    const uploaded = await user.db.storage.from(FILES_BUCKET).upload(path, PDF, { contentType: "application/pdf" });
+    expect(uploaded.error).toBeNull();
+    const id = await plant(user, "Oferta antigua con PDF", { source: "linkedin", posted_on: dayAgo(1), cv_path: path, cv_letter: "Carta de siempre", cv_at: new Date().toISOString() });
+
+    const data = await runAsUser(user.email, () => getOffer(id));
+    expect(data).not.toBeNull();
+    expect(data).not.toHaveProperty("cvUrl");
+    expect(JSON.stringify(data), "no se firma ninguna URL del PDF").not.toMatch(/https?:\/\/[^"\\]+\/ofertas\/[^"\\]+\.pdf/);
+    expect(JSON.stringify(data)).toContain("Carta de siempre");
+
+    expect(await runAsUser(user.email, () => deleteOffer(id))).toBeUndefined();
+    expect(await row(user, id)).toBeNull();
+    // Storage no se toca: el PDF sigue donde estaba (se borra a mano en el panel de Supabase).
+    expect(await files(user)).toEqual([path.split("/").pop()]);
+    expect((await download(user, path)).error).toBeNull();
+  });
+
+  it("CA-15: getOffer de una oferta sin PDF ni CV adaptado también va bien, y de una id que no es tuya da null", async () => {
+    const [a, b] = [await newUser(), await newUser()];
+    const mine = await saveOne(a);
+    expect(await runAsUser(a.email, () => getOffer(mine.id))).not.toBeNull();
+    expect(await runAsUser(b.email, () => getOffer(mine.id))).toBeNull();
   });
 });

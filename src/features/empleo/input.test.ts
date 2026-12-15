@@ -1,15 +1,17 @@
-// Empleo (spec 016, CA-1, CA-2, CA-3 y CA-5): qué se acepta al guardar ofertas, valoraciones y CV adaptados,
-// y cómo se reconoce una oferta repetida. Puro (sin servidor).
+// Empleo (spec 016, CA-1, CA-2 y CA-3; spec 017, CA-1, CA-2, CA-5 y CA-10 en lo puro): qué se acepta al guardar ofertas
+// (con su fecha de publicación dentro de los últimos 7 días y su correo), valoraciones y CV adaptados en texto, y cómo se
+// reconoce una oferta repetida. Puro (sin servidor).
 import { describe, expect, it } from "vitest";
 import { addDays, todayISO } from "@/lib/dates";
-import { CvInput, JobOfferInput, JobOffersInput, MatchInput, normalizeUrl, offerKey } from "./input";
+import { AdaptedCvInput, JobOfferInput, JobOffersInput, MatchInput, OFFER_WINDOW_DAYS, OfferEmailInput, normalizeUrl, offerKey } from "./input";
 
 const uuid = "0b8e7a0e-3f1c-4d8e-9a55-0b6a1f2c3d4e";
 const s = (n: number) => "a".repeat(n);
 
 // ─── CA-1: ofertas ──────────────────────────────────────────────
 
-const offer = { titulo: "Desarrollador web", empresa: "Acme", fuente: "linkedin" };
+// Spec 017: «publicada» es obligatoria (salvo en «telefono») y debe estar entre hace 7 días y hoy.
+const offer = { titulo: "Desarrollador web", empresa: "Acme", fuente: "linkedin", publicada: todayISO() };
 const parseOffer = (fields: Record<string, unknown>) => JobOfferInput.safeParse({ ...offer, ...fields });
 
 describe("JobOfferInput (CA-1)", () => {
@@ -80,7 +82,7 @@ describe("JobOfferInput (CA-1)", () => {
     expect(parseOffer({ salario: s(120) }).success).toBe(true);
   });
 
-  it("CA-1: «publicada» debe ser una fecha real, de hoy o anterior", () => {
+  it("CA-1: «publicada» debe ser una fecha real (con la forma YYYY-MM-DD) y no futura", () => {
     const today = todayISO();
     expect(parseOffer({ publicada: addDays(today, 1) }).success, "mañana").toBe(false);
     expect(parseOffer({ publicada: addDays(today, 365) }).success, "dentro de un año").toBe(false);
@@ -89,7 +91,6 @@ describe("JobOfferInput (CA-1)", () => {
     }
     expect(parseOffer({ publicada: today }).success, "hoy").toBe(true);
     expect(parseOffer({ publicada: addDays(today, -1) }).success, "ayer").toBe(true);
-    expect(parseOffer({ publicada: "2020-02-29" }).success, "bisiesto").toBe(true);
   });
 });
 
@@ -108,6 +109,93 @@ describe("JobOffersInput (CA-1)", () => {
     const result = JobOffersInput.safeParse({ ofertas: [offer, { ...offer, url: "javascript:alert(1)" }, offer] });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0].path).toContain(1);
+  });
+});
+
+// ─── Spec 017, CA-1: la ventana de 7 días ────────────────────────
+
+describe("JobOfferInput: publicada dentro de los últimos 7 días (spec 017, CA-1)", () => {
+  const today = todayISO();
+  const withoutDate = { titulo: offer.titulo, empresa: offer.empresa };
+  const parseDated = (fields: Record<string, unknown>) => JobOfferInput.safeParse({ ...withoutDate, fuente: "linkedin", ...fields });
+
+  it("CA-1: la ventana es de 7 días", () => {
+    expect(OFFER_WINDOW_DAYS).toBe(7);
+  });
+
+  it("CA-1: acepta hoy y hace 7 días (y los intermedios)", () => {
+    for (const back of [0, 1, 3, 6, 7]) expect(parseDated({ publicada: addDays(today, -back) }).success, `hace ${back} días`).toBe(true);
+  });
+
+  it("CA-1: rechaza hace 8 días (y más) con el mensaje de «más de 7 días»", () => {
+    for (const back of [8, 30, 365]) {
+      const result = parseDated({ publicada: addDays(today, -back) });
+      expect(result.success, `hace ${back} días`).toBe(false);
+      expect(result.error?.issues[0].message, `hace ${back} días`).toMatch(/más de 7 días/);
+    }
+    expect(parseDated({ publicada: addDays(today, -8) }).error?.issues[0].message).toBe("La oferta es de hace más de 7 días: solo se guardan las de los últimos 7");
+  });
+
+  it("CA-1: rechaza mañana (una fecha futura)", () => {
+    expect(parseDated({ publicada: addDays(today, 1) }).success).toBe(false);
+  });
+
+  it("CA-1: la fecha es obligatoria en todas las fuentes menos «telefono»", () => {
+    for (const fuente of ["linkedin", "infojobs", "indeed", "otro", "correo"]) {
+      expect(parseDated({ fuente }).success, `${fuente} sin publicada`).toBe(false);
+      expect(parseDated({ fuente, publicada: today }).success, `${fuente} con publicada`).toBe(true);
+    }
+  });
+
+  it("CA-1: «telefono» sin fecha es válida (su fecha es el día en que se guarda), y con fecha de hoy también", () => {
+    expect(parseDated({ fuente: "telefono" }).success).toBe(true);
+    expect(parseDated({ fuente: "telefono", publicada: today }).success).toBe(true);
+  });
+
+  it("CA-1: en una lista, una oferta fuera de la ventana rechaza todo y el error señala su posición", () => {
+    const result = JobOffersInput.safeParse({ ofertas: [offer, { ...offer, titulo: "Vieja", publicada: addDays(today, -8) }, offer] });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].path).toContain(1);
+    expect(result.error?.issues[0].message).toMatch(/más de 7 días/);
+  });
+});
+
+// ─── Spec 017, CA-2: el correo de la oferta ──────────────────────
+
+describe("JobOfferInput: para, asunto y mensaje (spec 017, CA-2)", () => {
+  const withAddress = (n: number) => `${"a".repeat(n - "@acme.com".length)}@acme.com`;
+
+  it("CA-2: acepta una dirección con formato de correo y también vacía (= sin dirección)", () => {
+    for (const para of ["rrhh@acme.com", "laura.gomez@empresa.es"]) expect(parseOffer({ para }).success, para).toBe(true);
+    const empty = parseOffer({ para: "" });
+    expect(empty.success, "vacía").toBe(true);
+    expect((empty.data as { para?: string } | undefined)?.para ?? "").toBe("");
+    expect(parseOffer({ para: undefined }).success, "ausente").toBe(true);
+  });
+
+  it("CA-2: rechaza una dirección sin «@» o que no es un correo", () => {
+    for (const para of ["rrhh.acme.com", "Laura Gómez", "rrhh acme.com"]) expect(parseOffer({ para }).success, para).toBe(false);
+  });
+
+  it("CA-2: la dirección de 201 letras se rechaza y la de 200 vale", () => {
+    expect(parseOffer({ para: withAddress(201) }).success).toBe(false);
+    expect(parseOffer({ para: withAddress(200) }).success).toBe(true);
+  });
+
+  it("CA-2: el asunto de 201 letras se rechaza y el de 200 vale", () => {
+    expect(parseOffer({ asunto: s(201) }).success).toBe(false);
+    expect(parseOffer({ asunto: s(200) }).success).toBe(true);
+  });
+
+  it("CA-2: el mensaje de 3 001 letras se rechaza y el de 3 000 vale", () => {
+    expect(parseOffer({ mensaje: s(3001) }).success).toBe(false);
+    expect(parseOffer({ mensaje: s(3000) }).success).toBe(true);
+  });
+
+  it("CA-2: los tres a la vez, con su texto, son válidos", () => {
+    const parsed = parseOffer({ fuente: "correo", para: "rrhh@acme.com", asunto: "Candidatura: Desarrollador web", mensaje: "Hola,\n\nMe interesa el puesto.\n\nAdjunto mi CV." });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).toMatchObject({ para: "rrhh@acme.com", asunto: "Candidatura: Desarrollador web", mensaje: "Hola,\n\nMe interesa el puesto.\n\nAdjunto mi CV." });
   });
 });
 
@@ -240,102 +328,69 @@ describe("MatchInput (CA-3)", () => {
   });
 });
 
-// ─── CA-5: CV adaptado ──────────────────────────────────────────
+// ─── Spec 017, CA-5: CV adaptado en texto ───────────────────────
 
-const job = (n = 0) => ({ puesto: `Desarrollador ${n}`, empresa: "Acme", periodo: "2022 - 2024", puntos: ["Hice una cosa importante"] });
-const cv = {
-  nombre: "Ana Pérez",
-  titular: "Desarrolladora web",
-  contacto: ["ana@example.com", "Madrid"],
-  resumen: "Desarrolladora con tres años de experiencia.",
-  experiencia: [job()],
-  proyectos: [{ nombre: "Tienda online", descripcion: "Una tienda con pagos.", tecnologias: ["Next.js", "Stripe"] }],
-  formacion: [{ titulo: "Grado en Informática", centro: "USC", periodo: "2018 - 2022" }],
-  habilidades: [{ grupo: "Lenguajes", items: ["TypeScript", "SQL"] }],
-  idiomas: ["Español (nativo)", "Inglés (B2)"],
-};
-const parseCv = (fields: Record<string, unknown>) => CvInput.safeParse({ ...cv, ...fields });
-/** Un CV con solo el nombre, un contacto y las secciones que se indiquen. */
-const only = (sections: Record<string, unknown>) => CvInput.safeParse({ nombre: "Ana Pérez", contacto: ["ana@example.com"], ...sections });
+describe("AdaptedCvInput (spec 017, CA-5)", () => {
+  const adapted = { id: uuid, cv: "## Experiencia\n\n- Desarrolladora backend en Ñandú Software (2022 - 2024)" };
+  const parseAdapted = (fields: Record<string, unknown>) => AdaptedCvInput.safeParse({ ...adapted, ...fields });
 
-describe("CvInput (CA-5)", () => {
-  it("CA-5: acepta un CV completo", () => {
-    expect(CvInput.safeParse(cv).success).toBe(true);
+  it("CA-5: acepta el CV en texto, con y sin carta", () => {
+    expect(AdaptedCvInput.safeParse(adapted).success).toBe(true);
+    expect(parseAdapted({ carta: "Hola, me interesa el puesto." }).success).toBe(true);
+    expect(parseAdapted({ carta: undefined }).success).toBe(true);
   });
 
-  it("CA-5: exige el nombre (1 a 120 letras)", () => {
-    for (const nombre of ["", "   ", s(121)]) expect(parseCv({ nombre }).success, nombre.slice(0, 10)).toBe(false);
-    expect(parseCv({ nombre: s(120) }).success).toBe(true);
-    expect(parseCv({ nombre: undefined }).success).toBe(false);
+  it("CA-5: exige una id uuid", () => {
+    for (const id of ["123", "", "no-es-uuid"]) expect(parseAdapted({ id }).success, id).toBe(false);
+    expect(parseAdapted({ id: undefined }).success).toBe(false);
   });
 
-  it("CA-5: exige al menos una de experiencia, proyectos o formación", () => {
-    expect(only({}).success, "ninguna").toBe(false);
-    expect(only({ experiencia: [], proyectos: [], formacion: [] }).success, "las tres vacías").toBe(false);
-    expect(only({ habilidades: cv.habilidades, idiomas: cv.idiomas, resumen: "Hola" }).success, "solo habilidades e idiomas").toBe(false);
-    expect(only({ experiencia: cv.experiencia }).success, "solo experiencia").toBe(true);
-    expect(only({ proyectos: cv.proyectos }).success, "solo proyectos").toBe(true);
-    expect(only({ formacion: cv.formacion }).success, "solo formación").toBe(true);
+  it("CA-5: el CV de 1 a 20 000 letras; vacío, de solo espacios y de 20 001 se rechazan", () => {
+    for (const cv of ["", "   ", "\n\n", s(20_001)]) expect(parseAdapted({ cv }).success, JSON.stringify(cv.slice(0, 10))).toBe(false);
+    for (const cv of ["a", s(20_000)]) expect(parseAdapted({ cv }).success, `${cv.length} letras`).toBe(true);
+    expect(parseAdapted({ cv: undefined }).success).toBe(false);
   });
 
-  it("CA-5: la experiencia admite 10 empleos (11 no) con hasta 8 puntos (9 no) de hasta 300 letras (301 no)", () => {
-    expect(parseCv({ experiencia: Array.from({ length: 10 }, (_, i) => job(i)) }).success).toBe(true);
-    expect(parseCv({ experiencia: Array.from({ length: 11 }, (_, i) => job(i)) }).success, "11 empleos").toBe(false);
-    expect(parseCv({ experiencia: [{ ...job(), puntos: Array.from({ length: 8 }, () => "x") }] }).success).toBe(true);
-    expect(parseCv({ experiencia: [{ ...job(), puntos: Array.from({ length: 9 }, () => "x") }] }).success, "9 puntos").toBe(false);
-    expect(parseCv({ experiencia: [{ ...job(), puntos: [s(300)] }] }).success).toBe(true);
-    expect(parseCv({ experiencia: [{ ...job(), puntos: [s(301)] }] }).success, "punto de 301").toBe(false);
+  it("CA-5: el CV ya no es un objeto (el de la spec 016 se rechaza)", () => {
+    const structured = { nombre: "Ana Pérez", contacto: ["ana@example.com"], experiencia: [{ puesto: "Dev", empresa: "Acme", periodo: "2022", puntos: ["Hice cosas"] }] };
+    expect(parseAdapted({ cv: structured }).success).toBe(false);
   });
 
-  it("CA-5: el contacto admite 6 líneas (7 no) de hasta 120 letras", () => {
-    expect(parseCv({ contacto: Array.from({ length: 6 }, () => s(120)) }).success).toBe(true);
-    expect(parseCv({ contacto: Array.from({ length: 7 }, () => "x") }).success, "7 líneas").toBe(false);
-    expect(parseCv({ contacto: [s(121)] }).success, "línea de 121").toBe(false);
+  it("CA-5: la carta admite hasta 3 000 letras (3 001 no)", () => {
+    expect(parseAdapted({ carta: s(3000) }).success).toBe(true);
+    expect(parseAdapted({ carta: s(3001) }).success).toBe(false);
+  });
+});
+
+// ─── Spec 017, CA-10 (parte pura): el correo de una oferta que ya existe ───
+
+describe("OfferEmailInput (spec 017, CA-10)", () => {
+  const email = { id: uuid, asunto: "Candidatura: Desarrollador web", mensaje: "Hola, me interesa el puesto. Adjunto mi CV." };
+  const parseEmail = (fields: Record<string, unknown>) => OfferEmailInput.safeParse({ ...email, ...fields });
+
+  it("CA-10: acepta asunto y mensaje, con y sin dirección", () => {
+    expect(OfferEmailInput.safeParse(email).success).toBe(true);
+    expect(parseEmail({ para: "rrhh@acme.com" }).success).toBe(true);
+    expect(parseEmail({ para: undefined }).success).toBe(true);
   });
 
-  it("CA-5: el resumen admite 800 letras (801 no) y el titular 160 (161 no)", () => {
-    expect(parseCv({ resumen: s(800) }).success).toBe(true);
-    expect(parseCv({ resumen: s(801) }).success).toBe(false);
-    expect(parseCv({ titular: s(160) }).success).toBe(true);
-    expect(parseCv({ titular: s(161) }).success).toBe(false);
+  it("CA-10: exige id uuid, asunto y mensaje", () => {
+    for (const id of ["123", "", "no-es-uuid"]) expect(parseEmail({ id }).success, id).toBe(false);
+    expect(parseEmail({ asunto: undefined }).success, "sin asunto").toBe(false);
+    expect(parseEmail({ mensaje: undefined }).success, "sin mensaje").toBe(false);
+    for (const asunto of ["", "   "]) expect(parseEmail({ asunto }).success, `asunto ${JSON.stringify(asunto)}`).toBe(false);
+    for (const mensaje of ["", "   "]) expect(parseEmail({ mensaje }).success, `mensaje ${JSON.stringify(mensaje)}`).toBe(false);
   });
 
-  it("CA-5: proyectos (8 de 400 letras y 12 tecnologías), formación (8), habilidades (8 grupos de 20) e idiomas (6 de 60)", () => {
-    const project = (fields: Record<string, unknown> = {}) => ({ nombre: "P", descripcion: "D", tecnologias: ["TS"], ...fields });
-    expect(parseCv({ proyectos: Array.from({ length: 8 }, () => project()) }).success).toBe(true);
-    expect(parseCv({ proyectos: Array.from({ length: 9 }, () => project()) }).success, "9 proyectos").toBe(false);
-    expect(parseCv({ proyectos: [project({ descripcion: s(400) })] }).success).toBe(true);
-    expect(parseCv({ proyectos: [project({ descripcion: s(401) })] }).success, "descripción de 401").toBe(false);
-    expect(parseCv({ proyectos: [project({ tecnologias: Array.from({ length: 12 }, () => "x") })] }).success).toBe(true);
-    expect(parseCv({ proyectos: [project({ tecnologias: Array.from({ length: 13 }, () => "x") })] }).success, "13 tecnologías").toBe(false);
-
-    const study = { titulo: "T", centro: "C", periodo: "2020" };
-    expect(parseCv({ formacion: Array.from({ length: 8 }, () => study) }).success).toBe(true);
-    expect(parseCv({ formacion: Array.from({ length: 9 }, () => study) }).success, "9 estudios").toBe(false);
-
-    const skills = (n: number, items: number) => Array.from({ length: n }, () => ({ grupo: "G", items: Array.from({ length: items }, () => "x") }));
-    expect(parseCv({ habilidades: skills(8, 20) }).success).toBe(true);
-    expect(parseCv({ habilidades: skills(9, 1) }).success, "9 grupos").toBe(false);
-    expect(parseCv({ habilidades: skills(1, 21) }).success, "21 habilidades").toBe(false);
-
-    expect(parseCv({ idiomas: Array.from({ length: 6 }, () => s(60)) }).success).toBe(true);
-    expect(parseCv({ idiomas: Array.from({ length: 7 }, () => "x") }).success, "7 idiomas").toBe(false);
-    expect(parseCv({ idiomas: [s(61)] }).success, "idioma de 61").toBe(false);
+  it("CA-10: el asunto admite 200 letras (201 no) y el mensaje 3 000 (3 001 no)", () => {
+    expect(parseEmail({ asunto: s(200) }).success).toBe(true);
+    expect(parseEmail({ asunto: s(201) }).success).toBe(false);
+    expect(parseEmail({ mensaje: s(3000) }).success).toBe(true);
+    expect(parseEmail({ mensaje: s(3001) }).success).toBe(false);
   });
 
-  it("CA-5: el total no pasa de 30 000 letras, aunque cada campo respete su límite", () => {
-    const filledJobs = Array.from({ length: 10 }, (_, i) => ({ ...job(i), puntos: Array.from({ length: 8 }, () => s(300)) }));
-    const filledProjects = Array.from({ length: 8 }, () => ({ nombre: "P", descripcion: s(400), tecnologias: ["TS"] }));
-    const common = { nombre: "Ana", titular: s(160), contacto: Array.from({ length: 6 }, () => s(120)), resumen: s(800) };
-
-    // 24 000 + 3 200 + 800 + 720 + 280 + cabeceras: cerca del tope, por debajo.
-    const near = CvInput.safeParse({ ...common, experiencia: filledJobs, proyectos: filledProjects });
-    expect(near.success, JSON.stringify(near.error?.issues[0])).toBe(true);
-
-    // Con 4 800 letras de habilidades se pasa del tope aunque ningún campo se pase de su límite.
-    const skills = Array.from({ length: 8 }, () => ({ grupo: "G", items: Array.from({ length: 20 }, () => s(30)) }));
-    const over = CvInput.safeParse({ ...common, experiencia: filledJobs, proyectos: filledProjects, habilidades: skills });
-    expect(over.success).toBe(false);
-    expect(over.error?.issues[0].message).toMatch(/30[\s. ]?000/);
+  it("CA-10: la dirección debe tener formato de correo (sin «@» se rechaza)", () => {
+    expect(parseEmail({ para: "rrhh.acme.com" }).success).toBe(false);
+    expect(parseEmail({ para: "Laura Gómez" }).success).toBe(false);
   });
 });
