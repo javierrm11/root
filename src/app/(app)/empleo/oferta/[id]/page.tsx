@@ -9,6 +9,7 @@ import { screenCache } from "@/lib/cache";
 import { deleteOfferAndLeave } from "@/features/empleo/actions";
 import { CallPanel } from "@/features/empleo/components/call-panel";
 import { CvPanel } from "@/features/empleo/components/cv-panel";
+import { EmailPanel } from "@/features/empleo/components/email-panel";
 import { MatchPanel } from "@/features/empleo/components/match-panel";
 import { OfferHeader } from "@/features/empleo/components/offer-header";
 import { OfferTextPanel } from "@/features/empleo/components/offer-text-panel";
@@ -42,17 +43,18 @@ async function OfferView({ id }: { id: string }) {
   screenCache();
   const data = await getOffer(id);
   if (!data) notFound();
-  const { offer, cvUploaded, stale } = data;
+  const { offer, cvUploaded, stale, ageLabel } = data;
 
   return (
     <div className="flex flex-col gap-3.5">
-      <OfferHeader offer={offer} />
+      <OfferHeader offer={offer} ageLabel={ageLabel} />
       <Tabs
         label="Secciones de la oferta"
         items={[
           { id: "encaje", label: "Encaje", panel: <MatchPanel offer={offer} stale={stale} cvUploaded={cvUploaded} /> },
-          { id: "cv", label: "Mi CV", panel: <CvPanel offer={offer} cvUrl={null} cvUploaded={cvUploaded} /> },
+          { id: "cv", label: "Mi CV", panel: <CvPanel offer={offer} cvUploaded={cvUploaded} /> },
           { id: "llamada", label: "Llamada", panel: <CallPanel offer={offer} /> },
+          { id: "correo", label: "Correo", panel: <EmailPanel offer={offer} /> },
           { id: "oferta", label: "Oferta", panel: <OfferTextPanel offer={offer} /> },
         ]}
       />

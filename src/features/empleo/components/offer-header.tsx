@@ -7,10 +7,17 @@ import { setOfferStatus } from "../actions";
 import { isHttpUrl } from "../logic";
 
 /**
- * Cabecera de la ficha: título, empresa, ubicación y salario, la fuente, el enlace a la oferta (solo http o https, en
+ * Cabecera de la ficha: título, empresa, ubicación y salario, la fuente y su antigüedad, el enlace a la oferta (solo http o https, en
  * pestaña nueva y sin dar acceso a esta) y el estado, que cambia el usuario con un toque (Claude no lo toca).
  */
-export function OfferHeader({ offer }: { offer: Pick<JobOffer, "id" | "title" | "company" | "source" | "status" | "url" | "location" | "salary"> }) {
+export function OfferHeader({
+  offer,
+  ageLabel,
+}: {
+  offer: Pick<JobOffer, "id" | "title" | "company" | "source" | "status" | "url" | "location" | "salary">;
+  /** Cuánto hace de la oferta («Hoy», «Ayer», «Hace N días»), según su fecha efectiva. */
+  ageLabel: string;
+}) {
   const source = JOB_SOURCES[offer.source];
   const facts = [offer.location, offer.salary].filter(Boolean);
 
@@ -28,6 +35,7 @@ export function OfferHeader({ offer }: { offer: Pick<JobOffer, "id" | "title" | 
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <Chip tone={source.tone}>{source.label}</Chip>
+        <span className="text-xs font-bold text-muted">{ageLabel}</span>
         {isHttpUrl(offer.url) && (
           <a href={offer.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center text-[13px] font-bold text-acc">
             Abrir oferta

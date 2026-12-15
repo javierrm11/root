@@ -11,7 +11,11 @@ import { AskClaude } from "@/features/estudios/components/ask-claude";
 
 export const metadata = { title: "Ofertas" };
 
-type SearchParams = Promise<{ estado?: string | string[]; fuente?: string | string[] }>;
+type Param = string | string[] | undefined;
+type SearchParams = Promise<{ estado?: Param; fuente?: Param; edad?: Param; orden?: Param }>;
+
+/** Un valor repetido (?estado=a&estado=b) no es un filtro: se ignora. */
+const single = (value: Param) => (typeof value === "string" ? value : undefined);
 
 export default function OffersPage({ searchParams }: { searchParams: SearchParams }) {
   return (
@@ -22,26 +26,30 @@ export default function OffersPage({ searchParams }: { searchParams: SearchParam
 }
 
 async function Offers({ searchParams }: { searchParams: SearchParams }) {
-  const { estado, fuente } = await searchParams;
-  // Un valor repetido (?estado=a&estado=b) no es un filtro: se ignora.
-  return <OffersView estado={typeof estado === "string" ? estado : undefined} fuente={typeof fuente === "string" ? fuente : undefined} />;
+  const { estado, fuente, edad, orden } = await searchParams;
+  return <OffersView estado={single(estado)} fuente={single(fuente)} edad={single(edad)} orden={single(orden)} />;
 }
 
-async function OffersView({ estado, fuente }: { estado?: string; fuente?: string }) {
+async function OffersView({ estado, fuente, edad, orden }: { estado?: string; fuente?: string; edad?: string; orden?: string }) {
   "use cache: private";
   screenCache();
-  const screen = await getOffersScreen(estado, fuente);
+  const screen = await getOffersScreen(estado, fuente, edad, orden);
 
-  /** Enlace de un filtro conservando el otro; «todas» lo quita. */
-  const href = (next: { estado?: string; fuente?: string }) => {
+  /** Enlace de un filtro conservando los demás; «todas», «7» y «encaje» (los valores por defecto) se quitan. */
+  const href = (next: { estado?: string; fuente?: string; edad?: string; orden?: string }) => {
     const params = new URLSearchParams();
     const e = "estado" in next ? next.estado : screen.estado;
     const f = "fuente" in next ? next.fuente : screen.fuente;
+    const a = "edad" in next ? next.edad : screen.edad;
+    const o = "orden" in next ? next.orden : screen.orden;
     if (e && e !== "todas") params.set("estado", e);
     if (f && f !== "todas") params.set("fuente", f);
+    if (a && a !== "7") params.set("edad", a);
+    if (o && o !== "encaje") params.set("orden", o);
     const query = params.toString();
     return query ? `/empleo/ofertas?${query}` : "/empleo/ofertas";
   };
+  const unfiltered = screen.estado === "todas" && screen.fuente === "todas" && screen.edad === "7";
 
   return (
     <Columns>
@@ -97,6 +105,21 @@ async function OffersView({ estado, fuente }: { estado?: string; fuente?: string
             })),
           ]}
         />
+        <LinkPills
+          label="Filtrar por antigüedad"
+          items={[
+            { href: href({ edad: "7" }), label: "7 días", active: screen.edad === "7", count: screen.counts.edad["7"] },
+            { href: href({ edad: "3" }), label: "3 días", active: screen.edad === "3", count: screen.counts.edad["3"] },
+            { href: href({ edad: "hoy" }), label: "Hoy", active: screen.edad === "hoy", count: screen.counts.edad.hoy },
+          ]}
+        />
+        <LinkPills
+          label="Ordenar"
+          items={[
+            { href: href({ orden: "encaje" }), label: "Mejor encaje", active: screen.orden === "encaje" },
+            { href: href({ orden: "nuevas" }), label: "Más nuevas", active: screen.orden === "nuevas" },
+          ]}
+        />
 
         {screen.offers.length ? (
           <Section>
@@ -108,7 +131,7 @@ async function OffersView({ estado, fuente }: { estado?: string; fuente?: string
           </Section>
         ) : (
           <EmptyState icon="work" title="Sin ofertas">
-            {screen.estado === "todas" && screen.fuente === "todas"
+            {unfiltered
               ? "Aún no hay ofertas. Pídele a Claude que busque en los portales o en tu correo, o añade una a mano."
               : "No hay ninguna oferta con estos filtros. Quita alguno para ver el resto."}
           </EmptyState>
