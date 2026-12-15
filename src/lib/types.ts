@@ -30,6 +30,7 @@ import type {
   JobStatus,
   JobVerdict,
   GapSeverity,
+  CompanyStatus,
 } from "./constants";
 
 type Owned = { id: string; user_id: string; created_at: string };
@@ -468,4 +469,29 @@ export type JobOffer = Owned & {
   email_at: string | null;
   call_script: string | null;
   call_script_at: string | null;
+};
+
+/** Spec 018: una empresa cercana (de Google Places) a la que enviar el CV. */
+export type JobCompany = Owned & {
+  /** Identificador del lugar en Google (único por usuario). */
+  place_id: string;
+  name: string;
+  address: string | null;
+  lat: number;
+  lng: number;
+  /** Distancia en línea recta a Villafranca de Córdoba, con 1 decimal. */
+  distance_km: number;
+  website: string | null;
+  phone: string | null;
+  maps_url: string | null;
+  /** Lo cambia solo el usuario. */
+  status: CompanyStatus;
+  sent_at: string | null;
+  /** El correo para enviar el CV (lo escribe Claude por MCP). */
+  email_to: string | null;
+  email_subject: string | null;
+  email_body: string | null;
+  email_at: string | null;
+  /** Cuándo se trajeron los datos de Google (se refrescan a los 30 días). */
+  fetched_at: string;
 };

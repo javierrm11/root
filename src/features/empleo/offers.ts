@@ -134,7 +134,7 @@ export async function saveOffers(input: unknown): Promise<{ error: string } | { 
 }
 
 /** El día de subida del CV con el que se valora (null si no hay CV). */
-const resumeUploadedAt = (supabase: Db) =>
+export const resumeUploadedAt = (supabase: Db) =>
   supabase
     .from("resumes")
     .select("uploaded_at")

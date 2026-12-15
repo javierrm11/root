@@ -40,7 +40,7 @@ const text = (max: number, label: string) => z.string().trim().max(max, `${label
 const isEmail = (value: string) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(value);
 
 /** La dirección a la que se manda el CV (hasta 200). Una cadena vacía es lo mismo que no tenerla. */
-const emailAddress = z
+export const emailAddress = z
   .string()
   .trim()
   .max(200, "La dirección es demasiado larga (máx. 200 letras)")
