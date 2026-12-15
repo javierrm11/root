@@ -4,9 +4,10 @@ import { TopNav, type NavItem } from "@/components/layout/tab-nav";
 const TABS: NavItem[] = [
   { href: "/empleo/curriculum", label: "Currículum" },
   { href: "/empleo/ofertas", label: "Ofertas" },
+  { href: "/empleo/empresas", label: "Empresas" },
 ];
 
-/** Empleo (specs 013 y 016): pestañas Currículum y Ofertas arriba del todo y, debajo, el título con la vuelta a Hoy. */
+/** Empleo (specs 013, 016 y 018): pestañas Currículum, Ofertas y Empresas arriba del todo y, debajo, el título con la vuelta a Hoy. */
 export default function EmpleoLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
