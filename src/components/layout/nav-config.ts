@@ -21,6 +21,6 @@ export const MENU: MenuItem[] = [
   { href: "/objetivos", label: "Objetivos del trimestre", short: "Objetivos", hint: "Conectados a tus módulos", icon: "target", tone: "acc" },
   { href: "/revision", label: "Revisión semanal", short: "Revisión", hint: "La semana en números", icon: "repeat", tone: "study" },
   { href: "/bandeja", label: "Bandeja de entrada", short: "Bandeja", hint: "Lo que apuntas con el botón +", icon: "inbox", tone: "work" },
-  { href: "/empleo", label: "Empleo", short: "Empleo", hint: "Tu CV y las ofertas", icon: "cv", tone: "work" },
+  { href: "/empleo", label: "Empleo", short: "Empleo", hint: "Tu CV, ofertas y empresas", icon: "cv", tone: "work" },
   { href: "/ajustes", label: "Ajustes", short: "Ajustes", hint: "Paleta, IA, Claude y notificaciones", icon: "settings", tone: "mut" },
 ];

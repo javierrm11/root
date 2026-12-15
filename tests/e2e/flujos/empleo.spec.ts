@@ -48,7 +48,7 @@ test("CA-23: el menú de Brote lleva a Empleo con las pestañas Currículum y Of
   await page.getByRole("button", { name: "Abrir menú" }).click();
   const menu = sheet(page, "Tu panel");
   await expect(menu.getByRole("link", { name: /Currículum/ })).toHaveCount(0);
-  await expect(menu.getByRole("link", { name: /Empleo/ })).toContainText("Tu CV y las ofertas");
+  await expect(menu.getByRole("link", { name: /Empleo/ })).toContainText("Tu CV, ofertas y empresas"); // spec 018: antes «Tu CV y las ofertas»
   await menu.getByRole("link", { name: /Empleo/ }).click();
 
   // /empleo lleva a Currículum, con la pantalla de siempre.

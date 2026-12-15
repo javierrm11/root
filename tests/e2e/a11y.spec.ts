@@ -28,7 +28,7 @@ test("/login sin violaciones críticas", async ({ page }) => {
 test.describe("con sesión", () => {
   test.use({ storageState: OWNER.state });
 
-  for (const path of ["/", "/estudios", "/proyectos", "/contenido", "/gym", "/calendario", "/empleo/curriculum", "/empleo/ofertas"]) {
+  for (const path of ["/", "/estudios", "/proyectos", "/contenido", "/gym", "/calendario", "/empleo/curriculum", "/empleo/ofertas", "/empleo/empresas"]) {
     test(`${path} sin violaciones críticas`, async ({ page }) => {
       expect(await audit(page, path)).toEqual([]);
     });
@@ -67,6 +67,38 @@ test.describe("con sesión y ofertas con datos", () => {
       expect(await criticals(page), "pestaña Mi CV").toEqual([]);
     } finally {
       await unseed(OWNER, "job_offers", [offer.id]);
+    }
+  });
+});
+
+// Spec 018: la pestaña «Empresas» con datos (una empresa con correo, otra sin él, una enviada y otra descartada) en las tres
+// pastillas (el estado vacío ya se audita arriba).
+test.describe("con sesión y empresas con datos", () => {
+  test.use({ storageState: OWNER.state });
+
+  test("/empleo/empresas con empresas (con y sin correo) y las pastillas Enviadas y Descartadas sin violaciones críticas @a11y", async ({ page }) => {
+    const base = { lat: 37.9, lng: -4.7, address: "Calle Mayor 1, Córdoba", website: "https://tecnova.example.com", phone: "957 00 00 00" };
+    const created = [
+      await seed(OWNER, "job_companies", {
+        ...base,
+        place_id: unique("a11y-con"),
+        name: unique("Tecnova con correo"),
+        distance_km: 3.2,
+        email_to: "rrhh@tecnova.example.com",
+        email_subject: "Candidatura: desarrollo web",
+        email_body: "Hola,\n\nMe interesa colaborar con vosotros.\n\nAdjunto mi CV.",
+        email_at: new Date().toISOString(),
+      }),
+      await seed(OWNER, "job_companies", { ...base, place_id: unique("a11y-sin"), name: unique("Pixel sin correo"), distance_km: 9.9 }),
+      await seed(OWNER, "job_companies", { ...base, place_id: unique("a11y-env"), name: unique("Ya enviada"), distance_km: 5, status: "enviada", sent_at: new Date().toISOString() }),
+      await seed(OWNER, "job_companies", { ...base, place_id: unique("a11y-desc"), name: unique("Descartada"), distance_km: 6, status: "descartada" }),
+    ];
+    try {
+      expect(await audit(page, "/empleo/empresas"), "Siguientes").toEqual([]);
+      expect(await audit(page, "/empleo/empresas?ver=enviadas"), "Enviadas").toEqual([]);
+      expect(await audit(page, "/empleo/empresas?ver=descartadas"), "Descartadas").toEqual([]);
+    } finally {
+      await unseed(OWNER, "job_companies", created.map((c) => c.id));
     }
   });
 });

@@ -5,8 +5,11 @@ import { join } from "node:path";
 export type TestEnv = Record<string, string>;
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
-/** Claves que deben ir vacías en test: el push no se manda nunca de verdad. */
-const MUST_BE_EMPTY = ["NEXT_PUBLIC_VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"];
+/**
+ * Claves que deben ir vacías en test: el push no se manda nunca de verdad y Google Places (spec 018, de pago) tampoco se llama:
+ * los tests simulan `fetch` con una clave falsa que ponen ellos mismos dentro del test.
+ */
+const MUST_BE_EMPTY = ["NEXT_PUBLIC_VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "GOOGLE_PLACES_API_KEY"];
 
 /** Parser mínimo de archivos .env: `CLAVE=valor`, comentarios con # y comillas opcionales. */
 export function parseEnv(text: string): TestEnv {

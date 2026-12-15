@@ -30,6 +30,8 @@ const PAIRS: Record<string, readonly string[]> = {
   job_source: C.keysOf(C.JOB_SOURCES),
   job_status: C.keysOf(C.JOB_STATUS),
   job_verdict: C.keysOf(C.JOB_VERDICTS),
+  // spec 018: estado de cada empresa cercana (pendiente, enviada, descartada)
+  company_status: C.keysOf(C.COMPANY_STATUS),
 };
 /** Enums internos que no tienen catálogo en la app (no se eligen en ninguna pantalla). */
 const INTERNAL = new Set(["file_text_source"]);

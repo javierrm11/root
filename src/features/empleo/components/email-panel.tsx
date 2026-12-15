@@ -6,7 +6,7 @@ import type { AskContext } from "@/features/estudios/ask";
 import { AskClaude } from "@/features/estudios/components/ask-claude";
 
 /** Un dato del correo (su nombre, su texto en una caja y el botón para copiarlo). */
-function Field({ label, value, copy, multiline }: { label: string; value: string; copy: string; multiline?: boolean }) {
+export function Field({ label, value, copy, multiline }: { label: string; value: string; copy: string; multiline?: boolean }) {
   return (
     <div>
       <span className="text-xs font-bold text-muted">{label}</span>

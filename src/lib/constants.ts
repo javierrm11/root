@@ -264,6 +264,13 @@ export const JOB_STATUS = catalog({
   descartada: { label: "Descartada", tone: "mut" },
 });
 
+/** Cómo va la empresa cercana; lo cambia el usuario. Coincide con el enum `company_status` (spec 018). */
+export const COMPANY_STATUS = catalog({
+  pendiente: { label: "Pendiente", tone: "acc" },
+  enviada: { label: "Enviada", tone: "gym" },
+  descartada: { label: "Descartada", tone: "mut" },
+});
+
 /** Qué hacer con la oferta según Claude. Coincide con el enum `job_verdict`. */
 export const JOB_VERDICTS = catalog({
   aplicar: { label: "Aplica", tone: "gym" },
@@ -280,6 +287,7 @@ export const GAP_SEVERITY = catalog({
 
 export type JobSource = keyof typeof JOB_SOURCES;
 export type JobStatus = keyof typeof JOB_STATUS;
+export type CompanyStatus = keyof typeof COMPANY_STATUS;
 export type JobVerdict = keyof typeof JOB_VERDICTS;
 export type GapSeverity = keyof typeof GAP_SEVERITY;
 

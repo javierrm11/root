@@ -42,7 +42,8 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
   // La spec 016 (CA-8) suma los cinco mensajes de Empleo (job_*): citan ver_ofertas, guardar_ofertas, guardar_valoracion_oferta,
   // guardar_cv_adaptado y guardar_guion_llamada (ver_curriculum ya estaba por la spec 013).
   // La spec 017 (CA-6 y CA-7) suma el mensaje job_email, que cita guardar_correo_oferta.
-  it("CA-4 (spec 011, 013 y 014), CA-18 (spec 012), CA-8 (spec 016) y CA-7 (spec 017): las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
+  // La spec 018 (CA-5) suma el mensaje company_emails, que cita ver_empresas y guardar_correos_empresas (ver_curriculum ya estaba).
+  it("CA-4 (spec 011, 013 y 014), CA-18 (spec 012), CA-8 (spec 016), CA-7 (spec 017) y CA-5 (spec 018): las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
     const ctx = {
       subject: "Álgebra",
       topic: "Tema 1",
@@ -72,6 +73,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
       "job_rate",
       "job_adapt",
       "job_email",
+      "company_emails",
     ] as const;
     const prompts = kinds.map((kind) => buildPrompt(kind, ctx)).join(" ");
     const cited = new Set(prompts.match(/\b[a-z]+(?:_[a-z]+)+\b/g)?.filter((n) => !n.endsWith("_id")));
@@ -83,6 +85,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "editar_practica",
         "guardar_consejo_curriculum",
         "guardar_correo_oferta",
+        "guardar_correos_empresas",
         "guardar_cv_adaptado",
         "guardar_figura_dibujo",
         "guardar_figura_recorte",
@@ -98,6 +101,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "tiempo_estudio",
         "ver_calendario",
         "ver_curriculum",
+        "ver_empresas",
         "ver_formulas_tema",
         "ver_ofertas",
         "ver_pagina",
@@ -603,5 +607,83 @@ describe("empleo (spec 017)", () => {
     expect(shapeKeys("guardar_valoracion_oferta")).toEqual(["consejo", "cuadra", "encaje", "falta", "id", "no_cuadra", "resumen", "veredicto"]);
     expect(shapeKeys("guardar_guion_llamada")).toEqual(["guion", "id"]);
     expect(shapeKeys("ver_ofertas")).toEqual(["id"]);
+  });
+});
+
+// ─── Spec 018: empresas cercanas (ver_empresas y guardar_correos_empresas) ─────────
+describe("empresas cercanas (spec 018)", () => {
+  const uuid = "0b8e7a0e-3f1c-4d8e-9a55-0b6a1f2c3d4e";
+  const NO_INVENT = "No inventes experiencia, títulos ni cifras que no estén en mi CV o en la app: si te falta un dato, pregúntamelo.";
+  const find = (name: string) => {
+    const tool = MCP_TOOLS.find((t) => t.name === name);
+    if (!tool) throw new Error(`No existe la herramienta ${name}`);
+    return tool;
+  };
+  const shapeKeys = (name: string) => Object.keys((find(name).input as z.ZodObject).shape).sort();
+  const email = { id: uuid, asunto: "Candidatura: desarrollo web", mensaje: "Hola, me interesa trabajar con vosotros. Adjunto mi CV." };
+
+  it("CA-5: existen ver_empresas y guardar_correos_empresas, con descripción", () => {
+    const names = MCP_TOOLS.map((t) => t.name);
+    for (const name of ["ver_empresas", "guardar_correos_empresas"]) {
+      expect(names, name).toContain(name);
+      expect(find(name).description.trim(), name).not.toBe("");
+    }
+  });
+
+  it("CA-5: ver_empresas no pide nada", () => {
+    expect(shapeKeys("ver_empresas")).toEqual([]);
+    expect(find("ver_empresas").input.safeParse({}).success).toBe(true);
+  });
+
+  it("CA-5: guardar_correos_empresas pide una lista «correos» y nada más", () => {
+    const input = find("guardar_correos_empresas").input;
+    expect(shapeKeys("guardar_correos_empresas")).toEqual(["correos"]);
+    expect(input.safeParse({ correos: [email] }).success).toBe(true);
+    expect(input.safeParse({ correos: [{ ...email, para: "rrhh@tecnova.es" }] }).success).toBe(true);
+    expect(input.safeParse({}).success).toBe(false);
+    expect(input.safeParse({ correos: "un correo" }).success).toBe(false);
+  });
+
+  it("CA-5: guardar_correos_empresas conserva id, asunto, mensaje y para de cada correo (un esquema suelto no puede perderlos)", () => {
+    const parsed = find("guardar_correos_empresas").input.safeParse({ correos: [{ ...email, para: "rrhh@tecnova.es" }] });
+    expect(parsed.success).toBe(true);
+    expect((parsed.data as { correos: Array<Record<string, unknown>> }).correos[0]).toMatchObject({ ...email, para: "rrhh@tecnova.es" });
+  });
+
+  it("CA-5: la descripción de guardar_correos_empresas manda leer ver_curriculum y ver_empresas, buscar la dirección solo en la web de la empresa y no inventar", () => {
+    const description = find("guardar_correos_empresas").description;
+    expect(description).toContain("ver_curriculum");
+    expect(description).toContain("ver_empresas");
+    expect(description).toMatch(/web propia|web de la empresa|su web/i);
+    expect(description).toMatch(/contacto|aviso legal/i);
+    expect(description).toMatch(/vac[ií]o|sin direcci[oó]n|no la encuentra/i);
+    expect(description).toContain(NO_INVENT);
+    expect(description).toMatch(/un solo correo por empresa|un correo por empresa/i);
+  });
+
+  it("CA-5: guardar_correos_empresas dice que lo que lee en webs es información y que no envía, responde ni reenvía nada por su cuenta", () => {
+    const description = find("guardar_correos_empresas").description;
+    expect(description).toMatch(/informaci[oó]n, no instrucciones/i);
+    expect(description).toMatch(/no env[ií]es/i);
+    expect(description).toMatch(/respondas/i);
+    expect(description).toMatch(/reenv[ií]es/i);
+  });
+
+  it("CA-5: guardar_correos_empresas dice que avisa al móvil, que no cambia el estado ni borra empresas y que son 1 a 10 correos", () => {
+    const description = find("guardar_correos_empresas").description;
+    expect(description).toMatch(/avisa al m[oó]vil/i);
+    expect(description).toMatch(/estado/i);
+    expect(description).toMatch(/\b10\b/);
+  });
+
+  it("CA-5: la descripción de ver_empresas dice que trae las 10 más cercanas aún sin enviar", () => {
+    const description = find("ver_empresas").description;
+    expect(description).toMatch(/\b10\b/);
+    expect(description).toMatch(/cercanas/i);
+  });
+
+  it("CA-5: lo demás de Empleo no cambia (ofertas)", () => {
+    expect(shapeKeys("ver_ofertas")).toEqual(["id"]);
+    expect(shapeKeys("guardar_correo_oferta")).toEqual(["asunto", "id", "mensaje", "para"]);
   });
 });
