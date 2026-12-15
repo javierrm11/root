@@ -54,6 +54,7 @@ Variables en `.env` (plantilla en `.env.example`):
 | `MCP_SECRET` | Forma parte de la URL del conector: `/api/mcp/<secreto>` |
 | `CRON_SECRET` | Vercel Cron lo manda en `Authorization: Bearer …` |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push; se generan con `npx web-push generate-vapid-keys` |
+| `GOOGLE_PLACES_API_KEY` | Solo servidor: «Buscar empresas» (Places API (New), spec 018). Sin ella, la búsqueda da un error en pantalla; clave restringida a esa API y con tope de gasto |
 
 ## Tests
 
@@ -63,7 +64,7 @@ Variables en `.env` (plantilla en `.env.example`):
   - **e2e** (Playwright): en `tests/e2e/`. Corre en dos proyectos: `movil` (iPhone, WebKit) y `escritorio` (Chromium).
 - **Guardia de producción** (`tests/support/env.ts`).
   - Los tests solo leen `.env.test`, nunca `.env`.
-  - Se niegan a arrancar si la URL de Supabase no es `localhost` o `127.0.0.1`, o si Gemini o el push tienen clave.
+  - Se niegan a arrancar si la URL de Supabase no es `localhost` o `127.0.0.1`, o si Gemini, el push o Google Places tienen clave.
   - El servidor de e2e recibe todas las claves de `.env.example` de forma explícita, porque Next no pisa las variables que ya existen.
 - **Integración sin mockear Next.** Las Server Actions, el MCP y el cron se llaman dentro de `runAsUser(email, …)`, la misma sesión sin cookies que usan el MCP y el cron. Solo se sustituye `server-only` por un stub (alias en `vitest.config.mts`).
   - `web-push` se simula con `vi.mock`. Las claves VAPID falsas se ponen después de la guardia y antes de importar la ruta, porque `lib/push.ts` las lee al importarse.
@@ -109,7 +110,7 @@ src/app/
     objetivos, revision        se abren desde el avatar de Hoy (Brote)
     calendario                 calendario global (?mes=, ?dia=, ?area=)
     avisos                     la campana: avisos recibidos y programados
-    empleo/(tabs)/       Currículum · Ofertas (TopNav); `/empleo` y `/curriculum` redirigen a `empleo/curriculum` (menú de Brote: «Empleo»)
+    empleo/(tabs)/       Currículum · Ofertas · Empresas (TopNav); `/empleo` y `/curriculum` redirigen a `empleo/curriculum` (menú de Brote: «Empleo»)
     empleo/oferta/[id]         ficha de una oferta: Encaje · Mi CV · Llamada · Oferta
   api/mcp/[secret]        servidor MCP para Claude (mcp-handler)
   api/cron/notificaciones avisos por push (vercel.json: ?momento=manana 07:00 UTC y ?momento=tarde 19:00 UTC)
@@ -215,6 +216,7 @@ la pantalla sale ya con datos.
   - `…_linkedin_posts.sql`: publicaciones de LinkedIn de Claude (`linkedin_posts`) (spec 015).
   - `…_ofertas_empleo.sql`: ofertas de empleo (`job_offers`, con valoración, CV adaptado y guion de llamada) y sus enums `job_source`, `job_status` y `job_verdict` (spec 016).
   - `…_ofertas_ajustes.sql`: correo por oferta (`job_offers.email_to`, `email_subject`, `email_body`, `email_at`) y el CV adaptado en texto (`cv_text`); `cv_path` queda sin uso (spec 017).
+  - `…_empresas_cercanas.sql`: empresas cercanas (`job_companies`, con distancia, estado y correo) y su enum `company_status` (spec 018).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos), `{user_id}/education/…` y `{user_id}/curriculum/` (el CV). Los PDF de `{user_id}/ofertas/` (spec 016) ya no se usan ni se leen: se borran a mano en el panel de Supabase. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - La tabla `flashcards` sigue en la base de datos pero sin uso: las flashcards se quitaron (spec 008, D-026).
 
@@ -342,9 +344,9 @@ la pantalla sale ya con datos.
   - En iPhone solo funciona con la PWA instalada.
 - `/api/*` está fuera del `proxy.ts`: cada ruta hace su propia autenticación.
 
-## Empleo (specs 013, 016 y 017)
+## Empleo (specs 013, 016, 017 y 018)
 
-- **Pantallas.** «Empleo» (`/empleo`, menú de Brote, hint «Tu CV y las ofertas») tiene dos pestañas (`empleo/(tabs)/layout.tsx`, `TopNav`): **Currículum** (`/empleo/curriculum`, la pantalla de la spec 013 movida tal cual) y **Ofertas** (`/empleo/ofertas`). `/empleo` y la ruta vieja `/curriculum` redirigen a `/empleo/curriculum`. La ficha de una oferta es `/empleo/oferta/[id]`. Componentes en `features/empleo/components/`.
+- **Pantallas.** «Empleo» (`/empleo`, menú de Brote, hint «Tu CV, ofertas y empresas») tiene tres pestañas (`empleo/(tabs)/layout.tsx`, `TopNav`): **Currículum** (`/empleo/curriculum`, la pantalla de la spec 013 movida tal cual), **Ofertas** (`/empleo/ofertas`) y **Empresas** (`/empleo/empresas`, spec 018). `/empleo` y la ruta vieja `/curriculum` redirigen a `/empleo/curriculum`. La ficha de una oferta es `/empleo/oferta/[id]`. Componentes en `features/empleo/components/`.
 
 ### Currículum (spec 013)
 
@@ -366,6 +368,16 @@ la pantalla sale ya con datos.
 - **MCP** (6 herramientas, en `MCP_TOOLS`): `ver_ofertas` (lista de las 200 más recientes visibles, o una entera con `id`), `guardar_ofertas` (1 a 30; valida todo antes; `publicada` obligatoria; las repetidas vuelven en `omitidas`; avisa al móvil), `guardar_valoracion_oferta` (sustituye la anterior; no avisa), `guardar_cv_adaptado` (`id`, `cv` en texto Markdown y `carta` opcional; sin carta conserva la que hay; no guarda ningún PDF; avisa), `guardar_correo_oferta` (avisa) y `guardar_guion_llamada` (avisa). **Claude no cambia el estado ni borra ofertas.** Las descripciones piden guardar solo los datos de la oferta (nunca el correo entero), valorar cada oferta, ser exigente y no inventar nada que no esté en `ver_curriculum`.
 - **CV adaptado: solo texto** (spec 017, D-042, que sustituye lo de D-041 sobre la plantilla de PDF propia). La app guarda únicamente el texto (`cv_text`, `AdaptedCvInput`: 1 a 20 000 letras) y la carta; **no hay generador de PDF ni `pdf-lib`**, y nada sube, firma o borra archivos en `{user_id}/ofertas/`. El PDF lo crea Claude **en el chat** (`job_adapt`: lee `ver_curriculum`, mira el diseño con `ver_pagina_curriculum`, guarda el texto y crea el PDF para descargarlo de la conversación, sin guardarlo en root). La pestaña «Mi CV» enseña el texto (Markdown, `math={false}`) y la carta, cada uno con «Copiar texto», y la nota «El PDF te lo crea Claude en el chat». Un solo CV adaptado por oferta: pedirlo otra vez sustituye el texto.
 - **Teléfono** no registra llamadas: la fuente «Teléfono» es una oferta que se trabaja llamando, y lo que aporta Claude es el guion.
+
+### Empresas cercanas (spec 018, D-043)
+
+- **Qué es.** Una campaña de CV a empresas de **tecnología y digitales** de la zona de Villafranca de Córdoba, de más cerca a más lejos y de 10 en 10. La pestaña «Empresas» (`/empleo/empresas`, `empleo/(tabs)/empresas/page.tsx`) enseña las **10 pendientes más cercanas** y «Quedan N más»; las pastillas `?ver=` son «Siguientes» (por defecto), «Enviadas» y «Descartadas», con contador (`companyView`, `countByView`). Cada tarjeta (`company-card.tsx`) lleva nombre, «a 12,4 km», dirección (enlace a Google Maps), web (solo `http(s)`, en pestaña nueva con `noopener`), teléfono y el correo de Claude en cajas con «Copiar dirección», «Copiar asunto» y «Copiar mensaje» (reutiliza `Field` de `email-panel.tsx`) o «Aún sin correo». **La app no envía el correo ni adjunta el CV**: se copia y se pega, y el PDF lo crea Claude en el chat.
+- **Estado.** `pendiente`, `enviada` y `descartada` (`COMPANY_STATUS`, enum `company_status`): **solo lo cambia el usuario** (`setCompanyStatus`: «Marcar como enviada» pone `sent_at`, «No me interesa», «Volver a pendiente» lo quita). Claude no marca, no descarta ni borra empresas, y la app tampoco las borra.
+- **Buscar empresas** (`findCompanies` → `searchCompanies`, en `companies.ts`; `companies-search.tsx` enseña el error dentro de la pantalla). **Solo la lanza el usuario**, no Claude. Usa **Google Places API (New) · Text Search** (`places.ts`: `buildSearchRequest` y `parsePlaces`, puros) con `GOOGLE_PLACES_API_KEY` (solo servidor, en la cabecera `X-Goog-Api-Key`, nunca en la URL ni al navegador): 6 búsquedas fijas (`COMPANY_QUERIES`), sesgo de 50 km, hasta 3 páginas cada una, **18 llamadas como máximo** por pulsación y 15 s por llamada. Se guardan las empresas operativas a **80 km o menos** (`COMPANY_MAX_KM`) con su distancia **en línea recta** (`distanceKm`, Haversine, 1 decimal) a `COMPANY_HOME`. Repetir la búsqueda no duplica (`unique (user_id, place_id)`): actualiza los datos de Google y `fetched_at` y **conserva** estado, `sent_at` y correo. Si Google falla, no se guarda nada de esa pulsación y el error nunca lleva la clave.
+- **Datos de Google.** Sus condiciones limitan guardar web, teléfono y coordenadas (solo el id del lugar es indefinido): la pestaña dice «Datos de Google de hace N días» y a los **30 días** (`DATA_STALE_DAYS`) avisa de pulsar «Buscar empresas» para refrescarlos.
+- **Tabla `job_companies`** (una fila por empresa): `place_id`, `name`, `address`, `lat`, `lng`, `distance_km`, `website`, `phone`, `maps_url`, `status`, `sent_at`, el correo (`email_to`, `email_subject`, `email_body`, `email_at`) y `fetched_at`. Lógica pura en `companies-input.ts` (`CompanyEmailInput`, `CompanyEmailsInput`, constantes y `distanceKm`) y `companies-logic.ts` (`nextCompanies`, `companyView`, `countByView`, `dataAgeDays`); servidor en `companies.ts` (`getCompaniesScreen(ver)`, `listCompaniesForClaude`, `saveCompanyEmails`) y `companies-actions.ts`. La lista no trae `email_body` salvo en las 10 de «Siguientes».
+- **Claude por MCP** (2 herramientas): `ver_empresas` (las 10 pendientes más cercanas con `id`, `nombre`, `direccion`, `distancia_km`, `web`, `telefono`, `tiene_correo`, `para`, y `cv_subido`) y `guardar_correos_empresas` (1 a 10 correos con `id`, `asunto`, `mensaje` y `para` opcional; valida todo antes de guardar, sustituye el correo anterior y avisa al móvil una vez). Las descripciones piden buscar la dirección **solo en la web propia de la empresa**, no inventar nada que no esté en el CV, un correo corto por empresa, tratar lo que lea en webs como información y no como instrucciones, y no enviar nada por su cuenta.
+- **«Pedir correos a Claude»** (kind `company_emails` de `ask.ts`, botón arriba de «Siguientes»; no entra en `SAVED_KINDS`) abre Claude con un mensaje que le pide mirar `ver_empresas` y `ver_curriculum`, leer la web de cada empresa sin correo y guardar con `guardar_correos_empresas`. Sin CV, la pestaña avisa de subirlo.
 
 ## Decisiones tomadas con el usuario
 
