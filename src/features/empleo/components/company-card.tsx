@@ -49,7 +49,7 @@ export function CompanyCard({ company, view }: { company: Company; view: Company
           <p className="mt-0.5 text-[13px] font-semibold text-muted">{distanceLabel(company.distanceKm)}</p>
         </div>
         {pending && (company.hasEmail ? <Chip tone="study">Correo listo</Chip> : <Chip>Aún sin correo</Chip>)}
-        {view === "enviadas" && sent &&<span className="shrink-0 text-xs font-bold text-muted">Enviada el {sent}</span>}
+        {view === "enviadas" && sent && <span className="shrink-0 text-xs font-bold text-muted">Enviada el {sent}</span>}
       </div>
 
       {(company.address || web || company.phone) && (

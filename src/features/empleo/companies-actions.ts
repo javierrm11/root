@@ -1,5 +1,6 @@
 "use server";
 
+import { z } from "zod";
 import { invalid, mutate, type ActionResult } from "@/lib/actions";
 import { COMPANY_STATUS, keysOf } from "@/lib/constants";
 import { NOT_FOUND, searchCompanies } from "./companies";
@@ -20,6 +21,7 @@ export async function findCompanies(): Promise<ActionResult> {
  */
 export async function setCompanyStatus(id: string, status: string): Promise<ActionResult> {
   return mutate(async ({ supabase }) => {
+    if (!z.string().uuid().safeParse(id).success) return invalid(NOT_FOUND);
     const next = keysOf(COMPANY_STATUS).find((key) => key === status);
     if (!next) return invalid("El estado no es válido");
     const fields = next === "enviada" ? { status: next, sent_at: new Date().toISOString() } : next === "pendiente" ? { status: next, sent_at: null } : { status: next };

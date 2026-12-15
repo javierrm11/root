@@ -11,6 +11,9 @@ import { CompanyCard } from "@/features/empleo/components/company-card";
 
 export const metadata = { title: "Empresas" };
 
+// «Buscar empresas» encadena hasta 18 llamadas a Google, con esperas: puede tardar más que una pantalla normal.
+export const maxDuration = 300;
+
 type Param = string | string[] | undefined;
 type SearchParams = Promise<{ ver?: Param }>;
 
