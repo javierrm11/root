@@ -6,11 +6,14 @@ import type { PracticeMode } from "@/lib/constants";
 // Los esquemas usan nombres en español porque son los que ve Claude.
 export const PracticeItemInput = z.object({
   enunciado: z.string().min(1).describe("Markdown; fórmulas en LaTeX con $…$"),
-  opciones: z.array(z.string().min(1)).min(2).max(6).optional().describe("Solo en test: las opciones, sin letras delante"),
+  opciones: z.array(z.string().min(1)).min(2).max(6).optional().describe("Solo en test: las opciones, sin letras delante. En un examen no se admiten"),
   correcta: z.number().int().min(0).optional().describe("Solo en test: índice (desde 0) de la opción correcta"),
-  resultado: z.string().optional().describe("Solo en desarrollo: el resultado final, para comprobarlo rápido"),
+  resultado: z.string().optional().describe("Solo en desarrollo: el resultado final, para comprobarlo rápido. En un examen no se admite"),
   pista: z.string().optional().describe("Una pista que ayude sin dar la solución"),
-  solucion: z.string().min(1).describe("Solución paso a paso en Markdown"),
+  solucion: z
+    .string()
+    .min(1)
+    .describe("Solución paso a paso en Markdown. En un examen: los criterios de puntuación y la solución según el profesor (la app no los enseña)"),
 });
 export type PracticeItemInput = z.infer<typeof PracticeItemInput>;
 
@@ -31,6 +34,14 @@ export const GUIDE_SOURCE_REQUIRED = "Indica la fuente: el archivo y la página 
 /** Primer error de los ejercicios de una tanda, o null. */
 export function checkItems(mode: PracticeMode, items: PracticeItemInput[]): string | null {
   if (!items.length) return "La tanda no tiene ejercicios";
+  if (mode === "examen") {
+    for (const [i, item] of items.entries()) {
+      if (!item.solucion?.trim())
+        return `El ejercicio ${i + 1} es de examen: necesita los criterios de puntuación y la solución del profesor en «solucion»`;
+      if (item.opciones !== undefined || item.correcta !== undefined || item.resultado !== undefined)
+        return `El ejercicio ${i + 1} es de examen: no lleva opciones, opción correcta ni resultado`;
+    }
+  }
   if (mode === "test") {
     for (const [i, item] of items.entries()) {
       if (!item.opciones || item.correcta === undefined || item.correcta >= item.opciones.length)
@@ -63,14 +74,38 @@ export function itemFields(mode: PracticeMode, item: PracticeItemInput, position
   };
 }
 
-// STUB del tester (spec 019): lo implementa T1. Valida la corrección de un examen que guarda Claude.
-export const PracticeCorrectionInput = z
-  .object({
-    practice_set_id: z.string(),
-    nota: z.number(),
-    comentario: z.string(),
-    ejercicios: z.array(z.object({ id: z.string(), comentario: z.string() })).optional(),
-  })
-  .superRefine(() => {
-    throw new Error("no implementado");
-  });
+/** Nota de un examen: de 0 a 10, a 1 decimal. */
+const roundScore = (n: number) => Math.round(n * 10) / 10;
+
+export const MAX_GRADE_COMMENT = 4000;
+export const MAX_GRADE_ITEM_COMMENT = 1500;
+
+/** Corrección de un examen que guarda Claude (spec 019): nota sobre 10 y comentarios. */
+export const PracticeCorrectionInput = z.object({
+  practice_set_id: z.string().uuid("La id de la tanda no es válida").describe("Id de la tanda de examen (la da ver_practica)"),
+  nota: z
+    .number()
+    .min(0, "La nota va de 0 a 10")
+    .max(10, "La nota va de 0 a 10")
+    .transform(roundScore)
+    .describe("Nota sobre 10, de 0 a 10 (se redondea a 1 decimal)"),
+  comentario: z
+    .string()
+    .min(1, "Escribe el comentario general")
+    .max(MAX_GRADE_COMMENT, `El comentario general es demasiado largo (máx. ${MAX_GRADE_COMMENT} letras)`)
+    .describe("Comentario general: qué está bien, qué falla y por qué la nota"),
+  ejercicios: z
+    .array(
+      z.object({
+        id: z.string().uuid("La id del ejercicio no es válida").describe("Id del ejercicio (la da ver_practica)"),
+        comentario: z
+          .string()
+          .min(1, "Escribe el comentario del ejercicio")
+          .max(MAX_GRADE_ITEM_COMMENT, `El comentario de un ejercicio es demasiado largo (máx. ${MAX_GRADE_ITEM_COMMENT} letras)`),
+      }),
+    )
+    .optional()
+    .refine((list) => !list || new Set(list.map((e) => e.id)).size === list.length, "Hay ejercicios repetidos en la corrección")
+    .describe("Un comentario por ejercicio (sin repetir ids). Los ejercicios que no cites quedan sin comentario"),
+});
+export type PracticeCorrectionInput = z.infer<typeof PracticeCorrectionInput>;

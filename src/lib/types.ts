@@ -349,6 +349,10 @@ export type PracticeSet = Owned & {
   correct: number | null;
   total: number | null;
   finished_at: string | null;
+  /** Spec 019 (examen): nota sobre 10 que pone Claude, su comentario general y cuándo corrigió. */
+  score: number | null;
+  feedback: string | null;
+  corrected_at: string | null;
 };
 
 export type PracticeItem = Owned & {
@@ -363,6 +367,8 @@ export type PracticeItem = Owned & {
   chosen_option: number | null;
   correct: boolean | null;
   answered_at: string | null;
+  /** Spec 019 (examen): comentario de Claude sobre este ejercicio. */
+  feedback: string | null;
 };
 
 /** Figura PNG de una guía o tanda (spec 004) o del resumen de un tema (spec 011): de un tipo o de un tema, nunca de los dos. */
