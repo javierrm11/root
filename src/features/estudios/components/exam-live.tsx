@@ -158,7 +158,7 @@ export function ExamLive({ setId, items, finished, done }: { setId: string; item
             Ejercicio {index + 1} de {items.length}
           </span>
           {started.minutos > 0 && (
-            <span className={cn("min-w-14 text-right text-[22px] leading-none font-extrabold tracking-[-0.02em] tabular-nums", clock?.acabado ? "text-work" : "text-fg")}>
+            <span role="timer" aria-label="Tiempo restante" className={cn("min-w-14 text-right text-[22px] leading-none font-extrabold tracking-[-0.02em] tabular-nums", clock?.acabado ? "text-work" : "text-fg")}>
               {clock?.texto ?? "\u00a0"}
             </span>
           )}

@@ -431,12 +431,13 @@ export async function finishPractice(setId: string) {
   return mutate(
     async ({ supabase }) => {
       const [{ data: set }, { data: items }] = await Promise.all([
-        supabase.from("practice_sets").select("exercise_type_id, mode, corrected_at").eq("id", setId).single(),
+        supabase.from("practice_sets").select("exercise_type_id, mode, corrected_at, finished_at").eq("id", setId).single(),
         supabase.from("practice_items").select("correct").eq("set_id", setId),
       ]);
       if (!set) return invalid("Tanda no encontrada");
       const total = items?.length ?? 0;
       if (set.mode === "examen" && set.corrected_at) return invalid("Este examen ya está corregido");
+      if (set.mode === "examen" && set.finished_at) return invalid("Este examen ya está terminado");
       if (set.mode === "examen")
         return supabase.from("practice_sets").update({ correct: null, total, finished_at: new Date().toISOString() }).eq("id", setId);
       const correct = (items ?? []).filter((i) => i.correct).length;
