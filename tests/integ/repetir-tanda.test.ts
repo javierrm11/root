@@ -250,3 +250,80 @@ describe("repetir tanda: cuentas separadas (criterio 4)", () => {
     expect(await setCount(a)).toBe(count);
   });
 });
+
+// ─── Spec 019: repetir un examen ────────────────────────────────────
+
+describe("repetir tanda: un examen corregido (spec 019, CA-15)", () => {
+  /** Un examen terminado y corregido, con criterios y comentarios, tal como lo dejaría guardar_correccion_practica. */
+  async function seedGradedExam(user: TestUser, typeId: string, title: string) {
+    const { data: set, error } = await user.db
+      .from("practice_sets")
+      .insert({
+        exercise_type_id: typeId,
+        mode: "examen",
+        title,
+        finished_at: FINISHED_AT,
+        total: 2,
+        score: 7.5,
+        feedback: "Buen examen, falta justificar.",
+        corrected_at: FINISHED_AT,
+      })
+      .select("id")
+      .single();
+    if (error) throw error;
+    const { error: itemsError } = await user.db.from("practice_items").insert([
+      { set_id: set.id, position: 0, question: "Calcula el árbol", hint: "Ordena las aristas", solution: "Criterios del profesor 1", feedback: "Bien ordenado" },
+      { set_id: set.id, position: 1, question: "Demuestra Kruskal", hint: null, solution: "Criterios del profesor 2", feedback: "Falta el corte" },
+    ]);
+    if (itemsError) throw itemsError;
+    return set.id as string;
+  }
+  const readExam = async (user: TestUser, setId: string) =>
+    (await user.db.from("practice_sets").select("mode, title, finished_at, correct, total, score, feedback, corrected_at").eq("id", setId).single()).data!;
+
+  it("CA-15: crea otra tanda de examen con el mismo título («· otra vez») y ejercicios, sin nota, comentarios ni finished_at", async () => {
+    const typeId = await newType(a);
+    const title = `Examen de Kruskal ${tag()}`;
+    const original = await seedGradedExam(a, typeId, title);
+
+    const id = await duplicate(a, original);
+
+    expect(id).not.toBe(original);
+    expect(await readExam(a, id)).toEqual({
+      mode: "examen",
+      title: `${title}${SUFFIX}`,
+      finished_at: null,
+      correct: null,
+      total: null,
+      score: null,
+      feedback: null,
+      corrected_at: null,
+    });
+    const copy = await readItems(a, id);
+    expect(copy.map((r) => r.position)).toEqual([0, 1]);
+    expect(copy.map((r) => r.question)).toEqual(["Calcula el árbol", "Demuestra Kruskal"]);
+    expect(copy.map((r) => r.hint)).toEqual(["Ordena las aristas", null]);
+    expect(copy.map((r) => r.solution)).toEqual(["Criterios del profesor 1", "Criterios del profesor 2"]);
+    for (const row of copy) {
+      expect(row).toMatchObject({ options: null, correct_option: null, answer: null, chosen_option: null, correct: null, answered_at: null, feedback: null });
+      expect(row.set_id).toBe(id);
+    }
+  });
+
+  it("CA-15: la original conserva su nota, sus comentarios y su fecha de fin", async () => {
+    const typeId = await newType(a);
+    const original = await seedGradedExam(a, typeId, `Intacto ${tag()}`);
+    const before = await snapshot(a, original);
+    await duplicate(a, original);
+    expect(await snapshot(a, original)).toEqual(before);
+    expect(Number((await readExam(a, original)).score)).toBe(7.5);
+  });
+
+  it("CA-15: B no puede repetir el examen de A", async () => {
+    const typeId = await newType(a);
+    const original = await seedGradedExam(a, typeId, `Privado ${tag()}`);
+    const count = await setCount(b);
+    await expect(duplicate(b, original)).rejects.toThrow("Tanda no encontrada");
+    expect(await setCount(b)).toBe(count);
+  });
+});

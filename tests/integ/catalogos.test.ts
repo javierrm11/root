@@ -68,3 +68,13 @@ describe("catálogos frente a Postgres (CA-34)", () => {
     expect(C.IDEA_CRITERIA.map((c) => c.key).sort()).toEqual(columns);
   });
 });
+
+// ─── Spec 019: modo examen ──────────────────────────────────────────
+
+describe("modo examen (spec 019, CA-1)", () => {
+  it("CA-1: el enum practice_mode de Postgres tiene test, desarrollo y examen, igual que PRACTICE_MODES", () => {
+    expect([...(enums.get("practice_mode") ?? [])].sort()).toEqual(["desarrollo", "examen", "test"]);
+    expect(C.keysOf(C.PRACTICE_MODES)).toEqual(["test", "desarrollo", "examen"]);
+    expect((C.PRACTICE_MODES as Record<string, { label: string }>).examen?.label).toBe("Examen");
+  });
+});

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  EXAM_PASS_SCORE,
   NEXT_FILE_STATUS,
   computeMastery,
+  examClock,
+  examPassed,
+  examRatio,
+  examScore,
   examTopics,
   guideMethodInfo,
   masteryBreakdownLabel,
@@ -386,5 +391,82 @@ describe("guideMethodInfo (CA-6)", () => {
     expect(guideMethodInfo(null, "x")).toBeNull();
     expect(guideMethodInfo(null, null)).toBeNull();
     expect(guideMethodInfo("otro", "x")).toBeNull();
+  });
+});
+
+// ─── Spec 019: modo examen ─────────────────────────────────────────
+
+describe("nota de un examen (spec 019, CA-3)", () => {
+  it("CA-3: se aprueba con 8 o más (EXAM_PASS_SCORE = 8)", () => {
+    expect(EXAM_PASS_SCORE).toBe(8);
+    expect(examPassed(0)).toBe(false);
+    expect(examPassed(7.9)).toBe(false);
+    expect(examPassed(8)).toBe(true);
+    expect(examPassed(10)).toBe(true);
+  });
+
+  it("CA-3: un examen sin nota no aprueba", () => {
+    expect(examPassed(null)).toBe(false);
+  });
+
+  it("CA-3: un examen sin nota no tiene ratio; con nota, la nota entre 10", () => {
+    expect(examRatio(null)).toBeNull();
+    expect(examRatio(0)).toBe(0);
+    expect(examRatio(7.5)).toBeCloseTo(0.75, 10);
+    expect(examRatio(9)).toBeCloseTo(0.9, 10);
+    expect(examRatio(10)).toBe(1);
+  });
+
+  it("CA-3: examScore redondea a 1 decimal y conserva los extremos", () => {
+    expect(examScore(0)).toBe(0);
+    expect(examScore(10)).toBe(10);
+    expect(examScore(7.9)).toBe(7.9);
+    expect(examScore(7.25)).toBe(7.3);
+    expect(examScore(8.34)).toBe(8.3);
+    expect(examScore(7.96)).toBe(8);
+  });
+
+  it("CA-3: examScore da null si no hay nota o está fuera de 0–10", () => {
+    expect(examScore(null)).toBeNull();
+    expect(examScore(undefined)).toBeNull();
+    expect(examScore(-0.1)).toBeNull();
+    expect(examScore(10.1)).toBeNull();
+    expect(examScore(11)).toBeNull();
+    expect(examScore(Number.NaN)).toBeNull();
+  });
+});
+
+describe("examClock (spec 019, CA-4)", () => {
+  const START = 1_800_000_000_000;
+  const SECOND = 1000;
+  const MINUTE = 60 * SECOND;
+
+  it("CA-4: sin cronómetro (0 minutos) no hay reloj", () => {
+    expect(examClock(START, 0, START)).toBeNull();
+    expect(examClock(START, 0, START + 5 * MINUTE)).toBeNull();
+  });
+
+  it("CA-4: a los 10 s de un examen de 60 min quedan 59:50", () => {
+    expect(examClock(START, 60, START + 10 * SECOND)).toEqual({ restanteMs: 59 * MINUTE + 50 * SECOND, texto: "59:50", acabado: false });
+  });
+
+  it("CA-4: a mitad de un examen de 60 min quedan 30:00", () => {
+    expect(examClock(START, 60, START + 30 * MINUTE)).toEqual({ restanteMs: 30 * MINUTE, texto: "30:00", acabado: false });
+  });
+
+  it("CA-4: a partir de la hora el texto es h:mm:ss", () => {
+    expect(examClock(START, 90, START)).toMatchObject({ restanteMs: 90 * MINUTE, texto: "1:30:00", acabado: false });
+    expect(examClock(START, 90, START + 10 * SECOND)).toMatchObject({ texto: "1:29:50", acabado: false });
+    expect(examClock(START, 120, START)).toMatchObject({ texto: "2:00:00", acabado: false });
+  });
+
+  it("CA-4: justo antes de llegar a cero aún no ha acabado; al llegar a cero, sí, y se queda en 0:00", () => {
+    expect(examClock(START, 30, START + 30 * MINUTE - 1)).toMatchObject({ restanteMs: 1, acabado: false });
+    expect(examClock(START, 30, START + 30 * MINUTE)).toEqual({ restanteMs: 0, texto: "0:00", acabado: true });
+  });
+
+  it("CA-4: 5 minutos después de cero sigue en 0:00, sin valores negativos", () => {
+    expect(examClock(START, 30, START + 35 * MINUTE)).toEqual({ restanteMs: 0, texto: "0:00", acabado: true });
+    expect(examClock(START, 60, START + 24 * 60 * MINUTE)).toEqual({ restanteMs: 0, texto: "0:00", acabado: true });
   });
 });

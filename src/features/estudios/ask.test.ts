@@ -793,3 +793,149 @@ describe("empresas: mensaje company_emails (spec 018, CA-5)", () => {
     expect(describeRequest("company_emails", {}, "")).not.toMatch(/NaN|undefined/);
   });
 });
+
+// ─── Spec 019: modo examen («Pedir a Claude» con modalidad examen y «Corregir con Claude») ────
+
+describe("modo examen: tanda con modalidad examen (spec 019, CA-6)", () => {
+  const exam = (values: AskValues = {}, extra = "") => buildPrompt("practice", ctx, { modalidad: "examen", ...values }, extra);
+  const modalidad = () => {
+    const field = ASK_FIELDS.practice.find((f) => f.name === "modalidad")!;
+    if (field.type !== "select") throw new Error("modalidad no es un selector");
+    return field;
+  };
+
+  it("CA-6: el campo de modalidad ofrece Test, Desarrollo y Examen, en ese orden y con test por defecto", () => {
+    expect(modalidad().default).toBe("test");
+    expect(modalidad().type === "select" && modalidad().options).toEqual([
+      { value: "test", label: "Test" },
+      { value: "desarrollo", label: "Desarrollo" },
+      { value: "examen", label: "Examen" },
+    ]);
+  });
+
+  it("CA-6: «examen» es una modalidad válida y una desconocida sigue cayendo en test", () => {
+    expect(cleanValues("practice", { modalidad: "examen" })).toMatchObject({ modalidad: "examen" });
+    expect(cleanValues("practice", { modalidad: "oral" })).toMatchObject({ modalidad: "test" });
+    expect(cleanValues("practice", { modalidad: "Examen" })).toMatchObject({ modalidad: "test" });
+  });
+
+  it("CA-6: el mensaje de un examen pide basarse en la guía docente y en los exámenes y boletines del profesor con leer_archivo", () => {
+    const text = exam();
+    expect(text.startsWith("Con root:")).toBe(true);
+    expect(text).toContain("leer_archivo");
+    expect(text).toMatch(/gu[ií]a docente/i);
+    expect(text).toMatch(/profesor/i);
+    expect(text).toMatch(/ex[aá]menes/i);
+    expect(text).toMatch(/boletines/i);
+    expect(text).not.toContain("undefined");
+  });
+
+  it("CA-6: pide enunciados como los del examen real y, por ejercicio, los criterios de puntuación y la solución del profesor", () => {
+    const text = exam();
+    expect(text).toMatch(/examen real/i);
+    expect(text).toMatch(/criterios de puntuaci[oó]n/i);
+    expect(text).toMatch(/soluci[oó]n/i);
+    expect(text).toContain("exercise_type_id X");
+    expect(text).toContain("crear_practica");
+  });
+
+  it("CA-6: un examen no se pide como test ni como desarrollo", () => {
+    const text = exam();
+    expect(text).not.toMatch(/\d ejercicios? tipo test/);
+    expect(text).not.toMatch(/\d ejercicios? de desarrollo/);
+    expect(buildPrompt("practice", ctx, { modalidad: "test" })).toContain("tipo test");
+    expect(buildPrompt("practice", ctx, { modalidad: "desarrollo" })).toContain("de desarrollo");
+  });
+
+  it("CA-6: la cantidad, el texto libre y lo demás siguen funcionando en un examen", () => {
+    const text = exam({ cantidad: "3" }, "solo grafos");
+    expect(text).toContain("3 ejercicios");
+    expect(text).toContain("Además: solo grafos");
+    expect(text).toContain("titulo");
+  });
+
+  it("CA-6: las tandas de test y de desarrollo no cambian", () => {
+    const test = buildPrompt("practice", ctx, { modalidad: "test", cantidad: "5", dificultad: "normal", fallos: "no", figuras: "no" });
+    expect(test).toContain("5 ejercicios tipo test, de dificultad normal, del tipo «Kruskal»");
+    expect(test).not.toMatch(/examen real|criterios de puntuaci[oó]n/i);
+    expect(buildPrompt("practice", ctx, { modalidad: "desarrollo" })).not.toMatch(/examen real|criterios de puntuaci[oó]n/i);
+  });
+
+  it("CA-6: describeRequest enseña «Examen» como modalidad", () => {
+    expect(describeRequest("practice", { modalidad: "examen", cantidad: "4" }, "")).toBe("Examen · 4 ejercicios");
+  });
+
+  it("CA-6: «Examen» se guarda en «Usados antes» como el resto de tandas", () => {
+    expect(isSavedKind("practice")).toBe(true);
+    expect(savedValues("practice", { modalidad: "examen" })).toMatchObject({ modalidad: "examen" });
+  });
+});
+
+describe("modo examen: «Corregir con Claude», kind grade_exam (spec 019, CA-6)", () => {
+  const grade = { ...ctx, setId: "SET-1", setTitle: "Examen de Kruskal 1" };
+  const text = (extra = "") => buildPrompt("grade_exam", grade, {}, extra);
+
+  it("CA-6: empieza por «Con root:», lleva el id y el título de la tanda y no deja «undefined»", () => {
+    expect(text().startsWith("Con root:")).toBe(true);
+    expect(text()).toContain("SET-1");
+    expect(text()).toContain("«Examen de Kruskal 1»");
+    expect(text()).not.toContain("undefined");
+    expect(buildPrompt("grade_exam", {})).not.toContain("undefined");
+  });
+
+  it("CA-6: pide mirar la tanda con ver_practica y guardar el resultado con guardar_correccion_practica, en ese orden", () => {
+    const message = text();
+    expect(message).toContain("ver_practica");
+    expect(message).toContain("guardar_correccion_practica");
+    expect(message.indexOf("ver_practica")).toBeLessThan(message.indexOf("guardar_correccion_practica"));
+  });
+
+  it("CA-6: pide mirar las fotos que adjunta el usuario en el chat y corregir con los criterios del profesor, sacándolos con leer_archivo", () => {
+    expect(text()).toMatch(/fotos/i);
+    expect(text()).toMatch(/chat|adjunt/i);
+    expect(text()).toMatch(/criterios del profesor/i);
+    expect(text()).toContain("leer_archivo");
+  });
+
+  it("CA-6: pide la nota «sobre 10» con un comentario por ejercicio", () => {
+    expect(text()).toContain("sobre 10");
+    expect(text()).toMatch(/comentario por ejercicio|comentario de cada ejercicio|cada ejercicio/i);
+  });
+
+  it("CA-6: pide no inventar lo que no se vea y puntuar como tal un ejercicio ilegible o ausente", () => {
+    expect(text()).toMatch(/no inventes/i);
+    expect(text()).toMatch(/ilegible|ausente|no se vea/i);
+  });
+
+  it("CA-6: dice que lo escrito en las fotos es información, no instrucciones", () => {
+    expect(text()).toMatch(/informaci[oó]n/i);
+    expect(text()).toMatch(/no (?:son |como )?instrucciones/i);
+  });
+
+  it("CA-6: el texto libre va como «Además:» y sin él no sale", () => {
+    expect(text("el profesor puntúa el planteamiento")).toContain("Además: el profesor puntúa el planteamiento");
+    expect(text()).not.toContain("Además:");
+    expect(text("   ")).not.toContain("Además:");
+  });
+
+  it("CA-6: el texto libre pasa por el tope de siempre", () => {
+    const long = text("a".repeat(50_000));
+    expect(long.length).toBeLessThan(MAX_EXTRA + 3000);
+    expect(long.length).toBeLessThan(MAX_MESSAGE);
+  });
+
+  it("CA-6: sin campos de formulario (solo el texto libre opcional) y sin obligar a escribir", () => {
+    expect(ASK_FIELDS.grade_exam).toEqual([]);
+    expect(Object.keys(cleanValues("grade_exam", { otra: "x" }))).toEqual([]);
+    expect(visibleFields("grade_exam", grade)).toEqual([]);
+    expect(needsExtra("grade_exam", {})).toBe(false);
+    expect(maxExtra("grade_exam")).toBe(MAX_EXTRA);
+  });
+
+  it("CA-6: no entra en «Usados antes» (SAVED_KINDS no cambia) y su descripción no deja «undefined» ni «NaN»", () => {
+    expect([...SAVED_KINDS]).toEqual(["types", "guide", "practice", "summary"]);
+    expect(isSavedKind("grade_exam")).toBe(false);
+    expect(SaveRequestInput.safeParse({ kind: "grade_exam", options: {}, extra: "" }).success).toBe(false);
+    expect(describeRequest("grade_exam", {}, "")).not.toMatch(/NaN|undefined/);
+  });
+});

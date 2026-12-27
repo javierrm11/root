@@ -22,7 +22,8 @@ export type AskKind =
   | "job_rate"
   | "job_adapt"
   | "job_email"
-  | "company_emails";
+  | "company_emails"
+  | "grade_exam";
 /** Dónde se pide: nombres e ids que van en el mensaje (no se guardan con la petición). */
 export type AskContext = {
   subject?: string;
@@ -153,6 +154,8 @@ export const ASK_FIELDS: Record<AskKind, AskField[]> = {
   job_email: [],
   // Spec 018: «Pedir correos a Claude» en la pestaña Empresas: no hay nada que elegir.
   company_emails: [],
+  // Spec 019 (STUB del tester): «Corregir con Claude» un examen. Lo implementa T2.
+  grade_exam: [],
 };
 
 export type AskValues = Record<string, string>;
@@ -416,6 +419,9 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
         "Guárdalos con guardar_correos_empresas (hasta 10 por llamada).",
         NO_INVENT,
       ].join(" "),
+    grade_exam: () => {
+      throw new Error("no implementado");
+    },
   };
   if (!more || EXTRA_INSIDE.includes(kind)) return base[kind]();
   return `${base[kind]()} ${kind === "subject" ? "Lo que necesito:" : "Además:"} ${more}`;

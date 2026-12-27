@@ -62,3 +62,15 @@ export function itemFields(mode: PracticeMode, item: PracticeItemInput, position
     solution: item.solucion,
   };
 }
+
+// STUB del tester (spec 019): lo implementa T1. Valida la corrección de un examen que guarda Claude.
+export const PracticeCorrectionInput = z
+  .object({
+    practice_set_id: z.string(),
+    nota: z.number(),
+    comentario: z.string(),
+    ejercicios: z.array(z.object({ id: z.string(), comentario: z.string() })).optional(),
+  })
+  .superRefine(() => {
+    throw new Error("no implementado");
+  });

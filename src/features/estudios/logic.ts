@@ -224,3 +224,39 @@ export function rescheduleOverdue(
   }
   return moves;
 }
+
+// ─── Modo examen (spec 019) ─────────────────────────────────────────
+// STUB del tester: lo implementa T1. Los tests de CA-3 y CA-4 fallan hasta entonces.
+
+/** Nota mínima (sobre 10) de un examen corregido para dar el tipo por dominado. */
+export const EXAM_PASS_SCORE = 0;
+
+const notImplemented = (): never => {
+  throw new Error("no implementado");
+};
+
+/** Nota válida (0 a 10) redondeada a 1 decimal, o null si no hay o está fuera de rango. */
+export function examScore(score: number | null | undefined): number | null {
+  void score;
+  return notImplemented();
+}
+
+/** Si la nota de un examen basta para dominar el tipo. */
+export function examPassed(score: number | null | undefined): boolean {
+  void score;
+  return notImplemented();
+}
+
+/** Ratio (0 a 1) que aporta un examen corregido a las señales de dominio; null si no tiene nota. */
+export function examRatio(score: number | null | undefined): number | null {
+  void score;
+  return notImplemented();
+}
+
+export type ExamClock = { restanteMs: number; texto: string; acabado: boolean };
+
+/** Cuenta atrás de un examen; null sin cronómetro (0 minutos). `inicio` y `ahora` en milisegundos. */
+export function examClock(inicio: number, minutos: number, ahora: number): ExamClock | null {
+  void [inicio, minutos, ahora];
+  return notImplemented();
+}
