@@ -1,6 +1,6 @@
 # Spec 019 — Modo examen: tanda sin solución que corrige Claude con tus fotos
 
-> Estado: aprobada (2026-12-27) · Fecha: 2026-12-27 · Backlog: #24 · Rama: `feat/019-modo-examen`
+> Estado: hecha (2026-12-27) · Fecha: 2026-12-27 · Backlog: #24 · Rama: `feat/019-modo-examen`
 
 ## 1. Resumen
 Las tandas de práctica tienen hoy dos modalidades, **test** y **desarrollo**. Esta spec añade una tercera, **examen**: se hace como un examen de verdad, **sin solución, sin opciones y sin «Me ha salido / No me ha salido»**, solo con la pista, y con una **cuenta atrás opcional**. Al terminar, un botón **«Corregir con Claude»** abre Claude con un mensaje; el usuario le pasa en el chat las **fotos de su examen** y Claude, con los **criterios del profesor**, calcula la **nota sobre 10** y la guarda en la app, con un comentario general y otro por ejercicio. Esa nota cuenta como nota de la tanda: con 8 o más, el tipo de ejercicio pasa a dominado y sube el dominio del tema.
