@@ -15,7 +15,7 @@ import { deleteRow } from "@/features/common/actions";
 import { deleteExerciseType, setExerciseStatus } from "@/features/estudios/actions";
 import { exerciseTypeMeta } from "@/features/estudios/components/exercise-types";
 import { MethodBadge } from "@/features/estudios/components/method-badge";
-import { PASS_RATIO, passed, practiceSetTitle } from "@/features/estudios/logic";
+import { EXAM_PASS_SCORE, PASS_RATIO, examPassed, examRatio, examScoreLabel, passed, practiceSetTitle } from "@/features/estudios/logic";
 import { getExerciseTypeView } from "@/features/estudios/queries";
 import { StudyTracker } from "@/features/estudios/components/study-tracker";
 import { getSubjectTime } from "@/features/estudios/time-queries";
@@ -48,7 +48,9 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
 
   // Las tandas vienen de la más nueva a la más antigua.
   const open = sets.find((s) => s.progress && s.progress.total > 0);
-  const last = sets.find((s) => s.finished_at && s.total);
+  // Un examen sin corregir no tiene resultado: la estadística usa la última tanda con resultado.
+  const last = sets.find((s) => s.finished_at && s.total && (s.mode !== "examen" || examRatio(s.score) !== null));
+  const lastRatio = last ? (last.mode === "examen" ? examRatio(last.score) : (last.correct ?? 0) / (last.total ?? 1)) : null;
 
   const guidePanel = (
     <article className="flex flex-col gap-5 rounded-[22px] bg-surface px-[18px] pt-[22px] pb-1.5">
@@ -80,7 +82,9 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
           <AskClaude kind="practice" context={ctx} label="Pedir a Claude" variant="pill" defaults={{ modalidad: mode }} saved={requests} />
         </div>
       ))}
-      <p className="mt-3 text-[13px] font-semibold text-muted">Con un {PASS_RATIO * 100} % o más, el tipo pasa a dominado.</p>
+      <p className="mt-3 text-[13px] font-semibold text-muted">
+        Con un {PASS_RATIO * 100} % o más, el tipo pasa a dominado. En un examen, con un {EXAM_PASS_SCORE} o más de nota.
+      </p>
     </div>
   );
 
@@ -89,8 +93,20 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
       <h2 className="sr-only">Tandas</h2>
       {sets.length ? (
         sets.map((s, i) => {
-          const result = s.finished_at && s.total ? `${s.correct}/${s.total}` : null;
-          const tone = result ? (passed(s.correct ?? 0, s.total ?? 0) ? "tone-gym" : "tone-work") : "tone-mut";
+          const isExam = s.mode === "examen";
+          // Un examen terminado se ve con su nota, o «Sin corregir» hasta que Claude lo corrija.
+          const result = isExam ? (s.finished_at ? (examScoreLabel(s.score) ?? "Sin corregir") : null) : s.finished_at && s.total ? `${s.correct}/${s.total}` : null;
+          const tone = !result
+            ? "tone-mut"
+            : isExam
+              ? s.score === null
+                ? "tone-mut"
+                : examPassed(s.score)
+                  ? "tone-gym"
+                  : "tone-work"
+              : passed(s.correct ?? 0, s.total ?? 0)
+                ? "tone-gym"
+                : "tone-work";
           return (
             <div key={s.id} className="flex items-center gap-1 border-b border-line">
               <Link href={`/estudios/practica/${s.id}`} prefetch className="flex min-h-[60px] min-w-0 flex-1 items-center justify-between gap-3 py-2">
@@ -101,7 +117,7 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
                   </span>
                 </span>
                 <span className={cn("text-xs font-extrabold whitespace-nowrap text-[var(--c)]", tone)}>
-                  {result ?? (s.progress ? `Sin terminar · ${s.progress.done} de ${s.progress.total}` : "Terminada")}
+                  {result ?? (isExam ? "Sin terminar" : s.progress ? `Sin terminar · ${s.progress.done} de ${s.progress.total}` : "Terminada")}
                 </span>
               </Link>
               <ActionButton
@@ -130,7 +146,7 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
         title={type.name}
         // Sin «con guía»: aquí ya se ve.
         subtitle={[type.description, exerciseTypeMeta({ ...type, guide: null })].filter(Boolean).join(" · ")}
-        stat={last ? { value: `${Math.round(((last.correct ?? 0) / (last.total ?? 1)) * 100)} %`, label: "en la última tanda" } : null}
+        stat={lastRatio !== null ? { value: `${Math.round(lastRatio * 100)} %`, label: "en la última tanda" } : null}
       >
         <div className="flex max-w-full flex-wrap gap-1 self-start rounded-[18px] border-[1.5px] border-ink p-1" role="group" aria-label="Estado">
           {keysOf(EXERCISE_STATUS).map((status) => (
@@ -147,7 +163,7 @@ async function ExerciseTypeViewView({ id }: { id: string }) {
         <div className="flex flex-wrap gap-2">
           {open && (
             <ButtonLink href={`/estudios/practica/${open.id}`} prefetch variant="inverseFill">
-              Seguir la tanda · {open.progress!.done} de {open.progress!.total}
+              {open.mode === "examen" ? "Hacer el examen" : `Seguir la tanda · ${open.progress!.done} de ${open.progress!.total}`}
             </ButtonLink>
           )}
           <AskClaude kind="practice" context={ctx} label="Pedir tanda a Claude" variant={open ? "inverse" : "inverseFill"} saved={requests} />

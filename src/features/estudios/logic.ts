@@ -248,6 +248,12 @@ export function examRatio(score: number | null | undefined): number | null {
   return value === null ? null : value / 10;
 }
 
+/** La nota de un examen para mostrarla: «7,5/10» (coma decimal); null si no hay nota válida. */
+export function examScoreLabel(score: number | null | undefined): string | null {
+  const value = examScore(score);
+  return value === null ? null : `${String(value).replace(".", ",")}/10`;
+}
+
 export type ExamClock = { restanteMs: number; texto: string; acabado: boolean };
 
 /** Cuenta atrás de un examen; null sin cronómetro (0 minutos). `inicio` y `ahora` en milisegundos. */
