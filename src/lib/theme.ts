@@ -1,6 +1,7 @@
 // Paletas disponibles. Los colores viven en globals.css; aquí solo lo que necesita JS.
 
 export const PALETTES = [
+  { id: "tallo", name: "Tallo (verde)", dark: "#0F1612", light: "#F3F6F2", accent: "#1F6B45" },
   { id: "azul", name: "Azul (widgets)", dark: "#13151B", light: "#F2F3F6", accent: "#3557D6" },
   { id: "grafito", name: "Grafito y lima", dark: "#1F2024", light: "#F6F6F3", accent: "#C5F06A" },
   { id: "indigo", name: "Pizarra e índigo", dark: "#1C1E26", light: "#F4F5F9", accent: "#9C9EFF" },
@@ -13,7 +14,7 @@ export const PALETTES = [
 export type PaletteId = (typeof PALETTES)[number]["id"];
 export type Mode = "dark" | "light";
 
-export const DEFAULT_PALETTE: PaletteId = "azul";
+export const DEFAULT_PALETTE: PaletteId = "tallo";
 export const DEFAULT_MODE: Mode = "light";
 export const STORAGE_KEYS = { palette: "root-palette", mode: "root-mode" } as const;
 

@@ -4,24 +4,22 @@ import { seed, unique, unseed } from "./support/seed";
 import { OWNER, PAREJA } from "./support/users";
 
 const SCREENS = ["/", "/estudios", "/proyectos", "/contenido", "/gym", "/calendario"];
-/** Las cinco entradas de nav-config: su enlace debe quedar marcado como la página actual. */
-const IN_NAV = new Set(["/", "/estudios", "/proyectos", "/contenido", "/gym"]);
+/** En la barra del móvil solo están Hoy, Semana y Áreas; en el menú lateral, cada módulo. */
+const IN_BAR = new Set(["/", "/calendario"]);
 
 test.describe("pantallas principales (CA-59)", () => {
   test.use({ storageState: OWNER.state });
 
   for (const path of SCREENS) {
-    test(`${path} carga sin errores`, async ({ page }) => {
+    test(`${path} carga sin errores`, async ({ page, isMobile }) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       const response = await page.goto(path);
       expect(response?.status()).toBeLessThan(400);
       await page.waitForLoadState("networkidle");
       await expect(page.getByText("Algo ha fallado")).toHaveCount(0);
-      if (IN_NAV.has(path)) {
-        const nav = page.getByRole("navigation", { name: "Navegación principal" }).filter({ visible: true });
-        await expect(nav.locator('[aria-current="page"]')).toHaveAttribute("href", path);
-      }
+      const nav = page.getByRole("navigation", { name: "Navegación principal" }).filter({ visible: true });
+      await expect(nav.locator('[aria-current="page"]')).toHaveAttribute("href", isMobile && !IN_BAR.has(path) ? "/areas" : path);
       expect(errors).toEqual([]);
     });
   }

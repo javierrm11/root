@@ -151,11 +151,11 @@ export function AgendaTimeline({ items, now }: { items: AgendaItem[]; now: strin
 }
 
 /**
- * Captura rápida, presente en toda la app: botón "+" flotante en el móvil
+ * Captura rápida, presente en toda la app: botón "+" en medio de la barra inferior en el móvil
  * (placement="fab") o botón al pie del menú lateral en tablet y ordenador (placement="side").
  */
 export function QuickCapture({ placement }: { placement: "fab" | "side" }) {
-  const sheet = (
+  return (
     <FormSheet title="Captura rápida" trigger={{ label: "Captura rápida", icon: "plus", variant: placement }} action={createInboxItem}>
       <Field label="Qué quieres apuntar">
         <Textarea name="content" required placeholder="Idea, tarea, nota… lo que tengas en la cabeza" className="min-h-28" />
@@ -163,11 +163,5 @@ export function QuickCapture({ placement }: { placement: "fab" | "side" }) {
       <ChoicePills label="Tipo" name="kind" options={toOptions(INBOX_KINDS)} defaultValue="tarea" />
       <p className="text-[13px] text-muted">Va a la bandeja de entrada y lo clasificas cuando quieras.</p>
     </FormSheet>
-  );
-  if (placement === "side") return sheet;
-  return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--nav-inset)+72px)] z-30 mx-auto flex max-w-[480px] justify-end px-5 md:hidden">
-      {sheet}
-    </div>
   );
 }

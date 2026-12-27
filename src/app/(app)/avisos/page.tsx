@@ -25,7 +25,7 @@ const kindLabel = (kind: string) => (kind in NOTIFICATIONS ? NOTIFICATIONS[kind 
 export default function AvisosPage() {
   return (
     <>
-      <PageHeader title="Avisos" back={{ href: "/", label: "Hoy" }} />
+      <PageHeader title="Avisos" back={{ href: "/areas", label: "Áreas" }} />
       <Suspense fallback={<Skeleton lines={6} />}>
         <Notifications />
       </Suspense>

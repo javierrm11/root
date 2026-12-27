@@ -97,6 +97,7 @@ src/app/
   offline/                página que sirve el service worker sin conexión
   (app)/                  todo lo que va tras login, con bottom nav + botón +
     page.tsx              Hoy
+    areas                 módulos y apoyo, con lo importante de cada uno (spec 020)
     estudios/(tabs)/      Asignaturas · Plan · Exámenes · Tiempo · Historial (TopNav)
     estudios/asignatura/[id]   dentro de una asignatura (temas tipo Moodle)
     estudios/ejercicio/[id]    tipo de ejercicio: guía y tandas
@@ -168,16 +169,17 @@ la pantalla sale ya con datos.
 
 ## Diseño
 
-- **Estilo «Widgets suaves»** (elegido por el usuario el 25 nov 2026; sustituye a la antigua estructura B): fondo gris claro con **tarjetas blancas redondeadas** (22 px) y sombra suave, como los widgets del iPhone. Fuente **Plus Jakarta Sans**, títulos en extrabold. El prototipo está en https://claude.ai/artifact/KikFHy7pYgwd9nSqKL2ykk (estilo 1).
-  - `Section` es una tarjeta (`bg-surface`, `rounded-[22px]`, `shadow-[var(--shadow)]`) con el título en 17 px.
-  - `StatRow` son mini widgets; `TopNav` es un control segmentado (la pestaña activa en blanco sobre gris); `LinkPills` son pastillas redondas.
+- **Estilo «Tallo»** (elegido por el usuario el 27 dic 2026, spec 020; sustituye a «Widgets suaves»): fondo verde muy claro con tarjetas blancas redondeadas (20 px) **sin sombra, con un borde fino** (`--shadow` es un anillo de 1 px), botones y chips en pastilla. Fuente **Plus Jakarta Sans**, títulos en extrabold. El prototipo está en https://claude.ai/artifact/XY2iUaqTbqVDUMrrYxeBWz (dirección A).
+  - `Section` y `Group` son tarjetas (`bg-surface`, `rounded-[20px]`, `shadow-[var(--shadow)]`) con el título en 17 px.
+  - `StatRow` son mini widgets; `TopNav` y `Tabs` son controles segmentados en pastilla; `LinkPills` son pastillas redondas.
+  - `AccentHeader` (cabecera de las fichas) va sin fondo de color: enlace de vuelta, título grande y la cifra en una tarjeta.
   - **Brote** (`components/ui/brote.tsx`) es la mascota: un brote con hojas, con tres ánimos (`feliz`, `celebra`, `piensa`). Sale en la cabecera de Hoy (abre el menú), en el menú lateral, en los avisos vacíos y en el icono de la app (`lib/app-icon.tsx`). En la app toma el color de acento de la paleta (cuerpo más claro que las hojas); el icono es siempre verde. Nada de estilo terminal (`>_`): no es legible para el usuario.
-- **Paletas**: la de por defecto es **azul en modo claro** (`azul`, igual que el prototipo). Siguen las otras 6 (grafito, índigo, océano, bosque, ciruela, rosa), cada una con claro y oscuro. `--shadow` solo existe en claro. Se aplican como `data-palette` y `data-mode` en `<html>`; el script de `lib/theme.ts` las pone antes del primer pintado. Ajustes cambia la paleta y `ThemeToggle` (sol/luna, en Hoy y Calendario) cambia rápido entre claro y oscuro.
+- **Paletas**: la de por defecto es **tallo (verde) en modo claro** (`tallo`). Siguen las otras 7 (azul, grafito, índigo, océano, bosque, ciruela, rosa), cada una con claro y oscuro. Se aplican como `data-palette` y `data-mode` en `<html>`; el script de `lib/theme.ts` las pone antes del primer pintado. Ajustes cambia la paleta y `ThemeToggle` (sol/luna, en Hoy y Calendario) cambia rápido entre claro y oscuro.
 - Usa siempre tokens de Tailwind (`bg-bg`, `bg-surface`, `bg-surface-2`, `border-line`, `text-fg`, `text-muted`, `bg-accent`/`text-ink`, `text-acc`, `text-study|work|content|gym`) y tonos con `tone-*` + `.chip`/`.dot`/`.tinted`. **Nunca colores hex sueltos** (la única excepción es el rojo del contador de la campana).
 - Mobile-first para iPhone: áreas seguras (`env(safe-area-inset-*)`), inputs de 16px, zonas táctiles de 44px o más, `<dialog>` nativo para los sheets.
 - **Tablet y ordenador**:
   - Marco de la app (`(app)/layout.tsx`): en el móvil la página hace scroll normal y `BottomNav` va `fixed` abajo, con `pb-[var(--nav-inset)]` (`max(safe-area-inset-bottom − 18px, 6px)`, en globals.css); desde `md` el marco es fijo y solo hace scroll el contenido. La barra de estado de iOS usa `statusBarStyle: "default"`, pintada con `theme-color` (el script del tema la pone al fondo de la paleta guardada). **No uses `black-translucent`**: con ese estilo, WebKit acorta la ventana de la PWA el alto de la barra de estado, no pinta nada por debajo y la barra inferior queda subida.
-  - Desde `md` (tablet), la barra inferior se cambia por `SideNav`: un menú lateral con iconos que en `lg` (ordenador) se muestra completo. Incluye los módulos, los de apoyo (`MENU`: Calendario, Avisos, Hábitos…) y el botón de captura rápida.
+  - En el móvil, `BottomNav` (`BAR`) es **Hoy · Semana · + · Áreas**: «Semana» es el calendario, el «+» es la captura rápida y «Áreas» (`/areas`) reúne los módulos y lo de apoyo (queda marcada en cualquier pantalla que no sea Hoy o Semana). Desde `md` (tablet), se cambia por `SideNav`: un menú lateral con iconos que en `lg` (ordenador) se muestra completo, con `MODULES` (Hoy, Semana y los módulos), los de apoyo (`MENU` sin Calendario) y el botón de captura rápida.
   - Los módulos y el menú están definidos una sola vez, en `components/layout/nav-config.ts`.
   - El contenido mide `max-w-[480px]` en móvil, `md:max-w-2xl` en tablet y `lg:max-w-5xl` en ordenador (`xl:max-w-6xl` y `2xl:max-w-7xl` en pantallas grandes).
   - `Row` con `href`: toda la fila es enlace y los botones de `trailing` siguen funcionando. Úsalo en vez de poner el `Link` solo en el título.
@@ -270,7 +272,7 @@ la pantalla sale ya con datos.
 
 ## Plan de exámenes, calendario y avisos (fase 7)
 
-- **Pantalla Hoy** (diseño «A2 · Lista estilo app», D-025): cabecera con Brote (abre el menú), fecha, sol/luna y campana con los no leídos; un resumen grande arriba (`data-brote`: lo siguiente del plan, las atrasadas o la cuenta atrás); la semana con puntos por área (enlaza al calendario); y listas agrupadas con `Group` + `GroupRows` + `IconBadge` (primitivas): «Tu plan de hoy», agenda (`AgendaRows`), gym, contenido, hábitos en círculos con la racha, freelance y objetivos. Sin widgets sueltos. En ordenador, plan y agenda a la izquierda; semana, hábitos, freelance y objetivos a la derecha.
+- **Pantalla Hoy** (spec 020, «el tallo»): cabecera con Brote (abre el menú), fecha, sol/luna y campana; debajo, un resumen grande (`data-brote`: cuántas cosas quedan, «¡Todo hecho!» o «Día tranquilo», con la cuenta atrás); la semana con puntos por área; y **«Tu día»**, una sola lista ordenada por hora con el plan de estudio, la agenda, el contenido, el gym y los hábitos (`features/hoy/thread.ts` la ordena y elige «Ahora»; `thread-list.tsx` la pinta, con nudos que marcan lo hecho). Debajo (a la derecha en ordenador): próximo examen, tiempo estudiado, «Toca estudiar», mañana, freelance y objetivos.
 - **Plan de exámenes** (`study_tasks`, pestaña Estudios › Plan): tareas por día **sin horas**, cada una con tipo (`STUDY_TASK_KINDS`: estudiar, ejercicios, repasar, simulacro, otro) y enlazada a su asignatura, tema o tipo de ejercicio.
   - Lo crea Claude por MCP (`crear_plan_estudio`, con «Pedir el plan a Claude»), o se añaden tareas a mano.
   - **Reorganizar lo atrasado** (`rescheduleOverdue` en logic.ts): cada tarea atrasada va al día con menos carga entre hoy y el día antes del examen más cercano que incluye su tema (si no tiene tema o no entra en ninguno, el de su asignatura; si no hay examen, la próxima semana).

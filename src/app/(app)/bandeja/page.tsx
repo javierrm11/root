@@ -17,7 +17,7 @@ const dateFormat = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "sh
 export default function BandejaPage() {
   return (
     <>
-      <PageHeader title="Bandeja" eyebrow="Lo que apuntas con el botón +" back={{ href: "/", label: "Hoy" }} />
+      <PageHeader title="Bandeja" eyebrow="Lo que apuntas con el botón +" back={{ href: "/areas", label: "Áreas" }} />
       <Suspense fallback={<Skeleton lines={4} />}>
         <Inbox />
       </Suspense>

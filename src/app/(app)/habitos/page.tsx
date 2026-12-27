@@ -14,7 +14,7 @@ export const metadata = { title: "Hábitos" };
 export default function HabitosPage() {
   return (
     <>
-      <PageHeader title="Hábitos" back={{ href: "/", label: "Hoy" }} />
+      <PageHeader title="Hábitos" back={{ href: "/areas", label: "Áreas" }} />
       <Suspense fallback={<Skeleton lines={4} />}>
         <Habits />
       </Suspense>

@@ -12,7 +12,7 @@ import { Sheet } from "./sheet";
 export type Trigger = {
   label: string;
   icon?: IconName;
-  /** "icon": solo el icono · "fab": botón flotante · "side": botón del menú lateral (texto solo en ordenador). */
+  /** "icon": solo el icono · "fab": botón redondo de la barra inferior · "side": botón del menú lateral (texto solo en ordenador). */
   variant?: ButtonVariant | "icon" | "fab" | "side";
   wide?: boolean;
 };
@@ -116,7 +116,7 @@ function TriggerButton({ label, icon, variant = "link", wide, onClick }: Trigger
         type="button"
         aria-label={label}
         onClick={onClick}
-        className="pointer-events-auto grid size-14 place-items-center rounded-[18px] bg-accent text-ink shadow-[0_10px_24px_-6px_color-mix(in_srgb,var(--accent)_55%,transparent)] transition-transform active:scale-95"
+        className="-mt-7 grid size-14 place-items-center rounded-full border-4 border-bg bg-accent text-ink transition-transform active:scale-95"
       >
         <Icon name={icon ?? "plus"} size={24} />
       </button>

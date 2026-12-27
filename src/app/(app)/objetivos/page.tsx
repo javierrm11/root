@@ -17,7 +17,7 @@ export const metadata = { title: "Objetivos" };
 export default function ObjetivosPage() {
   return (
     <>
-      <PageHeader title="Objetivos" eyebrow="Del trimestre" back={{ href: "/", label: "Hoy" }} />
+      <PageHeader title="Objetivos" eyebrow="Del trimestre" back={{ href: "/areas", label: "Áreas" }} />
       <Suspense fallback={<Skeleton lines={5} />}>
         <Goals />
       </Suspense>

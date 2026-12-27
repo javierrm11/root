@@ -36,9 +36,9 @@ async function Subjects() {
         </EmptyState>
       )}
 
-      <div className="list-grid">
+      <div className="mb-4 grid gap-2.5 lg:grid-cols-2">
         {subjects.map((s) => (
-          <Link key={s.id} href={`/estudios/asignatura/${s.id}`} prefetch className="flex items-center gap-3.5 py-3.5">
+          <Link key={s.id} href={`/estudios/asignatura/${s.id}`} prefetch className="flex items-center gap-3.5 rounded-[20px] bg-surface p-3.5 shadow-[var(--shadow)] active:opacity-70">
             <CoverArt item={s} url={s.coverUrl} />
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="text-[15px] leading-snug font-semibold">{s.name}</span>

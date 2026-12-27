@@ -3,7 +3,7 @@ import { screenCache } from "@/lib/cache";
 import { ActionButton } from "@/components/ui/action-button";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { Icon } from "@/components/ui/icon";
-import { Columns, LinkPills, ProgressBar, Row, RowList, Section, Skeleton, Stat, StatRow } from "@/components/ui/primitives";
+import { Columns, LinkPills, ProgressBar, Row, RowList, Section, Skeleton } from "@/components/ui/primitives";
 import { EXPENSE_CATEGORIES } from "@/lib/constants";
 import { PERIODS, formatDay, todayISO, type Period } from "@/lib/dates";
 import { formatHours, formatMoney, formatPerHour } from "@/lib/format";
@@ -43,11 +43,23 @@ async function FinancesView({ periodo }: { periodo?: string }) {
       <LinkPills
         items={(Object.keys(PERIODS) as Period[]).map((p) => ({ href: `?periodo=${p}`, label: PERIODS[p], active: p === period }))}
       />
-      <StatRow>
-        <Stat value={formatMoney(f.billed)} label="Facturado" />
-        <Stat value={formatMoney(f.collected)} label="Cobrado" />
-        <Stat value={formatMoney(f.outstanding)} label="Por cobrar" accent />
-      </StatRow>
+      <div className="mb-3.5 rounded-[20px] bg-surface p-5 shadow-[var(--shadow)]">
+        <span className="flex flex-col">
+          <span className="text-[13px] font-bold text-muted">Por cobrar</span>
+          <span className="mt-0.5 text-[34px] leading-tight font-extrabold tracking-[-0.03em] text-acc tabular-nums">{formatMoney(f.outstanding)}</span>
+        </span>
+        <ProgressBar value={f.collected + f.outstanding ? (f.collected / (f.collected + f.outstanding)) * 100 : 0} className="mt-3" />
+        <div className="mt-2.5 flex justify-between gap-3">
+          <span className="flex flex-col">
+            <span className="text-[13px] font-semibold text-muted">Cobrado</span>
+            <span className="text-[17px] font-extrabold tabular-nums">{formatMoney(f.collected)}</span>
+          </span>
+          <span className="flex flex-col items-end">
+            <span className="text-[13px] font-semibold text-muted">Facturado</span>
+            <span className="text-[17px] font-extrabold tabular-nums">{formatMoney(f.billed)}</span>
+          </span>
+        </div>
+      </div>
 
       <Columns>
       <div>

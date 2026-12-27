@@ -103,9 +103,13 @@ export const seccion = (page: Page, title: string | RegExp) =>
     .filter({ has: page.getByRole("heading", { name: title, exact: typeof title === "string" }) })
     .filter({ visible: true });
 
-/** Navega con la barra inferior (navegación de cliente: «sin recargar»). */
-export const ir = (page: Page, label: "Hoy" | "Estudios" | "Proyectos" | "Contenido" | "Gym") =>
-  page.getByRole("navigation", { name: "Navegación principal" }).filter({ visible: true }).getByRole("link", { name: label }).click();
+/** Navega con la barra inferior (navegación de cliente: «sin recargar»). En el móvil, los módulos cuelgan de «Áreas». */
+export async function ir(page: Page, label: "Hoy" | "Estudios" | "Proyectos" | "Contenido" | "Gym") {
+  const nav = page.getByRole("navigation", { name: "Navegación principal" }).filter({ visible: true });
+  if (label === "Hoy") return nav.getByRole("link", { name: label, exact: true }).click();
+  await nav.getByRole("link", { name: "Áreas", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: new RegExp(`^${label}`) }).click();
+}
 
 /** Elige un tema en la asignatura y devuelve su panel. */
 export async function abrirTema(page: Page, title: string) {

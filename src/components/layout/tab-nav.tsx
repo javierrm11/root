@@ -32,37 +32,30 @@ function withPathname(View: (props: ViewProps) => ReactNode) {
   };
 }
 
-/** Barra inferior estilo app (solo móvil): 5 módulos con icono y etiqueta. */
-export const BottomNav = withPathname(function BottomNavView({ items, pathname }) {
-  return (
-    <nav
-      aria-label="Navegación principal"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/90 pb-[var(--nav-inset)] backdrop-blur-xl md:hidden"
+/**
+ * Barra inferior estilo app (solo móvil): Hoy, Semana, la captura rápida en medio (`footer`) y Áreas.
+ * La última entrada (Áreas) queda marcada en cualquier pantalla que no sea de las otras dos.
+ */
+export const BottomNav = withPathname(function BottomNavView({ items, footer, pathname }) {
+  const others = items.slice(0, -1);
+  const last = items.at(-1);
+  const link = (item: NavItem, active: boolean) => (
+    <Link
+      key={item.href}
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={cn("flex min-h-13 flex-col items-center justify-center gap-0.5 text-xs", active ? "font-extrabold text-acc" : "font-semibold text-muted")}
     >
-      <div className="mx-auto grid h-14 max-w-[480px] grid-cols-5 px-1.5">
-        {items.map((item) => {
-          const active = isActive(pathname, item);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={cn("flex flex-col items-center justify-center gap-0.5 text-[11px]", active ? "font-extrabold text-acc" : "font-semibold text-muted")}
-            >
-              {item.icon && (
-                <span
-                  className={cn(
-                    "grid h-[30px] w-[52px] place-items-center rounded-full transition-colors",
-                    active && "bg-[color-mix(in_srgb,var(--accent)_15%,transparent)]",
-                  )}
-                >
-                  <Icon name={item.icon} size={22} />
-                </span>
-              )}
-              {item.label}
-            </Link>
-          );
-        })}
+      {item.icon && <Icon name={item.icon} size={22} />}
+      {item.label}
+    </Link>
+  );
+  return (
+    <nav aria-label="Navegación principal" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[var(--nav-inset)] md:hidden">
+      <div className="mx-auto grid h-15 max-w-[480px] grid-cols-[1fr_1fr_80px_1fr] items-center px-3">
+        {others.map((item) => link(item, isActive(pathname, item)))}
+        <div className="flex justify-center">{footer}</div>
+        {last && link(last, pathname !== null && !others.some((item) => isActive(pathname, item)))}
       </div>
     </nav>
   );
@@ -109,10 +102,10 @@ export const SideNav = withPathname(function SideNavView({ items, secondary = []
   );
 });
 
-/** Pestañas superiores de un módulo: control segmentado (la activa en blanco sobre gris). */
+/** Pestañas superiores de un módulo: control segmentado en pastilla (la activa destacada). */
 export const TopNav = withPathname(function TopNavView({ items, label, pathname }) {
   return (
-    <nav aria-label={label} className="mb-3.5 flex gap-1 overflow-x-auto rounded-2xl bg-surface-2 p-1 [scrollbar-width:none] md:max-w-2xl">
+    <nav aria-label={label} className="mb-3.5 flex gap-1 overflow-x-auto rounded-full bg-surface-2 p-1 [scrollbar-width:none] md:max-w-2xl">
       {items.map((item) => {
         const active = isActive(pathname, item);
         return (
@@ -121,7 +114,7 @@ export const TopNav = withPathname(function TopNavView({ items, label, pathname 
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex h-10 shrink-0 grow items-center justify-center rounded-xl px-2.5 text-[13px] whitespace-nowrap transition-colors",
+              "flex h-10 shrink-0 grow items-center justify-center rounded-full px-3 text-[13px] whitespace-nowrap transition-colors",
               active ? "bg-surface font-extrabold text-fg shadow-[var(--shadow)]" : "font-semibold text-muted hover:text-fg",
             )}
           >

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { FormSheet } from "@/components/ui/form-sheet";
-import { Columns, EmptyState, LinkPills, RowList, Section, Skeleton } from "@/components/ui/primitives";
+import { Columns, EmptyState, LinkPills, Section, Skeleton } from "@/components/ui/primitives";
 import { screenCache } from "@/lib/cache";
 import { JOB_SOURCES, JOB_STATUS, keysOf } from "@/lib/constants";
 import { addOffer } from "@/features/empleo/actions";
@@ -122,13 +122,13 @@ async function OffersView({ estado, fuente, edad, orden }: { estado?: string; fu
         />
 
         {screen.offers.length ? (
-          <Section>
-            <RowList>
-              {screen.offers.map((offer) => (
-                <OfferRow key={offer.id} offer={offer} />
-              ))}
-            </RowList>
-          </Section>
+          <div className="flex flex-col gap-2.5">
+            {screen.offers.map((offer) => (
+              <div key={offer.id} className="rounded-[20px] bg-surface px-4 py-1.5 shadow-[var(--shadow)]">
+                <OfferRow offer={offer} />
+              </div>
+            ))}
+          </div>
         ) : (
           <EmptyState icon="work" title="Sin ofertas">
             {unfiltered

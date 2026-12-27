@@ -1,12 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { Icon } from "./icon";
 
 /**
- * Cabecera de acento a todo el ancho de las fichas (asignatura, tipo de ejercicio): volver, título,
- * una cifra grande y los botones. Va la primera de la página: sube hasta arriba del marco, y la
- * sombra pinta el color hasta los lados (clip-path la recorta arriba y abajo). Lo que vaya debajo
- * (las pestañas) monta sobre ella con `-mt-3.5` y mide como mucho 828 px, salvo con `fullWidth`.
+ * Cabecera de las fichas (asignatura, tipo de ejercicio): volver, título, una cifra destacada y los
+ * botones, sobre el fondo de la página. Lo que vaya debajo (las pestañas) puede montar sobre ella con
+ * `-mt-3.5` y mide como mucho 828 px, salvo con `fullWidth`.
  */
 export function AccentHeader({
   back,
@@ -30,26 +30,25 @@ export function AccentHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="-mt-[calc(env(safe-area-inset-top)+20px)] bg-accent pt-[calc(env(safe-area-inset-top)+24px)] pb-7 text-ink shadow-[0_0_0_100vmax_var(--accent)] [clip-path:inset(0_-100vmax)] md:-mt-[calc(env(safe-area-inset-top)+32px)]">
-      <div className={cn("mx-auto flex flex-col gap-4", !fullWidth && "max-w-[828px]")}>
-        <Link href={back.href} className="inline-flex min-h-8 items-center self-start text-sm font-bold">
-          ‹ {back.label}
-        </Link>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className={cn("min-w-0", wide && "flex-[1_1_320px]")}>
-            {eyebrow && <p className="mb-1 text-[13px] font-bold">{eyebrow}</p>}
-            <h1 className="text-[32px] leading-tight font-extrabold tracking-[-0.02em]">{title}</h1>
-            {subtitle && <p className="mt-1.5 text-sm leading-normal font-semibold">{subtitle}</p>}
-          </div>
-          {stat && (
-            <div className="text-right">
-              <span className="block text-[44px] leading-none font-extrabold">{stat.value}</span>
-              <span className="text-[13px] font-bold">{stat.label}</span>
-            </div>
-          )}
+    <header className={cn("flex flex-col gap-3 pb-7", !fullWidth && "mx-auto w-full max-w-[828px]")}>
+      <Link href={back.href} className="-ml-1 inline-flex min-h-11 items-center gap-0.5 self-start text-[15px] font-bold text-acc">
+        <Icon name="chevron-left" size={22} />
+        {back.label}
+      </Link>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className={cn("min-w-0 flex-1", wide && "flex-[1_1_320px]")}>
+          {eyebrow && <p className="mb-1 text-[13px] font-semibold text-muted">{eyebrow}</p>}
+          <h1 className="text-[30px] leading-[1.1] font-extrabold tracking-[-0.03em] text-balance">{title}</h1>
+          {subtitle && <p className="mt-1.5 text-sm leading-normal font-semibold text-muted">{subtitle}</p>}
         </div>
-        {children}
+        {stat && (
+          <div className="rounded-[20px] bg-surface px-4 py-3 text-right shadow-[var(--shadow)]">
+            <span className="block text-[34px] leading-none font-extrabold text-acc">{stat.value}</span>
+            <span className="text-[13px] font-semibold text-muted">{stat.label}</span>
+          </div>
+        )}
       </div>
+      {children}
     </header>
   );
 }

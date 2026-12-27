@@ -31,7 +31,7 @@ async function Review() {
 
   return (
     <>
-      <PageHeader title="Revisión" eyebrow={`Semana del ${formatShortDay(start)} al ${formatShortDay(end)}`} back={{ href: "/", label: "Hoy" }} />
+      <PageHeader title="Revisión" eyebrow={`Semana del ${formatShortDay(start)} al ${formatShortDay(end)}`} back={{ href: "/areas", label: "Áreas" }} />
       <Section title="La semana en números">
         <RowList>
           {numbers.map((n) => (

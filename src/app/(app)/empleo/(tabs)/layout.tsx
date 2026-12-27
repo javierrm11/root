@@ -12,7 +12,7 @@ export default function EmpleoLayout({ children }: { children: React.ReactNode }
   return (
     <>
       <TopNav items={TABS} label="Secciones de empleo" />
-      <PageHeader title="Empleo" back={{ href: "/", label: "Hoy" }} />
+      <PageHeader title="Empleo" back={{ href: "/areas", label: "Áreas" }} />
       {children}
     </>
   );

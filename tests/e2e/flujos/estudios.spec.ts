@@ -67,12 +67,12 @@ test("la tarea de hoy sale en Hoy, se marca y queda hecha en el plan (CA-12)", a
   await expect(today).toContainText("0/1");
 
   await ir(page, "Hoy");
-  await expect(brote(page)).toContainText(`Hoy toca ${title}`);
-  const plan = seccion(page, "Tu plan de hoy");
-  await expect(plan.getByRole("link", { name: "0 de 1" })).toBeVisible();
-  await plan.getByRole("button", { name: new RegExp(title) }).click();
-  await expect(plan.getByRole("link", { name: "1 de 1" })).toBeVisible();
-  await expect(brote(page)).toContainText("¡Plan de hoy completado!");
+  await expect(brote(page)).toContainText("Te queda 1 cosa");
+  const day = seccion(page, "Tu día");
+  await expect(day.getByRole("link", { name: "Plan: 0 de 1" })).toBeVisible();
+  await day.getByRole("button", { name: new RegExp(title) }).click();
+  await expect(day.getByRole("link", { name: "Plan: 1 de 1" })).toBeVisible();
+  await expect(brote(page)).toContainText("¡Todo hecho!");
 
   await ir(page, "Estudios");
   await page.getByRole("link", { name: "Plan", exact: true }).click();

@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /* ══════════════════════════════════════════════════════════════════
-   root · sistema de diseño (estilo «Widgets suaves»)
-   Fondo gris claro con tarjetas blancas redondeadas (widgets de iPhone), o al revés en oscuro.
+   root · sistema de diseño «Tallo»
+   Fondo verde muy claro con tarjetas blancas de borde fino (sin sombras), o al revés en oscuro.
    Los colores son tokens por paleta y modo, en <html data-palette data-mode>.
    ══════════════════════════════════════════════════════════════════ */
 
@@ -27,9 +27,21 @@
 /* ─── Paletas ─────────────────────────────────────────────────────
    bg/surface/surface2/line: fondos · text/muted: texto · accent/ink: botón
    principal y su texto · acc: acento usable como texto · study/work/content/gym:
-   colores de categoría. --shadow: sombra suave de las tarjetas (solo en claro).
+   colores de categoría. --shadow: borde fino de las tarjetas.
    Todo pasa contraste AA. */
 :root,
+[data-palette="tallo"][data-mode="light"] {
+  color-scheme: light;
+  --bg: #f3f6f2; --surface: #ffffff; --surface2: #e7eee6; --line: #d8e1d6;
+  --text: #14201a; --muted: #52605a; --accent: #1f6b45; --ink: #ffffff; --acc: #1f6b45;
+  --study: #2f55c4; --work: #8f4e08; --content: #a81f60; --gym: #6b3fb8;
+}
+[data-palette="tallo"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #0f1612; --surface: #18211b; --surface2: #222d25; --line: #2e3b32;
+  --text: #ecf3ee; --muted: #a6b6ab; --accent: #7fd3a2; --ink: #082418; --acc: #7fd3a2;
+  --study: #9ab4ff; --work: #efb264; --content: #ff97c2; --gym: #c6a9ff;
+}
 [data-palette="azul"][data-mode="light"] {
   color-scheme: light;
   --bg: #f2f3f6; --surface: #ffffff; --surface2: #eceef3; --line: #e2e5ec;
@@ -42,8 +54,8 @@
   --text: #f2f4f8; --muted: #a6acb8; --accent: #93a6ff; --ink: #0f1430; --acc: #93a6ff;
   --study: #93b2ff; --work: #f3b867; --content: #ff92bc; --gym: #5ed6aa;
 }
-:root, [data-mode="light"] { --shadow: 0 1px 2px rgb(20 24 36 / 0.05), 0 6px 20px rgb(20 24 36 / 0.06); }
-[data-mode="dark"] { --shadow: none; }
+/* Las tarjetas se separan del fondo con un borde fino (spec 020), en claro y en oscuro. */
+:root, [data-mode] { --shadow: 0 0 0 1px var(--line); }
 [data-palette="grafito"][data-mode="dark"] {
   color-scheme: dark;
   --bg: #1f2024; --surface: #28292e; --surface2: #323439; --line: #3b3e45;
@@ -161,7 +173,7 @@
 
   .chip {
     display: inline-flex; align-items: center; gap: 0.3rem; flex-shrink: 0;
-    height: 1.625rem; padding: 0 0.625rem; border-radius: 9px;
+    height: 1.625rem; padding: 0 0.625rem; border-radius: 9999px;
     font-size: 12px; font-weight: 600; white-space: nowrap;
     color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent);
   }
@@ -244,8 +256,6 @@
     margin: auto auto 0; width: 100%; max-width: 480px; max-height: 92dvh;
     border: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain;
     background: var(--surface); color: var(--text); border-radius: 26px 26px 0 0;
-    /* El + flotante va en un contenedor pointer-events-none y el sheet lo heredaría: no respondería al tocar. */
-    pointer-events: auto;
   }
   dialog.sheet::backdrop { background: rgb(0 0 0 / 0.5); }
   dialog.sheet[open] { animation: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }

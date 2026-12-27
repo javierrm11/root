@@ -7,7 +7,7 @@ export type TabItem = { id: string; label: ReactNode; panel: ReactNode };
 
 const LIST = {
   /** Control segmentado (las secciones de una pantalla). */
-  segmented: "gap-1 rounded-[18px] bg-surface p-[5px]",
+  segmented: "gap-1 rounded-full bg-surface p-[5px] shadow-[var(--shadow)]",
   /** Pastillas para elegir un elemento de una lista (los temas). */
   chips: "gap-2 pt-0.5",
   /** Pestañas subrayadas (apartados dentro de una tarjeta). */
@@ -15,7 +15,7 @@ const LIST = {
 };
 
 const TAB = {
-  segmented: (on: boolean) => cn("flex-[1_0_auto] rounded-[14px] px-4 text-sm font-extrabold", on ? "tinted tone-acc" : "text-muted"),
+  segmented: (on: boolean) => cn("flex-[1_0_auto] rounded-full px-4 text-sm font-extrabold", on ? "tinted tone-acc" : "text-muted"),
   chips: (on: boolean) => cn("max-w-[220px] shrink-0 truncate rounded-full border-[1.5px] px-[18px] text-sm font-bold", on ? "border-fg bg-fg text-bg" : "border-line bg-surface text-fg"),
   underline: (on: boolean) => cn("-mb-px shrink-0 border-b-[3px] text-[13px] font-extrabold md:text-sm", on ? "border-accent text-fg" : "border-transparent text-muted"),
 };

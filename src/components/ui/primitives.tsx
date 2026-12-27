@@ -13,7 +13,7 @@ export function Dot({ tone = "mut" }: { tone?: Tone }) {
   return <span className={cn("dot", `tone-${tone}`)} aria-hidden />;
 }
 
-/** Sección: tarjeta blanca redondeada con sombra suave (estilo «Widgets suaves»). */
+/** Sección: tarjeta redondeada con borde fino (estilo «Tallo»). */
 export function Section({
   title,
   aside,
@@ -26,7 +26,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className={cn("mt-3.5 rounded-[22px] bg-surface p-4 shadow-[var(--shadow)] first:mt-0", className)}>
+    <section className={cn("mt-3.5 rounded-[20px] bg-surface p-4 shadow-[var(--shadow)] first:mt-0", className)}>
       {(title || aside) && (
         <div className="mb-2 flex min-h-8 items-center justify-between gap-3">
           {title && <h2 className="text-[17px] font-extrabold tracking-[-0.01em]">{title}</h2>}
@@ -61,7 +61,7 @@ export function Group({
           {aside}
         </div>
       )}
-      <div className="overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow)]">{children}</div>
+      <div className="overflow-hidden rounded-[20px] bg-surface shadow-[var(--shadow)]">{children}</div>
     </section>
   );
 }
@@ -219,7 +219,7 @@ export function LinkPills({
   label?: string;
 }) {
   return (
-    <nav aria-label={label} className="-mx-5 mb-4 flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none]">
+    <nav aria-label={label} className="-mx-5 mb-4 flex gap-1.5 overflow-x-auto px-5 py-px [scrollbar-width:none]">
       {items.map((item) => (
         <Link
           key={item.href}

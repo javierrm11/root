@@ -90,7 +90,7 @@ export function WorkoutLive({ workoutId, exercises }: { workoutId: string; exerc
                   value={s.weight}
                   onChange={(e) => update(set, { weight: e.target.value })}
                   onBlur={() => persist(set.id, s)}
-                  className={cn("h-9 w-full rounded-lg bg-surface-2 px-2 text-center font-mono text-base outline-none focus:ring-2 focus:ring-acc", s.done && "text-muted")}
+                  className={cn("h-9 w-full rounded-xl bg-surface-2 px-2 text-center font-mono text-base outline-none focus:ring-2 focus:ring-acc", s.done && "text-muted")}
                 />
                 <input
                   aria-label={`Repeticiones, serie ${set.set_no}`}
@@ -98,7 +98,7 @@ export function WorkoutLive({ workoutId, exercises }: { workoutId: string; exerc
                   value={s.reps}
                   onChange={(e) => update(set, { reps: e.target.value })}
                   onBlur={() => persist(set.id, s)}
-                  className={cn("h-9 w-full rounded-lg bg-surface-2 px-2 text-center font-mono text-base outline-none focus:ring-2 focus:ring-acc", s.done && "text-muted")}
+                  className={cn("h-9 w-full rounded-xl bg-surface-2 px-2 text-center font-mono text-base outline-none focus:ring-2 focus:ring-acc", s.done && "text-muted")}
                 />
                 <button
                   type="button"
@@ -106,7 +106,7 @@ export function WorkoutLive({ workoutId, exercises }: { workoutId: string; exerc
                   aria-pressed={s.done}
                   onClick={() => update(set, { done: !s.done }, true)}
                   className={cn(
-                    "grid size-9 place-items-center rounded-[10px] border-[1.5px]",
+                    "grid size-9 place-items-center rounded-full border-[2px]",
                     s.done ? "border-accent bg-accent text-ink" : "border-line text-transparent",
                   )}
                 >

@@ -4,9 +4,16 @@ import type { IconName } from "@/components/ui/icon";
 export type NavItem = { href: string; label: string; icon?: IconName; exact?: boolean };
 export type MenuItem = NavItem & { icon: IconName; short: string; hint: string; tone: Tone };
 
-/** Los 5 módulos: barra inferior en el móvil y menú lateral en tablet y ordenador. */
+const HOY: NavItem = { href: "/", label: "Hoy", icon: "home", exact: true };
+const SEMANA: NavItem = { href: "/calendario", label: "Semana", icon: "calendar" };
+
+/** Barra inferior del móvil: Hoy · Semana · (captura) · Áreas. */
+export const BAR: NavItem[] = [HOY, SEMANA, { href: "/areas", label: "Áreas", icon: "grid" }];
+
+/** Menú lateral (tablet y ordenador): Hoy, Semana y los módulos, sin pasar por Áreas. */
 export const MODULES: NavItem[] = [
-  { href: "/", label: "Hoy", icon: "home", exact: true },
+  HOY,
+  SEMANA,
   { href: "/estudios", label: "Estudios", icon: "book" },
   { href: "/proyectos", label: "Proyectos", icon: "work" },
   { href: "/contenido", label: "Contenido", icon: "video" },

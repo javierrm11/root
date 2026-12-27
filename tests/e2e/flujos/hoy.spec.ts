@@ -46,12 +46,12 @@ test("un hábito nuevo se marca en Hoy y suma racha (CA-7)", async ({ page }) =>
   await expect(page.getByText(name)).toBeVisible();
 
   await ir(page, "Hoy");
-  const habits = seccion(page, "Hábitos");
+  const habits = seccion(page, "Tu día");
   const check = habits.getByRole("button", { name });
   const streak = habits.getByRole("link", { name: /Racha/ });
   const expectDone = async (done: boolean) => {
     await expect(check).toHaveAttribute("aria-pressed", String(done));
-    await expect(habits.getByRole("link", { name: `${done ? 1 : 0} de 1` })).toBeVisible();
+    await expect(habits.getByRole("link", { name: `Hábitos: ${done ? 1 : 0} de 1` })).toBeVisible();
     await expect(streak).toContainText(done ? "1 día" : "0 días");
   };
 
@@ -66,7 +66,7 @@ test("un hábito nuevo se marca en Hoy y suma racha (CA-7)", async ({ page }) =>
 
 test("un bloque de agenda se crea, se marca y se quita (CA-8)", async ({ page, hoy }) => {
   const title = unique("Pierna");
-  const agenda = seccion(page, "Agenda");
+  const agenda = seccion(page, "Tu día");
   await agenda.getByRole("button", { name: "Añadir" }).click();
   const dialog = sheet(page, "Nuevo bloque");
   await expect(dialog.getByLabel("Día")).toHaveValue(hoy);
@@ -77,15 +77,17 @@ test("un bloque de agenda se crea, se marca y se quita (CA-8)", async ({ page, h
   await dialog.getByRole("button", { name: "Guardar" }).click();
 
   const block = agenda.getByRole("button", { name: new RegExp(title) });
-  await expect(block).toContainText("Gym");
-  await expect(agenda.getByText("09:00")).toBeVisible();
+  // Si es la hora del bloque, en vez de la hora pone «Ahora».
+  const row = agenda.getByRole("listitem").filter({ hasText: title });
+  await expect(row).toContainText("Gym");
+  await expect(row).toContainText(/09:00|Ahora/);
   await block.click();
   await expect(block).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await expect(block).toHaveAttribute("aria-pressed", "true");
 
   await agenda.getByRole("button", { name: "Quitar bloque" }).click();
-  await expect(agenda.getByText(/Nada con hora para hoy/)).toBeVisible();
+  await expect(agenda.getByText(/Nada para hoy/)).toBeVisible();
   await page.reload();
-  await expect(agenda.getByText(/Nada con hora para hoy/)).toBeVisible();
+  await expect(agenda.getByText(/Nada para hoy/)).toBeVisible();
 });

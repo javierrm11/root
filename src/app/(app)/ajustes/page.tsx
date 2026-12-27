@@ -22,7 +22,7 @@ export const metadata = { title: "Ajustes" };
 export default function AjustesPage() {
   return (
     <>
-      <PageHeader title="Ajustes" back={{ href: "/", label: "Hoy" }} />
+      <PageHeader title="Ajustes" back={{ href: "/areas", label: "Áreas" }} />
       <ThemePicker />
       <Suspense fallback={<Skeleton lines={6} />}>
         <Preferences />

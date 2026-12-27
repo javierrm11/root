@@ -22,7 +22,7 @@ test("de la idea al vídeo listo para grabar (CA-25, CA-26)", async ({ page, hoy
   await expect(page.getByRole("button", { name: "Pasar a grabar" })).toBeVisible();
   const videoUrl = page.url();
 
-  await page.getByRole("link", { name: "Contenido", exact: true }).filter({ visible: true }).first().click();
+  await ir(page, "Contenido");
   await page.getByRole("link", { name: "Ideas", exact: true }).click();
   await expect(page.getByRole("link", { name: "En el pipeline" })).toBeVisible();
 
@@ -46,7 +46,7 @@ test("de la idea al vídeo listo para grabar (CA-25, CA-26)", async ({ page, hoy
   await expect(row).toContainText(`Grabar ${formatShortDay(hoy)}`);
 
   await ir(page, "Hoy");
-  const today = seccion(page, "Contenido");
+  const today = seccion(page, "Tu día");
   await expect(today).toContainText(`Grabar · ${title}`);
   await expect(today).toContainText("Hoy · Tutorial");
 });

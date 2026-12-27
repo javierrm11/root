@@ -8,10 +8,10 @@ const VARIANTS = {
   ghost: "h-11 px-4 text-[15px] bg-surface-2 text-fg",
   outline: "h-11 px-4 text-[15px] border border-line text-fg",
   small: "h-9 px-3.5 text-sm bg-surface-2 text-fg",
-  /** Sobre un fondo de acento. */
-  inverse: "h-11 px-[18px] text-sm border-[1.5px] border-ink text-ink",
-  /** El botón principal sobre un fondo de acento. */
-  inverseFill: "h-11 px-[18px] text-sm font-extrabold bg-ink text-accent",
+  /** El secundario de la cabecera de una ficha. */
+  inverse: "h-11 px-[18px] text-sm bg-surface text-fg shadow-[var(--shadow)]",
+  /** El principal de la cabecera de una ficha. */
+  inverseFill: "h-11 px-[18px] text-sm font-extrabold bg-accent text-ink",
   /** Pastilla teñida, al final de una fila. */
   pill: "h-11 px-[18px] text-[13px] font-extrabold rounded-full! tinted tone-acc",
   link: "min-h-8 text-[13px] text-acc",
@@ -26,7 +26,7 @@ type StyleProps = { variant?: ButtonVariant; wide?: boolean; icon?: IconName };
 
 export function buttonClass({ variant = "primary", wide }: StyleProps = {}) {
   return cn(
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl font-bold transition-opacity active:opacity-70 disabled:opacity-50",
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-bold transition-opacity active:opacity-70 disabled:opacity-50",
     VARIANTS[variant],
     wide && "w-full",
   );

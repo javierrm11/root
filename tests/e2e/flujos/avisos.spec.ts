@@ -1,5 +1,5 @@
 // Avisos: la campana, marcar como leídos y cancelar uno programado (CA-36).
-import { expect, test } from "../support/fixtures";
+import { expect, test, ir } from "../support/fixtures";
 import { unique } from "../support/seed";
 
 test("la campana cuenta lo no leído y se puede cancelar lo programado (CA-36)", async ({ page, sembrar }) => {
@@ -17,7 +17,7 @@ test("la campana cuenta lo no leído y se puede cancelar lo programado (CA-36)",
 
   await page.getByRole("button", { name: "Marcar como leídos" }).click();
   await expect(page.getByRole("heading", { name: "Todo leído" })).toBeVisible();
-  await page.getByRole("main").getByRole("link", { name: "Hoy", exact: true }).filter({ visible: true }).first().click();
+  await ir(page, "Hoy");
   await expect(page.getByRole("link", { name: "Avisos", exact: true }).filter({ visible: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Avisos", exact: true }).filter({ visible: true }).click();

@@ -3,19 +3,21 @@ import { screenCache } from "@/lib/cache";
 import { Suspense, type ReactNode } from "react";
 import { MenuSheet } from "@/components/layout/menu-sheet";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { ActionButton } from "@/components/ui/action-button";
 import { Brote, type BroteMood } from "@/components/ui/brote";
 import { Icon } from "@/components/ui/icon";
-import { Chip, EmptyState, Group, GroupRows, IconBadge, Row, Skeleton } from "@/components/ui/primitives";
+import { Chip, Group, GroupRows, IconBadge, Row, Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
-import { EXAM_KINDS, INVOICE_STATUS } from "@/lib/constants";
-import { capitalize, formatDay, formatLongDay } from "@/lib/dates";
+import { AGENDA_CATEGORIES, EXAM_KINDS, INVOICE_STATUS, STUDY_TASK_KINDS, VIDEO_FORMATS } from "@/lib/constants";
+import { capitalize, formatDay, formatLongDay, formatTime } from "@/lib/dates";
 import { formatMoney, plural } from "@/lib/format";
+import { deleteRow, setFlag } from "@/features/common/actions";
 import { toggleHabit } from "@/features/hoy/actions";
-import { AddAgendaSheet, AgendaRows, WeekStrip } from "@/features/hoy/components";
+import { AddAgendaSheet, WeekStrip } from "@/features/hoy/components";
 import { getToday } from "@/features/hoy/queries";
+import { orderThread, videoTaskDone } from "@/features/hoy/thread";
+import { ThreadList, type ThreadItem } from "@/features/hoy/thread-list";
 import { TaskRow } from "@/features/contenido/components/task-row";
-import { StudyTaskRow } from "@/features/estudios/components/plan";
+import { toggleStudyTask } from "@/features/estudios/actions";
 import { GoalProgress } from "@/features/objetivos/components";
 import { TimerCard } from "@/features/estudios/components/time";
 import { formatDuration } from "@/features/estudios/time";
@@ -38,17 +40,104 @@ function GroupLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+/** Todo lo del día, de cualquier área, como elementos del tallo. */
+function threadItems({ today, agenda, habits, content, gym, plan }: Awaited<ReturnType<typeof getToday>>): ThreadItem[] {
+  const planItems = plan.tasks.map(
+    (task): ThreadItem => ({
+      key: `plan-${task.id}`,
+      kind: "plan",
+      time: null,
+      done: task.done,
+      title: task.title,
+      subtitle: [STUDY_TASK_KINDS[task.kind].label, task.subjectName].filter(Boolean).join(" · "),
+      tone: "study",
+      icon: "book",
+      href: task.href,
+      toggle: toggleStudyTask.bind(null, task.id, !task.done),
+      cta: "Ir a estudiar",
+    }),
+  );
+  const agendaItems = agenda.map((item): ThreadItem => {
+    const end = formatTime(item.end_time) || null;
+    const category = AGENDA_CATEGORIES[item.category];
+    return {
+      key: `agenda-${item.id}`,
+      kind: "agenda",
+      time: formatTime(item.start_time) || null,
+      end,
+      done: item.done,
+      title: item.title,
+      subtitle: [end && `Hasta las ${end}`, category.label, item.notes].filter(Boolean).join(" · "),
+      tone: category.tone ?? "mut",
+      icon: "calendar",
+      toggle: setFlag.bind(null, "agenda_items", item.id, !item.done),
+      remove: deleteRow.bind(null, "agenda_items", item.id),
+    };
+  });
+  const videoItems = content.today.map(({ video, task }): ThreadItem => ({
+    key: `video-${video.id}-${task.key}`,
+    kind: "content",
+    time: task.key === "publish_date" ? formatTime(video.publish_time) || null : null,
+    done: videoTaskDone(task.key, video.stage),
+    title: `${task.label} · ${video.title}`,
+    subtitle: `Hoy · ${VIDEO_FORMATS[video.format].label}`,
+    tone: "content",
+    icon: "video",
+    href: `/contenido/video/${video.id}`,
+    cta: "Abrir el guion",
+  }));
+  const gymItems: ThreadItem[] = gym.active
+    ? [
+        {
+          key: `gym-${gym.active.id}`,
+          kind: "gym",
+          time: null,
+          done: false,
+          title: "Entreno en curso",
+          subtitle: "Gym · sigue donde lo dejaste",
+          tone: "gym",
+          icon: "gym",
+          href: `/gym/entreno/${gym.active.id}`,
+          cta: "Seguir entrenando",
+        },
+      ]
+    : gym.routines.map((routine) => ({
+        key: `gym-${routine.id}`,
+        kind: "gym",
+        time: null,
+        done: routine.lastDay === today,
+        title: routine.name,
+        subtitle: `Gym · ${plural(routine.items.length, "ejercicio")}`,
+        tone: "gym",
+        icon: "gym",
+        href: "/gym",
+        cta: "Ir al gym",
+      }));
+  const habitItems = habits.map(
+    (habit): ThreadItem => ({
+      key: `habit-${habit.id}`,
+      kind: "habit",
+      time: null,
+      done: habit.done,
+      title: habit.name,
+      subtitle: "Hábito",
+      tone: "acc",
+      icon: "flame",
+      toggle: toggleHabit.bind(null, habit.id, today, !habit.done),
+    }),
+  );
+  return [...planItems, ...videoItems, ...agendaItems, ...gymItems, ...habitItems];
+}
+
 async function Today() {
   "use cache: private";
   screenCache();
-  const [{ today, now, agenda, habits, streak, nextExam, priority, freelance, content, gym, goals, plan, unread, week }, study] = await Promise.all([
-    getToday(),
-    getTimeToday(),
-  ]);
+  const [data, study] = await Promise.all([getToday(), getTimeToday()]);
+  const { today, now, habits, streak, nextExam, priority, freelance, content, goals, plan, unread, week } = data;
+  const { items, currentKey } = orderThread(threadItems(data), now);
+  const pending = items.filter((i) => !i.done).length;
   const habitsDone = habits.filter((h) => h.done).length;
-  const pending = plan.tasks.filter((t) => !t.done);
-  const hour = Number(now.slice(0, 2));
-  const greeting = hour < 13 ? "¡Buenos días!" : hour < 21 ? "¡Buenas tardes!" : "¡Buenas noches!";
+  const planDone = plan.tasks.filter((t) => t.done).length;
 
   const examLine = nextExam && (
     <>
@@ -57,51 +146,22 @@ async function Today() {
     </>
   );
 
-  // Lo que dice Brote: lo siguiente que toca, o cómo vas.
+  // La cabecera: cuánto queda, o cómo vas.
   let mood: BroteMood = "feliz";
-  let kicker = "Hoy";
-  let headline: ReactNode = "Día tranquilo";
-  let sub: ReactNode = "Aprovecha para adelantar algo o descansar.";
-  if (pending.length) {
-    const more = pending.length - 1;
-    kicker = "Hoy toca";
-    headline = pending[0].title;
-    sub = (
-      <>
-        {more > 0 && `y ${more} ${more === 1 ? "tarea más" : "tareas más"}. `}
-        {examLine}
-      </>
-    );
-  } else if (plan.tasks.length) {
+  let headline = "Día tranquilo";
+  let sub: ReactNode = examLine || "Aprovecha para adelantar algo o descansar.";
+  if (pending) {
+    headline = pending === 1 ? "Te queda 1 cosa" : `Te quedan ${pending} cosas`;
+    sub = examLine;
+  } else if (items.length) {
     mood = "celebra";
-    headline = "¡Plan de hoy completado!";
+    headline = "¡Todo hecho!";
     sub = streak > 0 ? `Llevas ${streak} ${streak === 1 ? "día" : "días"} de racha.` : examLine;
-  } else if (plan.overdue) {
+  } else if (plan.overdue || nextExam) {
     mood = "piensa";
-    kicker = "Ojo";
-    headline = `${plan.overdue} ${plan.overdue === 1 ? "tarea atrasada" : "tareas atrasadas"}`;
-    sub = (
-      <Link href="/estudios/plan" className="font-extrabold text-acc underline">
-        Reorganízalas en Plan
-      </Link>
-    );
-  } else if (nextExam) {
-    mood = "piensa";
-    kicker = "Examen";
-    headline = `${nextExam.days === 1 ? "Queda" : "Quedan"} ${plural(nextExam.days, "día")}`;
-    sub = (
-      <>
-        para {nextExam.subjectName} · {EXAM_KINDS[nextExam.kind].label}.{" "}
-        <Link href="/estudios/plan" className="font-extrabold text-acc underline">
-          Pide el plan a Claude
-        </Link>
-        .
-      </>
-    );
   }
 
-  const contentNext = content.today.length > 0 || content.tomorrow.length > 0;
-  const gymToday = gym.active || gym.routines.length > 0;
+  const footerLink = "flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-acc";
 
   return (
     <>
@@ -112,10 +172,7 @@ async function Today() {
         <span className="hidden md:block">
           <Brote size={48} mood={mood} />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-muted">{capitalize(formatLongDay(today))}</p>
-          <h1 className="text-[22px] leading-tight font-extrabold tracking-[-0.02em]">{greeting}</h1>
-        </div>
+        <p className="min-w-0 flex-1 text-[13px] font-semibold text-muted">{capitalize(formatLongDay(today))}</p>
         <ThemeToggle />
         <Link href="/avisos" aria-label={unread ? `Avisos, ${unread} sin leer` : "Avisos"} className="relative grid size-11 shrink-0 place-items-center rounded-2xl bg-surface shadow-[var(--shadow)]">
           <Icon name="bell" size={20} />
@@ -127,21 +184,70 @@ async function Today() {
         </Link>
       </header>
 
-      <div className="mt-6 lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start lg:gap-9">
-        <div>
-          <div data-brote className="px-1">
-            <p className="text-sm font-bold text-acc">{kicker}</p>{" "}
-            <h2 className="mt-1 text-4xl leading-[1.08] font-extrabold tracking-[-0.035em] md:text-5xl lg:text-[52px]">{headline}</h2>
-            {sub && <p className="mt-2.5 text-base leading-snug font-medium text-muted md:text-lg">{sub}</p>}
-          </div>
+      <div data-brote className="mt-4">
+        <h1 className="text-[32px] leading-[1.1] font-extrabold tracking-[-0.03em] text-balance md:text-5xl">{headline}</h1>
+        {sub && <p className="mt-1.5 text-[15px] leading-snug font-medium text-muted">{sub}</p>}
+      </div>
 
-          <WeekStrip week={week} today={today} className="mt-6 lg:hidden" />
+      <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start lg:gap-9">
+        <div>
+          <WeekStrip week={week} today={today} className="lg:hidden" />
 
           {study.timer && (
-            <div className="mt-7 [&>div]:mb-0">
+            <div className="mt-5 [&>div]:mb-0">
               <TimerCard timer={study.timer} />
             </div>
           )}
+
+          <section className="mt-5 lg:mt-0">
+            <div className="mb-2 flex min-h-8 items-center justify-between gap-3">
+              <h2 className="text-[17px] font-extrabold tracking-[-0.01em]">Tu día</h2>
+              <AddAgendaSheet today={today} />
+            </div>
+            {items.length ? (
+              <ThreadList items={items} currentKey={currentKey} />
+            ) : (
+              <p className="rounded-[20px] bg-surface p-4 text-sm text-muted shadow-[var(--shadow)]">Nada para hoy. Añade un bloque o pide a Claude tu plan de exámenes.</p>
+            )}
+            <div className="mt-2 flex flex-wrap gap-x-5">
+              <Link href="/estudios/plan" className={footerLink}>
+                {plan.tasks.length ? `Plan: ${planDone} de ${plan.tasks.length}` : "Pedir el plan a Claude"}
+              </Link>
+              <Link href="/habitos" className={footerLink}>
+                {habits.length ? `Hábitos: ${habitsDone} de ${habits.length}` : "Crear hábitos"}
+              </Link>
+              {habits.length > 0 && (
+                <Link href="/habitos" className={footerLink}>
+                  <Icon name="flame" size={15} />
+                  Racha: {streak} {streak === 1 ? "día" : "días"}
+                </Link>
+              )}
+              {plan.overdue > 0 && (
+                <Link href="/estudios/plan" className={footerLink}>
+                  <Icon name="repeat" size={15} />
+                  {plan.overdue} {plan.overdue === 1 ? "tarea atrasada" : "tareas atrasadas"}: reorganizar
+                </Link>
+              )}
+            </div>
+          </section>
+        </div>
+
+        <div>
+          <WeekStrip week={week} today={today} card className="hidden lg:grid" />
+
+          {nextExam && (
+            <Link href="/estudios/examenes" className="mt-7 flex items-center gap-3 rounded-[20px] bg-surface p-4 shadow-[var(--shadow)] active:opacity-70">
+              <IconBadge icon="book" tone="study" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-bold text-muted">Próximo examen · dominio {nextExam.pct} %</span>
+                <span className="block text-base leading-snug font-extrabold">
+                  {nextExam.subjectName} · {EXAM_KINDS[nextExam.kind].label}
+                </span>
+              </span>
+              <span className={cn("shrink-0 text-base font-extrabold", nextExam.days <= 7 && "text-acc")}>{plural(nextExam.days, "día")}</span>
+            </Link>
+          )}
+
           {study.seconds > 0 && (
             <Group>
               <GroupRows>
@@ -149,30 +255,6 @@ async function Today() {
               </GroupRows>
             </Group>
           )}
-
-          <Group title="Tu plan de hoy" aside={<GroupLink href="/estudios/plan">{plan.tasks.length ? `${plan.tasks.length - pending.length} de ${plan.tasks.length}` : "Plan"}</GroupLink>}>
-            {plan.tasks.length ? (
-              <GroupRows>
-                {plan.tasks.map((task) => (
-                  <StudyTaskRow key={task.id} task={task} round />
-                ))}
-                {plan.overdue > 0 && (
-                  <Link href="/estudios/plan" className="flex min-h-12 items-center gap-2 text-[13px] font-bold text-acc">
-                    <Icon name="repeat" size={15} />
-                    {plan.overdue} {plan.overdue === 1 ? "tarea atrasada" : "tareas atrasadas"}: reorganizar
-                  </Link>
-                )}
-              </GroupRows>
-            ) : (
-              <p className="px-4 py-4 text-sm text-muted">
-                No hay tareas del plan para hoy.{" "}
-                <Link href="/estudios/plan" className="font-bold text-acc">
-                  Pide a Claude tu plan de exámenes
-                </Link>
-                .
-              </p>
-            )}
-          </Group>
 
           {!plan.tasks.length && priority.length > 0 && (
             <Group title="Toca estudiar">
@@ -191,85 +273,15 @@ async function Today() {
             </Group>
           )}
 
-          <Group title="Agenda" aside={<AddAgendaSheet today={today} />}>
-            {agenda.length ? (
+          {content.tomorrow.length > 0 && (
+            <Group title="Mañana" aside={<GroupLink href="/contenido">Ver</GroupLink>}>
               <GroupRows>
-                <AgendaRows items={agenda} now={now} />
-              </GroupRows>
-            ) : (
-              <p className="px-4 py-4 text-sm text-muted">Nada con hora para hoy. Añade bloques de estudio, grabación o gym.</p>
-            )}
-          </Group>
-
-          {gymToday && (
-            <Group title="Gym" aside={<GroupLink href="/gym">Ver</GroupLink>}>
-              <GroupRows>
-                <Row
-                  large
-                  href={gym.active ? `/gym/entreno/${gym.active.id}` : "/gym"}
-                  leading={<IconBadge icon="gym" tone="gym" />}
-                  title={gym.active ? "Entreno en curso" : gym.routines.map((r) => r.name).join(" y ")}
-                  subtitle={gym.active ? "Sigue donde lo dejaste" : plural(gym.routines.reduce((n, r) => n + r.items.length, 0), "ejercicio")}
-                />
-              </GroupRows>
-            </Group>
-          )}
-
-          {contentNext && (
-            <Group title="Contenido" aside={<GroupLink href="/contenido">Ver</GroupLink>}>
-              <GroupRows>
-                {content.today.map((item) => (
-                  <TaskRow key={`${item.video.id}-${item.task.key}`} item={item} prefix="Hoy" />
-                ))}
                 {content.tomorrow.map((item) => (
                   <TaskRow key={`${item.video.id}-${item.task.key}`} item={item} prefix="Mañana" />
                 ))}
               </GroupRows>
             </Group>
           )}
-        </div>
-
-        <div>
-          <WeekStrip week={week} today={today} card className="hidden lg:grid" />
-
-          <Group title="Hábitos" aside={<GroupLink href="/habitos">{habits.length ? `${habitsDone} de ${habits.length}` : "Crear"}</GroupLink>}>
-            {habits.length ? (
-              <>
-                <div className="grid grid-cols-4 gap-y-4 px-2 py-4">
-                  {habits.map((habit) => (
-                    <ActionButton
-                      key={habit.id}
-                      action={toggleHabit.bind(null, habit.id, today, !habit.done)}
-                      pressed={habit.done}
-                      className="flex flex-col items-center gap-2 px-1"
-                    >
-                      <span
-                        className={cn(
-                          "grid size-11 place-items-center rounded-full border-2",
-                          habit.done ? "border-accent bg-accent text-ink" : "border-line text-transparent",
-                        )}
-                      >
-                        <Icon name="check" size={20} />
-                      </span>
-                      <span className="line-clamp-2 text-center text-xs leading-tight font-bold">{habit.name}</span>
-                    </ActionButton>
-                  ))}
-                </div>
-                <Link href="/habitos" className="flex min-h-14 items-center gap-3 border-t border-line py-2 pr-3.5 pl-4">
-                  <IconBadge icon="flame" tone="work" className="size-9" />
-                  <span className="flex-1 text-[15px] font-bold">Racha</span>
-                  <span className="text-[15px] font-extrabold">{`${streak} ${streak === 1 ? "día" : "días"}`}</span>
-                  <Icon name="chevron-right" size={16} className="text-muted" />
-                </Link>
-              </>
-            ) : (
-              <div className="px-4">
-                <EmptyState icon="flame" title="Sin hábitos todavía">
-                  Crea tus hábitos diarios en <Link href="/habitos" className="text-acc">Hábitos</Link> y márcalos aquí cada día.
-                </EmptyState>
-              </div>
-            )}
-          </Group>
 
           {(freelance.pending.length > 0 || freelance.inProgress.length > 0) && (
             <Group title="Freelance" aside={<GroupLink href="/proyectos">Ver</GroupLink>}>
