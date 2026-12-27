@@ -206,3 +206,64 @@ describe("migración de los temas que ya existen (CA-8)", () => {
     expect(await effective(conTipos2.id)).toBe(0);
   });
 });
+
+// ─── Spec 019: un examen en el dominio del tema ─────────────────────
+
+describe("exámenes en el dominio del tema (spec 019, CA-12)", () => {
+  /** Un tema con un tipo (por defecto «practicando», así no cuenta como dominado) y lo que se le pase como tandas. */
+  async function withSets(sets: Array<Record<string, unknown>>, status = "practicando") {
+    const s = await subject("Con exámenes");
+    const t = await topic(s.id);
+    const type = await insert("exercise_types", { topic_id: t.id, name: "Tipo", status });
+    for (const set of sets) await insert("practice_sets", { exercise_type_id: type.id, ...set });
+    return { s, t };
+  }
+  const exam = (finishedAt: string, score: number | null) => ({
+    mode: "examen",
+    finished_at: finishedAt,
+    total: 3,
+    correct: null,
+    score,
+    corrected_at: score === null ? null : finishedAt,
+  });
+  const test = (finishedAt: string, correct: number, total: number) => ({ mode: "test", finished_at: finishedAt, correct, total });
+
+  it("CA-12: un examen sin corregir no cuenta: el tipo sin tanda vale 0 y el dominio es 0", async () => {
+    const { s, t } = await withSets([exam("2026-11-25T10:00:00+00:00", null)]);
+    const result = await read(s.id, t.id);
+    expect(result).toMatchObject({ mastery: 0, masteryAuto: true, masteryComputed: 0 });
+    expect(result.masteryBreakdown).toMatchObject({ types: { dominated: 0, total: 1 }, sets: 0 });
+  });
+
+  it("CA-12: el mismo examen corregido a 9 aporta 0,9 como señal de tandas", async () => {
+    const { s, t } = await withSets([exam("2026-11-25T10:00:00+00:00", 9)]);
+    const result = await read(s.id, t.id);
+    // (0·3 + 0,9·3) / 6 · 5 = 2,25 → 2
+    expect(result).toMatchObject({ mastery: 2, masteryComputed: 2 });
+    expect(result.masteryBreakdown.sets).toBeCloseTo(0.9, 5);
+  });
+
+  it("CA-12: un examen sin corregir más reciente no tapa a la última tanda terminada de otra modalidad", async () => {
+    const { s, t } = await withSets([test("2026-11-20T10:00:00+00:00", 4, 5), exam("2026-11-25T10:00:00+00:00", null)]);
+    const result = await read(s.id, t.id);
+    expect(result.masteryBreakdown.sets).toBeCloseTo(0.8, 5);
+  });
+
+  it("CA-12: un examen corregido más reciente que un test pasa a ser la señal; uno más antiguo, no", async () => {
+    const newer = await withSets([test("2026-11-20T10:00:00+00:00", 4, 5), exam("2026-11-25T10:00:00+00:00", 9)]);
+    expect((await read(newer.s.id, newer.t.id)).masteryBreakdown.sets).toBeCloseTo(0.9, 5);
+
+    const older = await withSets([exam("2026-11-20T10:00:00+00:00", 9), test("2026-11-25T10:00:00+00:00", 4, 5)]);
+    expect((await read(older.s.id, older.t.id)).masteryBreakdown.sets).toBeCloseTo(0.8, 5);
+  });
+
+  it("CA-12: un examen corregido a 0 cuenta como 0 (no se confunde con «sin nota»)", async () => {
+    const { s, t } = await withSets([test("2026-11-20T10:00:00+00:00", 4, 5), exam("2026-11-25T10:00:00+00:00", 0)]);
+    expect((await read(s.id, t.id)).masteryBreakdown.sets).toBeCloseTo(0, 5);
+  });
+
+  it("CA-12: las tandas de test y desarrollo siguen igual (4 de 5 = 0,8)", async () => {
+    const { s, t } = await withSets([test("2026-11-20T10:00:00+00:00", 4, 5)]);
+    expect((await read(s.id, t.id)).masteryBreakdown.sets).toBeCloseTo(0.8, 5);
+  });
+});

@@ -1,15 +1,22 @@
 import "server-only";
 import { must, type Db } from "@/lib/supabase/server";
 import { groupBy } from "@/lib/collections";
-import type { ExerciseStatus, FileStatus } from "@/lib/constants";
+import type { ExerciseStatus, FileStatus, PracticeMode } from "@/lib/constants";
 import type { Topic } from "@/lib/types";
-import { computeMastery, effectiveMastery, type MasteryBreakdown } from "./logic";
+import { computeMastery, effectiveMastery, examRatio, type MasteryBreakdown } from "./logic";
 
 /** Dominio de un tema: el efectivo, si está en automático, el calculado y su desglose. */
 export type TopicMastery = { value: number; auto: boolean; computed: number; breakdown: MasteryBreakdown };
 
 type TypeRow = { id: string; topic_id: string; status: ExerciseStatus };
-type SetRow = { exercise_type_id: string; correct: number | null; total: number | null; finished_at: string };
+type SetRow = {
+  exercise_type_id: string;
+  mode: PracticeMode;
+  correct: number | null;
+  total: number | null;
+  score: number | null;
+  finished_at: string;
+};
 type ContentRow = { topic_id: string; done: boolean };
 type FileRow = { topic_id: string; status: FileStatus | null };
 
@@ -30,7 +37,7 @@ export async function loadMasteries(
     supabase.from("exercise_types").select("id, topic_id, status").in("topic_id", ids).then(must<TypeRow[]>),
     supabase
       .from("practice_sets")
-      .select("exercise_type_id, correct, total, finished_at, exercise_types!inner(topic_id)")
+      .select("exercise_type_id, mode, correct, total, score, finished_at, exercise_types!inner(topic_id)")
       .in("exercise_types.topic_id", ids)
       .not("finished_at", "is", null)
       .order("finished_at", { ascending: false })
@@ -40,9 +47,16 @@ export async function loadMasteries(
   ]);
 
   // Vienen de la más reciente a la más antigua: la primera de cada tipo es su última tanda terminada.
+  // Un examen corregido aporta su nota entre 10; uno sin corregir no cuenta (spec 019, DP-3).
   const lastSet = new Map<string, { correct: number; total: number }>();
   for (const s of sets) {
-    if (!lastSet.has(s.exercise_type_id)) lastSet.set(s.exercise_type_id, { correct: s.correct ?? 0, total: s.total ?? 0 });
+    if (lastSet.has(s.exercise_type_id)) continue;
+    if (s.mode === "examen") {
+      const ratio = examRatio(s.score === null ? null : Number(s.score));
+      if (ratio !== null) lastSet.set(s.exercise_type_id, { correct: ratio, total: 1 });
+      continue;
+    }
+    lastSet.set(s.exercise_type_id, { correct: s.correct ?? 0, total: s.total ?? 0 });
   }
   const typesByTopic = groupBy(types, (t) => t.topic_id);
   const contentsByTopic = groupBy(contents, (c) => c.topic_id);

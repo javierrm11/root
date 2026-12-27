@@ -3,9 +3,9 @@ import { z } from "zod";
 import type { PracticeMode } from "@/lib/constants";
 import type { Db } from "@/lib/supabase/server";
 import type { ExerciseType, PracticeItem, PracticeSet } from "@/lib/types";
-import { passed, practiceSetTitle, repeatedTitle } from "./logic";
-import { checkItems, itemFields, type PracticeItemInput } from "./practice-input";
-import { editOutcome, planPracticeEdit, type EditOutcome, type ExistingItem, type PracticeEditInput } from "./practice-edit";
+import { examPassed, passed, practiceSetTitle, repeatedTitle } from "./logic";
+import { PracticeCorrectionInput, checkItems, itemFields, type PracticeItemInput } from "./practice-input";
+import { EXAM_CORRECTED_ERROR, editOutcome, planPracticeEdit, type EditOutcome, type ExistingItem, type PracticeEditInput } from "./practice-edit";
 
 // Lo que usa Claude (MCP) en el método de estudio por tipos de ejercicio.
 // Los esquemas usan nombres en español porque son los que ve Claude.
@@ -161,6 +161,8 @@ export type EditedPractice = {
   /** Ejercicios sin responder tras editar. */
   pending: number;
   outcome: EditOutcome["kind"];
+  /** Spec 019: es un examen (no tiene respuestas, así que `pending` no cuenta). */
+  exam: boolean;
 };
 
 /**
@@ -173,11 +175,14 @@ export async function editPractice(supabase: Db, setId: string, input: PracticeE
 
   const { data: set, error } = await supabase
     .from("practice_sets")
-    .select("id, exercise_type_id, mode, title, finished_at, created_at")
+    .select("id, exercise_type_id, mode, title, finished_at, created_at, corrected_at")
     .eq("id", setId)
     .maybeSingle();
   if (error) fail(error.message);
   if (!set) return fail("Tanda no encontrada");
+  // Un examen corregido no se edita (spec 019); uno sin corregir sí, y no se reabre: no tiene respuestas que perder.
+  const isExam = set.mode === "examen";
+  if (isExam && set.corrected_at) fail(EXAM_CORRECTED_ERROR);
   const { data: rows, error: itemsError } = await supabase
     .from("practice_items")
     .select("id, question, options, correct_option, chosen_option, correct")
@@ -210,9 +215,14 @@ export async function editPractice(supabase: Db, setId: string, input: PracticeE
         if (deleteError) fail(deleteError.message);
       }
       answers = plan.answers;
-      outcome = editOutcome(plan.answers, wasFinished);
-      if (outcome.kind === "terminada") Object.assign(setFields, { correct: outcome.correct, total: outcome.total });
-      if (outcome.kind === "reabierta") Object.assign(setFields, { finished_at: null, correct: null, total: null });
+      if (isExam) {
+        // Sin respuestas: no se reabre y, si ya estaba terminado, `total` sigue siendo el número de ejercicios.
+        if (wasFinished) setFields.total = plan.answers.length;
+      } else {
+        outcome = editOutcome(plan.answers, wasFinished);
+        if (outcome.kind === "terminada") Object.assign(setFields, { correct: outcome.correct, total: outcome.total });
+        if (outcome.kind === "reabierta") Object.assign(setFields, { finished_at: null, correct: null, total: null });
+      }
     }
   }
 
@@ -223,7 +233,7 @@ export async function editPractice(supabase: Db, setId: string, input: PracticeE
 
   // El estado del tipo solo se recalcula si esta es la última tanda terminada del tipo (DP-P7);
   // si la tanda se reabre, el tipo no cambia.
-  if (outcome.kind === "terminada" && input.ejercicios) {
+  if (!isExam && outcome.kind === "terminada" && input.ejercicios) {
     const { count, error: laterError } = await supabase
       .from("practice_sets")
       .select("id", { count: "exact", head: true })
@@ -253,9 +263,89 @@ export async function editPractice(supabase: Db, setId: string, input: PracticeE
     id: setId,
     title,
     typeId: set.exercise_type_id as string,
-    pending: answers.filter((answer) => answer === null).length,
+    pending: isExam ? 0 : answers.filter((answer) => answer === null).length,
     outcome: outcome.kind,
+    exam: isExam,
   };
+}
+
+export type GradedExam = {
+  id: string;
+  /** Título de la tanda (el suyo o «Tanda N»). */
+  title: string;
+  typeId: string;
+  /** Nota guardada, sobre 10 y a 1 decimal. */
+  score: number;
+  /** Estado en el que queda el tipo de ejercicio. */
+  typeStatus: "dominado" | "practicando";
+  /** Si el estado del tipo se ha recalculado (la tanda es la última terminada del tipo). */
+  typeUpdated: boolean;
+};
+
+/**
+ * Guarda la corrección de un examen que hace Claude (spec 019): nota sobre 10, comentario general y un comentario por ejercicio.
+ * Valida todo antes de escribir (tanda propia, de examen y terminada; ejercicios de esa tanda). Una corrección nueva sustituye
+ * a la anterior, también los comentarios por ejercicio. El estado del tipo se recalcula solo si es la última tanda terminada.
+ * Lanza un Error con el mensaje si algo falla.
+ */
+export async function gradeExam(supabase: Db, rawInput: PracticeCorrectionInput): Promise<GradedExam> {
+  const parsed = PracticeCorrectionInput.safeParse(rawInput);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Corrección no válida");
+  const input = parsed.data;
+
+  const { data: set, error } = await supabase
+    .from("practice_sets")
+    .select("id, exercise_type_id, mode, title, finished_at, created_at")
+    .eq("id", input.practice_set_id)
+    .maybeSingle();
+  if (error) fail(error.message);
+  if (!set) return fail("Tanda no encontrada");
+  if (set.mode !== "examen") fail("Solo se corrigen las tandas de examen");
+  if (!set.finished_at) fail("El examen aún no está terminado: se corrige cuando el usuario lo termina");
+
+  const { data: rows, error: itemsError } = await supabase.from("practice_items").select("id").eq("set_id", set.id);
+  if (itemsError) fail(itemsError.message);
+  const own = new Set((rows ?? []).map((row) => row.id as string));
+  const foreign = (input.ejercicios ?? []).findIndex((e) => !own.has(e.id));
+  if (foreign >= 0) fail(`El ejercicio ${foreign + 1} de la corrección no es de esta tanda`);
+
+  const { error: setError } = await supabase
+    .from("practice_sets")
+    .update({ score: input.nota, feedback: input.comentario, corrected_at: new Date().toISOString() })
+    .eq("id", set.id);
+  if (setError) fail(setError.message);
+  // La corrección nueva sustituye a la anterior: se vacían todos los comentarios y se ponen los citados.
+  const { error: clearError } = await supabase.from("practice_items").update({ feedback: null }).eq("set_id", set.id).not("feedback", "is", null);
+  if (clearError) fail(clearError.message);
+  for (const item of input.ejercicios ?? []) {
+    const { error: itemError } = await supabase.from("practice_items").update({ feedback: item.comentario }).eq("id", item.id).eq("set_id", set.id);
+    if (itemError) fail(itemError.message);
+  }
+
+  // El estado del tipo solo cambia si esta es la última tanda terminada del tipo (igual que al editar una tanda).
+  const status = examPassed(input.nota) ? "dominado" : "practicando";
+  const { count: later, error: laterError } = await supabase
+    .from("practice_sets")
+    .select("id", { count: "exact", head: true })
+    .eq("exercise_type_id", set.exercise_type_id)
+    .neq("id", set.id)
+    .gt("finished_at", set.finished_at);
+  if (laterError) fail(laterError.message);
+  if (!later) {
+    const { error: typeError } = await supabase.from("exercise_types").update({ status }).eq("id", set.exercise_type_id);
+    if (typeError) fail(typeError.message);
+  }
+
+  let title = set.title?.trim();
+  if (!title) {
+    const { count } = await supabase
+      .from("practice_sets")
+      .select("id", { count: "exact", head: true })
+      .eq("exercise_type_id", set.exercise_type_id)
+      .lte("created_at", set.created_at);
+    title = practiceSetTitle({ title: null }, Math.max(count ?? 1, 1));
+  }
+  return { id: set.id as string, title, typeId: set.exercise_type_id as string, score: input.nota, typeStatus: status, typeUpdated: !later };
 }
 
 /** Historial de tandas de un tipo, con lo fallado, para preparar la siguiente. */
@@ -268,6 +358,21 @@ export async function practiceHistory(supabase: Db, typeId: string) {
   const rows = (items ?? []) as PracticeItem[];
   return list.map((s, index) => {
     const own = rows.filter((i) => i.set_id === s.id);
+    // Un examen no tiene aciertos: lleva la nota que puso Claude y sus comentarios (spec 019).
+    if (s.mode === "examen") {
+      return {
+        id: s.id,
+        titulo: practiceSetTitle(s, index + 1),
+        fecha: s.created_at.slice(0, 10),
+        modalidad: s.mode,
+        terminada: Boolean(s.finished_at),
+        total: own.length,
+        corregida: Boolean(s.corrected_at),
+        nota: s.score === null ? null : Number(s.score),
+        comentario: s.feedback,
+        ejercicios: own.map((i) => ({ id: i.id, enunciado: i.question, comentario: i.feedback })),
+      };
+    }
     return {
       id: s.id,
       titulo: practiceSetTitle(s, index + 1),

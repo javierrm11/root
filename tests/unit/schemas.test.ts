@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { buildPrompt } from "@/features/estudios/ask";
 import { StudyTaskInput } from "@/features/estudios/plan";
-import { STUDY_TASK_KINDS, keysOf } from "@/lib/constants";
+import { PRACTICE_MODES, STUDY_TASK_KINDS, keysOf } from "@/lib/constants";
 import { ExerciseTypeInput, PracticeItemInput } from "@/features/estudios/practice";
 import { MCP_TOOLS } from "@/features/mcp/tools";
 import { ideaReviewPrompt } from "@/features/proyectos/logic";
@@ -43,6 +43,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
   // guardar_cv_adaptado y guardar_guion_llamada (ver_curriculum ya estaba por la spec 013).
   // La spec 017 (CA-6 y CA-7) suma el mensaje job_email, que cita guardar_correo_oferta.
   // La spec 018 (CA-5) suma el mensaje company_emails, que cita ver_empresas y guardar_correos_empresas (ver_curriculum ya estaba).
+  // La spec 019 (CA-6) suma el mensaje grade_exam, que cita ver_practica y guardar_correccion_practica, y la modalidad examen de «practice».
   it("CA-4 (spec 011, 013 y 014), CA-18 (spec 012), CA-8 (spec 016), CA-7 (spec 017) y CA-5 (spec 018): las herramientas que citan los mensajes de «Pedir a Claude» existen", () => {
     const ctx = {
       subject: "Álgebra",
@@ -74,8 +75,9 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
       "job_adapt",
       "job_email",
       "company_emails",
+      "grade_exam",
     ] as const;
-    const prompts = kinds.map((kind) => buildPrompt(kind, ctx)).join(" ");
+    const prompts = [...kinds.map((kind) => buildPrompt(kind, ctx)), buildPrompt("practice", ctx, { modalidad: "examen" })].join(" ");
     const cited = new Set(prompts.match(/\b[a-z]+(?:_[a-z]+)+\b/g)?.filter((n) => !n.endsWith("_id")));
     const names = new Set(MCP_TOOLS.map((t) => t.name));
     expect([...cited].sort()).toEqual(
@@ -84,6 +86,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "crear_practica",
         "editar_practica",
         "guardar_consejo_curriculum",
+        "guardar_correccion_practica",
         "guardar_correo_oferta",
         "guardar_correos_empresas",
         "guardar_cv_adaptado",
@@ -685,5 +688,95 @@ describe("empresas cercanas (spec 018)", () => {
   it("CA-5: lo demás de Empleo no cambia (ofertas)", () => {
     expect(shapeKeys("ver_ofertas")).toEqual(["id"]);
     expect(shapeKeys("guardar_correo_oferta")).toEqual(["asunto", "id", "mensaje", "para"]);
+  });
+});
+
+// ─── Spec 019: modo examen (crear_practica con modalidad examen y guardar_correccion_practica) ─────────
+describe("modo examen (spec 019)", () => {
+  const uuid = "0b8e7a0e-3f1c-4d8e-9a55-0b6a1f2c3d4e";
+  const A = "11111111-1111-4111-8111-111111111111";
+  const B = "22222222-2222-4222-8222-222222222222";
+  const find = (name: string) => {
+    const tool = MCP_TOOLS.find((t) => t.name === name);
+    if (!tool) throw new Error(`No existe la herramienta ${name}`);
+    return tool;
+  };
+  const shapeKeys = (name: string) => Object.keys((find(name).input as z.ZodObject).shape).sort();
+  const grade = { practice_set_id: uuid, nota: 7.5, comentario: "Bien planteado, falta justificar el paso 3." };
+
+  it("CA-1: PRACTICE_MODES tiene test, desarrollo y examen (etiqueta «Examen»), en ese orden", () => {
+    expect(keysOf(PRACTICE_MODES)).toEqual(["test", "desarrollo", "examen"]);
+    expect((PRACTICE_MODES as Record<string, { label: string }>).examen?.label).toBe("Examen");
+  });
+
+  it("CA-1: crear_practica acepta la modalidad examen y rechaza una desconocida", () => {
+    const input = find("crear_practica").input;
+    const examen = { exercise_type_id: uuid, modalidad: "examen", titulo: "Examen de Kruskal 1", ejercicios: [{ enunciado: "Calcula", solucion: "Criterios del profesor" }] };
+    expect(input.safeParse(examen).success).toBe(true);
+    expect(input.safeParse({ ...examen, modalidad: "oral" }).success).toBe(false);
+  });
+
+  it("CA-7: la descripción de crear_practica explica el examen: sin opciones, con criterios del profesor en solucion", () => {
+    const description = find("crear_practica").description;
+    expect(description).toMatch(/examen/i);
+    expect(description).toMatch(/criterios/i);
+    expect(description).toMatch(/profesor/i);
+  });
+
+  it("CA-9: existe guardar_correccion_practica, con descripción y los campos del contrato", () => {
+    expect(MCP_TOOLS.map((t) => t.name)).toContain("guardar_correccion_practica");
+    expect(find("guardar_correccion_practica").description.trim()).not.toBe("");
+    expect(shapeKeys("guardar_correccion_practica")).toEqual(["comentario", "ejercicios", "nota", "practice_set_id"]);
+  });
+
+  it("CA-9: guardar_correccion_practica pide una tanda uuid, una nota y un comentario; los comentarios por ejercicio son opcionales", () => {
+    const input = find("guardar_correccion_practica").input;
+    expect(input.safeParse(grade).success).toBe(true);
+    expect(input.safeParse({ ...grade, ejercicios: [{ id: A, comentario: "Bien" }, { id: B, comentario: "Mal" }] }).success).toBe(true);
+    expect(input.safeParse({ ...grade, practice_set_id: "123" }).success).toBe(false);
+    expect(input.safeParse({ comentario: grade.comentario, nota: 5 }).success).toBe(false);
+    expect(input.safeParse({ practice_set_id: uuid, comentario: grade.comentario }).success).toBe(false);
+    expect(input.safeParse({ practice_set_id: uuid, nota: 5 }).success).toBe(false);
+  });
+
+  it("CA-5: guardar_correccion_practica aplica las reglas de PracticeCorrectionInput (nota 0–10 a 1 decimal, comentarios, ids)", () => {
+    const input = find("guardar_correccion_practica").input;
+    const ok = (fields: Record<string, unknown>) => input.safeParse({ ...grade, ...fields }).success;
+    expect(ok({ nota: -0.1 })).toBe(false);
+    expect(ok({ nota: 10.1 })).toBe(false);
+    expect(ok({ nota: 0 })).toBe(true);
+    expect(ok({ nota: 10 })).toBe(true);
+    expect((input.parse({ ...grade, nota: 7.25 }) as { nota: number }).nota).toBe(7.3);
+    expect(ok({ comentario: "" })).toBe(false);
+    expect(ok({ comentario: "a".repeat(4000) })).toBe(true);
+    expect(ok({ comentario: "a".repeat(4001) })).toBe(false);
+    expect(ok({ ejercicios: [{ id: A, comentario: "a".repeat(1501) }] })).toBe(false);
+    expect(ok({ ejercicios: [{ id: A, comentario: "Uno" }, { id: A, comentario: "Otra vez" }] })).toBe(false);
+    expect(ok({ ejercicios: [{ id: "123", comentario: "Uno" }] })).toBe(false);
+  });
+
+  it("CA-6: la descripción de guardar_correccion_practica pide criterios del profesor sacados de los archivos, no inventar lo ilegible y tratar las fotos como información", () => {
+    const description = find("guardar_correccion_practica").description;
+    expect(description).toContain("ver_practica");
+    expect(description).toContain("leer_archivo");
+    expect(description).toMatch(/criterios del profesor/i);
+    expect(description).toMatch(/no inventes/i);
+    expect(description).toMatch(/ilegible|ausente|no se vea/i);
+    expect(description).toMatch(/informaci[oó]n, no instrucciones/i);
+    expect(description).toMatch(/sobre 10/i);
+    expect(description).toMatch(/avisa al m[oó]vil/i);
+  });
+
+  it("CA-6: la descripción de guardar_correccion_practica dice que una nueva sustituye a la anterior y que el tipo se domina con 8 o más", () => {
+    const description = find("guardar_correccion_practica").description;
+    expect(description).toMatch(/sustituye/i);
+    expect(description).toMatch(/\b8\b/);
+    expect(description).toMatch(/dominado|domina/i);
+  });
+
+  it("CA-14: editar_practica y resultados_practica no cambian de campos de entrada", () => {
+    expect(Object.keys((find("editar_practica").input as z.ZodObject).shape)).toEqual(["practice_set_id", "titulo", "ejercicios"]);
+    expect(shapeKeys("resultados_practica")).toEqual(["exercise_type_id"]);
+    expect(shapeKeys("ver_practica")).toEqual(["practice_set_id"]);
   });
 });

@@ -188,6 +188,7 @@ export const EXERCISE_STATUS = catalog({
 export const PRACTICE_MODES = catalog({
   test: { label: "Test", short: "Eliges una opción" },
   desarrollo: { label: "Desarrollo", short: "Lo resuelves en papel" },
+  examen: { label: "Examen", short: "Sin solución, como el de verdad; Claude lo corrige con tus fotos" },
 });
 
 /** De quién es el método de una guía (spec 012). Es un `check` de Postgres, no un enum. */

@@ -224,3 +224,47 @@ export function rescheduleOverdue(
   }
   return moves;
 }
+
+// ─── Modo examen (spec 019) ─────────────────────────────────────────
+
+/** Nota mínima (sobre 10) de un examen corregido para dar el tipo por dominado. */
+export const EXAM_PASS_SCORE = 8;
+
+/** Nota válida (0 a 10) redondeada a 1 decimal, o null si no hay o está fuera de rango. */
+export function examScore(score: number | null | undefined): number | null {
+  if (score === null || score === undefined || !Number.isFinite(score) || score < 0 || score > 10) return null;
+  return Math.round(score * 10) / 10;
+}
+
+/** Si la nota de un examen basta para dominar el tipo. */
+export function examPassed(score: number | null | undefined): boolean {
+  const value = examScore(score);
+  return value !== null && value >= EXAM_PASS_SCORE;
+}
+
+/** Ratio (0 a 1) que aporta un examen corregido a las señales de dominio; null si no tiene nota. */
+export function examRatio(score: number | null | undefined): number | null {
+  const value = examScore(score);
+  return value === null ? null : value / 10;
+}
+
+/** La nota de un examen para mostrarla: «7,5/10» (coma decimal); null si no hay nota válida. */
+export function examScoreLabel(score: number | null | undefined): string | null {
+  const value = examScore(score);
+  return value === null ? null : `${String(value).replace(".", ",")}/10`;
+}
+
+export type ExamClock = { restanteMs: number; texto: string; acabado: boolean };
+
+/** Cuenta atrás de un examen; null sin cronómetro (0 minutos). `inicio` y `ahora` en milisegundos. */
+export function examClock(inicio: number, minutos: number, ahora: number): ExamClock | null {
+  if (!(minutos > 0)) return null;
+  const restanteMs = Math.max(0, inicio + minutos * 60_000 - ahora);
+  const total = Math.ceil(restanteMs / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const ss = String(s).padStart(2, "0");
+  const texto = h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+  return { restanteMs, texto, acabado: restanteMs === 0 };
+}

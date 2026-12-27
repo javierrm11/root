@@ -1,5 +1,6 @@
 // Reconciliación de una edición de tanda (spec 012, CA-12 a CA-14): pura, sin base de datos.
 import { describe, expect, it } from "vitest";
+import type { PracticeMode } from "@/lib/constants";
 import { PracticeEditInput, editOutcome, planPracticeEdit, type ExistingItem, type PracticeEditPlan } from "./practice-edit";
 
 const ID1 = "11111111-1111-4111-8111-111111111111";
@@ -259,5 +260,58 @@ describe("varios ejercicios a la vez (CA-12)", () => {
     expect(result.inserts).toHaveLength(1);
     expect(result.deletes).toEqual([ID4]);
     expect(result.answers).toEqual([true, true, null, null]);
+  });
+});
+
+// ─── Spec 019: editar un examen ────────────────────────────────────
+// La regla de no reabrir un examen y de rechazar uno corregido se prueba en integración (CA-14): aquí, lo puro.
+
+describe("planPracticeEdit con un examen (spec 019, CA-2, CA-14)", () => {
+  const EXAMEN = "examen" as PracticeMode;
+  /** Un ejercicio de examen: sin opciones y sin respuesta (el examen se hace en papel). */
+  const exam = (id: string, over: Partial<ExistingItem> = {}): ExistingItem => ({
+    id,
+    question: `Enunciado ${id.slice(0, 2)}`,
+    options: null,
+    correct_option: null,
+    chosen_option: null,
+    correct: null,
+    ...over,
+  });
+  const keep = (item: ExistingItem, over: Record<string, unknown> = {}) => ({ id: item.id, enunciado: item.question, solucion: "Criterios", ...over });
+
+  it("CA-14: cambiar la pista o los criterios conserva el ejercicio, sin opciones ni respuesta", () => {
+    const a = exam(ID1);
+    const result = plan(planPracticeEdit(EXAMEN, [a], [keep(a, { pista: "Nueva pista", solucion: "Criterios nuevos" })]));
+    expect(result.updates).toHaveLength(1);
+    expect(result.updates[0].fields).toMatchObject({
+      position: 0,
+      question: a.question,
+      options: null,
+      correct_option: null,
+      answer: null,
+      hint: "Nueva pista",
+      solution: "Criterios nuevos",
+    });
+    expect(result.resets).toEqual([]);
+    expect(result.inserts).toEqual([]);
+    expect(result.deletes).toEqual([]);
+    expect(result.answers).toEqual([null]);
+  });
+
+  it("CA-14: un ejercicio nuevo y otro borrado se planifican como en las demás modalidades", () => {
+    const [a, b] = [exam(ID1), exam(ID2)];
+    const result = plan(planPracticeEdit(EXAMEN, [a, b], [keep(a), { enunciado: "Uno nuevo", solucion: "Sus criterios" }]));
+    expect(result.inserts).toHaveLength(1);
+    expect(result.inserts[0]).toMatchObject({ position: 1, question: "Uno nuevo", options: null, solution: "Sus criterios" });
+    expect(result.deletes).toEqual([ID2]);
+  });
+
+  it("CA-2: un ejercicio de examen con opciones o sin criterios da error y no hay plan", () => {
+    const a = exam(ID1);
+    expect(planPracticeEdit(EXAMEN, [a], [keep(a, { opciones: ["x", "y"], correcta: 0 })])).toEqual({
+      error: expect.stringMatching(/^El ejercicio 1 /),
+    });
+    expect(planPracticeEdit(EXAMEN, [a], [keep(a, { solucion: "" })])).toEqual({ error: expect.stringMatching(/^El ejercicio 1 /) });
   });
 });
