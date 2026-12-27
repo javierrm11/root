@@ -25,8 +25,18 @@ import type { Db } from "@/lib/supabase/server";
 import { readFileText } from "./file-text";
 import { NEXT_FILE_STATUS, isReadable, passed } from "./logic";
 import { insertStudyTasks, rescheduleOverdueTasks, type StudyTaskInput } from "./plan";
-import { duplicatePractice, editPractice, insertPractice, upsertExerciseTypes, type EditedPractice, type ExerciseTypeInput, type PracticeItemInput } from "./practice";
-import { GUIDE_SOURCE_REQUIRED, GuideSourceInput, PracticeTitleInput } from "./practice-input";
+import {
+  duplicatePractice,
+  editPractice,
+  gradeExam,
+  insertPractice,
+  upsertExerciseTypes,
+  type EditedPractice,
+  type ExerciseTypeInput,
+  type GradedExam,
+  type PracticeItemInput,
+} from "./practice";
+import { GUIDE_SOURCE_REQUIRED, GuideSourceInput, PracticeCorrectionInput, PracticeTitleInput } from "./practice-input";
 import { PracticeEditInput } from "./practice-edit";
 import { SummaryInput } from "./summary-input";
 import { FormulaInput, cleanFormula, formulaKey, type FormulaItemValue } from "./formula-input";
@@ -371,14 +381,34 @@ export async function updatePractice(setId: string, input: PracticeEditInput): P
   return result ?? { set: set! };
 }
 
-/** Guarda la respuesta de un ejercicio. No refresca para no cortar la tanda. */
+/**
+ * Guarda la corrección de un examen: nota sobre 10 y comentarios (la usa Claude por MCP, spec 019).
+ * Devuelve lo que necesita el aviso, o `{ error }` sin haber guardado nada.
+ */
+export async function savePracticeCorrection(input: PracticeCorrectionInput): Promise<{ error?: string } | { graded: GradedExam }> {
+  const parsed = PracticeCorrectionInput.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Corrección no válida" };
+  let graded = null as GradedExam | null;
+  const result = await mutate(async ({ supabase }) => {
+    graded = await gradeExam(supabase, parsed.data);
+  });
+  return result ?? { graded: graded! };
+}
+
+/** Guarda la respuesta de un ejercicio. No refresca para no cortar la tanda. Un examen no se responde en la app. */
 export async function answerPracticeItem(itemId: string, chosenOption: number | null, correct: boolean) {
   return mutate(
-    ({ supabase }) =>
-      supabase
+    async ({ supabase }) => {
+      const { data: item, error } = await supabase.from("practice_items").select("practice_sets(mode)").eq("id", itemId).maybeSingle();
+      if (error) return { error };
+      if (!item) return invalid("Ejercicio no encontrado");
+      if ((item.practice_sets as unknown as { mode: PracticeMode } | null)?.mode === "examen")
+        return invalid("Un examen no se responde en la app: se hace en papel y lo corrige Claude");
+      return supabase
         .from("practice_items")
         .update({ chosen_option: chosenOption, correct, answered_at: new Date().toISOString() })
-        .eq("id", itemId),
+        .eq("id", itemId);
+    },
     { refreshRoute: false },
   );
 }
@@ -393,16 +423,21 @@ export async function repeatPractice(setId: string) {
   redirect(`/estudios/practica/${id}`);
 }
 
-/** Cierra la tanda: cuenta aciertos y, si llega al mínimo, da el tipo por dominado. */
+/**
+ * Cierra la tanda: cuenta aciertos y, si llega al mínimo, da el tipo por dominado.
+ * Un examen solo se termina (`total` = ejercicios, `correct` vacío): ni aciertos ni estado del tipo hasta que Claude lo corrija.
+ */
 export async function finishPractice(setId: string) {
   return mutate(
     async ({ supabase }) => {
       const [{ data: set }, { data: items }] = await Promise.all([
-        supabase.from("practice_sets").select("exercise_type_id").eq("id", setId).single(),
+        supabase.from("practice_sets").select("exercise_type_id, mode").eq("id", setId).single(),
         supabase.from("practice_items").select("correct").eq("set_id", setId),
       ]);
       if (!set) return invalid("Tanda no encontrada");
       const total = items?.length ?? 0;
+      if (set.mode === "examen")
+        return supabase.from("practice_sets").update({ correct: null, total, finished_at: new Date().toISOString() }).eq("id", setId);
       const correct = (items ?? []).filter((i) => i.correct).length;
       const { error } = await supabase
         .from("practice_sets")

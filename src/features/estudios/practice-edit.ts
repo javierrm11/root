@@ -94,3 +94,6 @@ export function editOutcome(answers: Array<boolean | null>, wasFinished: boolean
   if (answers.some((answer) => answer === null)) return { kind: "reabierta" };
   return { kind: "terminada", correct: answers.filter((answer) => answer === true).length, total: answers.length };
 }
+
+/** Error al editar un examen que ya está corregido (spec 019): la nota y los comentarios dejarían de corresponder al examen. */
+export const EXAM_CORRECTED_ERROR = "La tanda ya está corregida: crea otra";
