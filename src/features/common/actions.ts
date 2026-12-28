@@ -30,6 +30,7 @@ const DELETABLE = [
   "notifications",
   "resume_advice",
   "topic_formulas",
+  "contacts",
 ] as const;
 export type DeletableTable = (typeof DELETABLE)[number];
 

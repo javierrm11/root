@@ -6,11 +6,12 @@ import { PendingChip } from "@/features/proyectos/components/pending-chip";
 const TABS: NavItem[] = [
   { href: "/empresa", label: "Proyectos", exact: true },
   { href: "/empresa/ideas", label: "Ideas" },
+  { href: "/empresa/contactos", label: "Contactos" },
   { href: "/empresa/clientes", label: "Clientes" },
   { href: "/empresa/finanzas", label: "Finanzas" },
 ];
 
-/** Empresa (spec 021): proyectos, ideas, clientes y finanzas, con lo pendiente de cobro en la cabecera. */
+/** Empresa (specs 021 y 022): proyectos, ideas, contactos, clientes y finanzas, con lo pendiente de cobro en la cabecera. */
 export default function EmpresaLayout({ children }: { children: React.ReactNode }) {
   return (
     <>

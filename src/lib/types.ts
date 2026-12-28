@@ -15,6 +15,7 @@ import type {
   Level,
   ProjectStatus,
   Scope,
+  ContactKind,
   SubjectTone,
   VideoFormat,
   VideoStage,
@@ -203,6 +204,21 @@ export type Idea = Owned &
     claude_review_at: string | null;
     claude_review_basis: string | null;
   };
+
+export type Contact = Owned & {
+  name: string;
+  kind: ContactKind;
+  stage: string;
+  phone: string | null;
+  web: string | null;
+  next_call: string | null;
+  notes: string | null;
+};
+
+export type ContactCall = Owned & {
+  contact_id: string;
+  day: string;
+};
 
 export type Invoice = Owned & {
   client_id: string | null;

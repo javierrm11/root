@@ -92,6 +92,14 @@ export const SCOPES = catalog({
 
 export type Scope = keyof typeof SCOPES;
 
+/** Para qué es un contacto de Empresa (spec 022). Es un `check` de Postgres, no un enum. */
+export const CONTACT_KINDS = catalog({
+  venta: { label: "Venta", tone: "work" },
+  trabajo: { label: "Trabajo", tone: "study" },
+});
+
+export type ContactKind = keyof typeof CONTACT_KINDS;
+
 export const FEATURE_COLUMNS = catalog({
   idea: { label: "Idea" },
   todo: { label: "Por hacer" },

@@ -6,8 +6,9 @@ import { monthStart, periodStart, todayISO, type Period } from "@/lib/dates";
 import { ratio } from "@/lib/format";
 import { signPaths } from "@/lib/storage";
 import { must, requireUser } from "@/lib/supabase/server";
-import type { Scope } from "@/lib/constants";
-import type { Client, Expense, Idea, Invoice, Project, ProjectFeature, TimeEntry } from "@/lib/types";
+import { keysOf, CONTACT_KINDS, type ContactKind, type Scope } from "@/lib/constants";
+import { callsThisWeek, sortContacts } from "./contacts";
+import type { Client, Contact, ContactCall, Expense, Idea, Invoice, Project, ProjectFeature, TimeEntry } from "@/lib/types";
 import { ideaScore, projectIncome } from "./logic";
 
 /** Todo lo del módulo freelance, una vez por petición. */
@@ -113,6 +114,35 @@ export async function getIdea(id: string) {
   const idea = await supabase.from("ideas").select("*").eq("id", id).maybeSingle().then(must<Idea | null>);
   return idea && { ...idea, score: ideaScore(idea) };
 }
+
+/** Empresa › Contactos: los de un tipo, con sus llamadas y los números de la semana. */
+export async function getContactsScreen(kind: ContactKind) {
+  const { supabase } = await requireUser();
+  const today = todayISO();
+  const [all, calls] = await Promise.all([
+    supabase.from("contacts").select("*").order("created_at").then(must<Contact[]>),
+    supabase.from("contact_calls").select("contact_id, day").order("day").then(must<Pick<ContactCall, "contact_id" | "day">[]>),
+  ]);
+  const callsBy = groupBy(calls, (c) => c.contact_id);
+  const contacts = sortContacts(all.filter((c) => c.kind === kind)).map((c) => {
+    const own = callsBy.get(c.id) ?? [];
+    return { ...c, calls: own.length, lastCall: own.at(-1)?.day ?? null };
+  });
+  const meetingStages = kind === "venta" ? ["reunion", "auditoria", "propuesta", "piloto", "cliente"] : ["entrevista"];
+
+  return {
+    today,
+    contacts,
+    counts: Object.fromEntries(keysOf(CONTACT_KINDS).map((k) => [k, all.filter((c) => c.kind === k).length])) as Record<ContactKind, number>,
+    stats: {
+      calls: callsThisWeek(calls, contacts, today),
+      meetings: contacts.filter((c) => meetingStages.includes(c.stage)).length,
+      toCall: contacts.filter((c) => c.stage === "por_llamar" || c.stage === "volver").length,
+    },
+  };
+}
+
+export type ContactRow = Awaited<ReturnType<typeof getContactsScreen>>["contacts"][number];
 
 /** Pestaña Clientes: total facturado, €/hora y sus proyectos. */
 export async function getClientsOverview() {

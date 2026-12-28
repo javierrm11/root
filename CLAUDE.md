@@ -104,7 +104,7 @@ src/app/
     estudios/practica/[id]     tanda de práctica (PracticeLive)
     proyectos/(tabs)/     Proyectos · Ideas: lo personal (TopNav)
     proyectos/proyecto/[id]    ficha, features y horas de un proyecto personal
-    empresa/(tabs)/       Proyectos · Ideas · Clientes · Finanzas de la empresa (TopNav; spec 021)
+    empresa/(tabs)/       Proyectos · Ideas · Contactos · Clientes · Finanzas de la empresa (TopNav; specs 021 y 022)
     empresa/proyecto/[id]      la misma ficha, con cliente, €/hora y facturas
     contenido/(tabs)/     Calendario · Pipeline · Ideas (TopNav)
     contenido/video/[id]       guion, fechas y fase de un vídeo
@@ -222,6 +222,7 @@ la pantalla sale ya con datos.
   - `…_ofertas_ajustes.sql`: correo por oferta (`job_offers.email_to`, `email_subject`, `email_body`, `email_at`) y el CV adaptado en texto (`cv_text`); `cv_path` queda sin uso (spec 017).
   - `…_empresas_cercanas.sql`: empresas cercanas (`job_companies`, con distancia, estado y correo) y su enum `company_status` (spec 018).
   - `…_ambito_empresa.sql`: `projects.scope` e `ideas.scope` (enum `project_scope`: `personal` o `empresa`) (spec 021).
+  - `…_contactos.sql`: a quién llamar (`contacts`, con `kind` venta o trabajo, fase y próxima llamada) y llamadas hechas (`contact_calls`) (spec 022).
   - `…_modo_examen.sql`: modalidad `examen` de las tandas (valor nuevo de `practice_mode`) y su corrección: `practice_sets.score`, `feedback` y `corrected_at`, y `practice_items.feedback` (spec 019).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos), `{user_id}/education/…` y `{user_id}/curriculum/` (el CV). Los PDF de `{user_id}/ofertas/` (spec 016) ya no se usan ni se leen: se borran a mano en el panel de Supabase. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - La tabla `flashcards` sigue en la base de datos pero sin uso: las flashcards se quitaron (spec 008, D-026).
@@ -288,7 +289,7 @@ la pantalla sale ya con datos.
 
 ## Proyectos y Empresa (cómo funciona)
 
-- **Dos secciones** (spec 021, D-045): **Proyectos** (`/proyectos`, lo personal: Proyectos e Ideas) y **Empresa** (`/empresa`, fija en la barra inferior: Proyectos, Ideas, Clientes y Finanzas).
+- **Dos secciones** (spec 021, D-045): **Proyectos** (`/proyectos`, lo personal: Proyectos e Ideas) y **Empresa** (`/empresa`, fija en la barra inferior: Proyectos, Ideas, Contactos, Clientes y Finanzas).
   - Cada proyecto e idea lleva un ámbito (`scope`, catálogo `SCOPES`): «Dónde va» en su formulario, o «Pasar a Empresa / Personal» en la idea (`setIdeaScope`, que arrastra su proyecto). Por defecto, personal.
   - Un proyecto **con cliente es siempre de la empresa**. En los personales no se pide cliente ni presupuesto, ni se enseña €/hora.
   - `projectHref` y `scopeBase` (logic.ts) dan la ruta de cada uno: no la escribas a mano.
@@ -309,6 +310,12 @@ la pantalla sale ya con datos.
   - Las facturas **solo se registran**, no se generan PDF.
   - **Sin IVA ni IRPF**: el usuario no es autónomo. Si se da de alta, hay que añadir las estimaciones de los modelos 303 y 130.
 - En **Hoy** aparecen las facturas pendientes y los proyectos con features en curso.
+
+### Contactos (spec 022, D-046)
+- `/empresa/contactos?ver=venta|trabajo`: a quién llamar, en qué fase está, próxima llamada, notas y llamadas de la semana («Llamada hecha» apunta una en `contact_calls`).
+- **Las fases, sus pasos y las plantillas** (formulario de la primera reunión y mensaje de auditoría) están en `features/proyectos/contacts.ts`. `stage` es texto y lo valida la app: cambiar fases no necesita migración.
+- Venta: Por llamar → Primera reunión → Auditoría → Demo y propuesta → Prueba → Cliente (más «Volver a llamar» y «No le interesa»). Un cliente se copia a Clientes con «Añadir a Clientes».
+- Claude no los lee por MCP: «Pedir auditoría a Claude» copia un mensaje con las notas.
 
 ## Contenido (cómo funciona)
 

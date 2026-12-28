@@ -34,6 +34,8 @@ export const MINIMAL_ROWS: Record<string, RowFactory> = {
   ideas: async () => ({ title: "Idea" }),
   invoices: async () => ({ amount: 100, issue_date: DAY }),
   expenses: async () => ({ day: DAY, concept: "Hosting", amount: 5 }),
+  contacts: async () => ({ name: "Negocio" }),
+  contact_calls: async (db) => ({ contact_id: await parent("contacts")(db), day: DAY }),
   // fase 3
   content_ideas: async () => ({ title: "Idea de vídeo" }),
   videos: async () => ({ title: "Vídeo" }),
