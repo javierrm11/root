@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IDEA_CRITERIA, type IdeaCriterion } from "@/lib/constants";
-import { NEXT_COLUMN, NEXT_INVOICE_STATUS, formatScore, ideaScore, projectIncome, strongestCriteria } from "./logic";
+import { NEXT_COLUMN, NEXT_INVOICE_STATUS, formatScore, ideaScore, projectIncome, strongestCriteria, projectHref, scopeBase } from "./logic";
 
 const all = (n: number) => Object.fromEntries(IDEA_CRITERIA.map((c) => [c.key, n])) as Record<IdeaCriterion, number>;
 
@@ -37,5 +37,13 @@ describe("ingresos y ciclos (CA-22)", () => {
       "vencida",
       "emitida",
     ]);
+  });
+});
+
+describe("ámbito (spec 021)", () => {
+  it("cada ficha abre en su sección", () => {
+    expect(projectHref({ id: "a", scope: "personal" })).toBe("/proyectos/proyecto/a");
+    expect(projectHref({ id: "b", scope: "empresa" })).toBe("/empresa/proyecto/b");
+    expect(scopeBase("empresa")).toBe("/empresa");
   });
 });

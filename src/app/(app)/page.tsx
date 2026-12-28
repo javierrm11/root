@@ -14,6 +14,7 @@ import { deleteRow, setFlag } from "@/features/common/actions";
 import { toggleHabit } from "@/features/hoy/actions";
 import { AddAgendaSheet, WeekStrip } from "@/features/hoy/components";
 import { getToday } from "@/features/hoy/queries";
+import { projectHref } from "@/features/proyectos/logic";
 import { orderThread, videoTaskDone } from "@/features/hoy/thread";
 import { ThreadList, type ThreadItem } from "@/features/hoy/thread-list";
 import { TaskRow } from "@/features/contenido/components/task-row";
@@ -284,13 +285,16 @@ async function Today() {
           )}
 
           {(freelance.pending.length > 0 || freelance.inProgress.length > 0) && (
-            <Group title="Freelance" aside={<GroupLink href="/proyectos">Ver</GroupLink>}>
+            <Group
+              title="En marcha"
+              aside={<GroupLink href={freelance.pending.length || freelance.inProgress.some((p) => p.scope === "empresa") ? "/empresa" : "/proyectos"}>Ver</GroupLink>}
+            >
               <GroupRows>
                 {freelance.pending.map((invoice) => (
                   <Row
                     key={invoice.id}
                     large
-                    href="/proyectos/finanzas"
+                    href="/empresa/finanzas"
                     leading={<IconBadge icon="work" tone={INVOICE_STATUS[invoice.status].tone} />}
                     title={`${INVOICE_STATUS[invoice.status].label} · ${invoice.clientName}`}
                     subtitle={[invoice.number, invoice.due_date && `vence ${formatDay(invoice.due_date)}`].filter(Boolean).join(" · ")}
@@ -301,7 +305,7 @@ async function Today() {
                   <Row
                     key={project.id}
                     large
-                    href={`/proyectos/proyecto/${project.id}`}
+                    href={projectHref(project)}
                     leading={<IconBadge icon="work" tone="work" />}
                     title={project.name}
                     subtitle={`En curso: ${project.doing.join(", ")}`}

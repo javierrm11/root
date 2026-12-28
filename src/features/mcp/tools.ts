@@ -50,7 +50,7 @@ import { getExamsView, getStudyPlan, getSubjectDetail, getSubjectsOverview } fro
 import { formatDuration } from "@/features/estudios/time";
 import { getStudyTime } from "@/features/estudios/time-queries";
 import { logHours, saveIdeaReview, createIdea } from "@/features/proyectos/actions";
-import { formatScore, ideaScore } from "@/features/proyectos/logic";
+import { formatScore, ideaScore, scopeBase } from "@/features/proyectos/logic";
 import { getFinances, getIdea, getProjectsOverview, getIdeas } from "@/features/proyectos/queries";
 import { IdeaReviewText, IdeaScoresInput, parseClaudeScores, IdeaInput } from "@/features/proyectos/review";
 import { replaceWindows, saveContentIdea } from "@/features/contenido/actions";
@@ -718,11 +718,11 @@ export const MCP_TOOLS: ToolDef[] = [
   }),
   tool({
     name: "proyectos_y_finanzas",
-    description: "Proyectos freelance con horas y €/hora real, y el balance del mes (facturado, cobrado, por cobrar, gastos).",
+    description: "Proyectos (ambito «personal» o «empresa») con horas y €/hora real, y el balance del mes de la empresa (facturado, cobrado, por cobrar, gastos).",
     input: z.object({}),
     run: async () => {
       const [projects, finances] = await Promise.all([getProjectsOverview(), getFinances("mes")]);
-      const summary = (p: (typeof projects.active)[number]) => ({ id: p.id, nombre: p.name, cliente: p.clientName, estado: p.status, horas: p.hours, ingresos: p.income, eur_hora: p.perHour, features: `${p.done}/${p.total}`, en_curso: p.doing });
+      const summary = (p: (typeof projects.active)[number]) => ({ id: p.id, nombre: p.name, ambito: p.scope, cliente: p.clientName, estado: p.status, horas: p.hours, ingresos: p.income, eur_hora: p.perHour, features: `${p.done}/${p.total}`, en_curso: p.doing });
       return {
         en_marcha: projects.active.map(summary),
         terminados: projects.delivered.map(summary),
@@ -755,15 +755,15 @@ export const MCP_TOOLS: ToolDef[] = [
   }),
   tool({
     name: "ver_ideas",
-    description: "Las ideas de proyecto guardadas, con su id y su nota, de mejor a peor. Úsalo para encontrar una idea o no repetirla. Solo lectura.",
+    description: "Las ideas de proyecto guardadas, con su id, su ambito («personal» o «empresa») y su nota, de mejor a peor. Úsalo para encontrar una idea o no repetirla. Solo lectura.",
     input: z.object({}),
     run: async () =>
-      (await getIdeas()).map((i) => ({ id: i.id, titulo: i.title, nota: i.score, valorada: Boolean(i.claude_review), convertida_en_proyecto: Boolean(i.project_id) })),
+      (await getIdeas()).map((i) => ({ id: i.id, titulo: i.title, ambito: i.scope, nota: i.score, valorada: Boolean(i.claude_review), convertida_en_proyecto: Boolean(i.project_id) })),
   }),
   tool({
     name: "crear_idea_proyecto",
     description:
-      "Crea una idea de proyecto en Proyectos › Ideas (no en la bandeja) y devuelve su id. Si mandas notas (1–10 en los 7 criterios, 10 = lo mejor) quedan como las notas de la idea. " +
+      "Crea una idea de proyecto en Proyectos › Ideas o, con ambito «empresa», en Empresa › Ideas (no en la bandeja) y devuelve su id. Si mandas notas (1–10 en los 7 criterios, 10 = lo mejor) quedan como las notas de la idea. " +
       "Para añadirle tu análisis, usa después guardar_valoracion_idea con ese id.",
     input: IdeaInput,
     run: (args) => createIdea(args),
@@ -779,6 +779,7 @@ export const MCP_TOOLS: ToolDef[] = [
       return {
         id: idea.id,
         titulo: idea.title,
+        ambito: idea.scope,
         descripcion: idea.description,
         notas: Object.fromEntries(IDEA_CRITERIA.map((c) => [c.key, idea[c.key]])),
         criterios: IDEA_CRITERIA.map((c) => ({ clave: c.key, nombre: c.label, peso: c.weight })),
@@ -807,14 +808,14 @@ export const MCP_TOOLS: ToolDef[] = [
         kind: "claude",
         title: `Claude ha valorado tu idea «${idea.title}»`,
         body: `Nota de Claude: ${formatScore(ideaScore(notas))}. Ábrela en Ideas para leer el análisis.`,
-        url: "/proyectos/ideas",
+        url: `${scopeBase(idea.scope)}/ideas`,
       });
-      return { mensaje: "Valoración guardada: está en Proyectos › Ideas y le ha llegado un aviso. Si no la ve, que salga y vuelva a la app." };
+      return { mensaje: "Valoración guardada: está en Ideas (en Proyectos o en Empresa, según la idea) y le ha llegado un aviso. Si no la ve, que salga y vuelva a la app." };
     },
   }),
   tool({
     name: "apuntar_horas",
-    description: "Apunta horas trabajadas en un proyecto freelance.",
+    description: "Apunta horas trabajadas en un proyecto.",
     input: z.object({ project_id: id, day, hours: z.number().positive().max(24), note: z.string().optional() }),
     run: (args) => logHours(form(args)),
   }),

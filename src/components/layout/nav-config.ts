@@ -7,13 +7,16 @@ export type MenuItem = NavItem & { icon: IconName; short: string; hint: string; 
 const HOY: NavItem = { href: "/", label: "Hoy", icon: "home", exact: true };
 const SEMANA: NavItem = { href: "/calendario", label: "Semana", icon: "calendar" };
 
-/** Barra inferior del móvil: Hoy · Semana · (captura) · Áreas. */
-export const BAR: NavItem[] = [HOY, SEMANA, { href: "/areas", label: "Áreas", icon: "grid" }];
+const EMPRESA: NavItem = { href: "/empresa", label: "Empresa", icon: "company" };
 
-/** Menú lateral (tablet y ordenador): Hoy, Semana y los módulos, sin pasar por Áreas. */
+/** Barra inferior del móvil: Hoy · Semana · (captura) · Empresa · Áreas. */
+export const BAR: NavItem[] = [HOY, SEMANA, EMPRESA, { href: "/areas", label: "Áreas", icon: "grid" }];
+
+/** Menú lateral (tablet y ordenador): Hoy, Semana, Empresa y los módulos, sin pasar por Áreas. */
 export const MODULES: NavItem[] = [
   HOY,
   SEMANA,
+  EMPRESA,
   { href: "/estudios", label: "Estudios", icon: "book" },
   { href: "/proyectos", label: "Proyectos", icon: "work" },
   { href: "/contenido", label: "Contenido", icon: "video" },

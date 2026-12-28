@@ -1,4 +1,5 @@
 import "server-only";
+import { projectHref } from "@/features/proyectos/logic";
 import { groupBy } from "@/lib/collections";
 import { AGENDA_CATEGORIES, CALENDAR_AREAS, EXAM_KINDS, STUDY_TASK_KINDS, VIDEO_TASKS, keysOf, type AgendaCategory, type CalendarArea } from "@/lib/constants";
 import { addDays, addMonths, formatTime, monthStart, todayISO, weekdayMonday } from "@/lib/dates";
@@ -119,12 +120,12 @@ export async function getCalendarItems(from: string, to: string): Promise<Calend
     items.push({
       type: "factura", id: i.id, day: i.due_date!, area: "proyectos", important: true,
       title: `Vence la factura ${i.number ?? ""}`.trim(), subtitle: `${Number(i.amount).toLocaleString("es-ES")} €`,
-      href: "/proyectos/finanzas",
+      href: "/empresa/finanzas",
     });
   }
   for (const p of projects) {
     if (p.status === "entregado") continue;
-    items.push({ type: "entrega", id: p.id, day: p.end_date!, area: "proyectos", important: true, title: `Entrega: ${p.name}`, subtitle: "Fecha de fin del proyecto", href: `/proyectos/proyecto/${p.id}` });
+    items.push({ type: "entrega", id: p.id, day: p.end_date!, area: "proyectos", important: true, title: `Entrega: ${p.name}`, subtitle: "Fecha de fin del proyecto", href: projectHref(p) });
   }
   return items.sort((a, b) => a.day.localeCompare(b.day));
 }

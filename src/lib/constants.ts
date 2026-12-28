@@ -84,6 +84,14 @@ export const PROJECT_STATUS = catalog({
   entregado: { label: "Entregado", tone: "gym" },
 });
 
+/** Ámbito de un proyecto o una idea. Coincide con el enum `project_scope`. */
+export const SCOPES = catalog({
+  personal: { label: "Personal", tone: "study" },
+  empresa: { label: "Empresa", tone: "work" },
+});
+
+export type Scope = keyof typeof SCOPES;
+
 export const FEATURE_COLUMNS = catalog({
   idea: { label: "Idea" },
   todo: { label: "Por hacer" },

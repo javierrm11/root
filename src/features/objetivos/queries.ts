@@ -53,7 +53,8 @@ export async function getGoals() {
         return count ?? 0;
       }
       case "freelance_hours": {
-        const { data } = await supabase.from("time_entries").select("hours").gte("day", goal.start_date).lte("day", goal.end_date);
+        // Solo las horas de la empresa: los proyectos personales no son freelance.
+        const { data } = await supabase.from("time_entries").select("hours, projects!inner(scope)").eq("projects.scope", "empresa").gte("day", goal.start_date).lte("day", goal.end_date);
         return sum(data ?? [], (e) => e.hours);
       }
       default:

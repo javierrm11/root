@@ -65,7 +65,7 @@ async function Clients() {
               {client.projects.length > 0 && (
                 <RowList>
                   {client.projects.map((p) => (
-                    <Link key={p.id} href={`/proyectos/proyecto/${p.id}`} className="block">
+                    <Link key={p.id} href={`/empresa/proyecto/${p.id}`} className="block">
                       <Row
                         leading={<Dot tone={PROJECT_STATUS[p.status].tone} />}
                         title={p.name}

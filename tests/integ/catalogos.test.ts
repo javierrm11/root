@@ -14,6 +14,7 @@ const PAIRS: Record<string, readonly string[]> = {
   agenda_category: C.keysOf(C.AGENDA_CATEGORIES),
   inbox_kind: C.keysOf(C.INBOX_KINDS),
   project_status: C.keysOf(C.PROJECT_STATUS),
+  project_scope: C.keysOf(C.SCOPES),
   feature_column: C.keysOf(C.FEATURE_COLUMNS),
   level: C.keysOf(C.LEVELS),
   invoice_status: C.keysOf(C.INVOICE_STATUS),

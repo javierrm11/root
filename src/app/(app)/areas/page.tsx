@@ -6,9 +6,9 @@ import { Group, GroupRows, IconBadge, Row, Skeleton } from "@/components/ui/prim
 import { screenCache } from "@/lib/cache";
 import { cn } from "@/lib/cn";
 import type { Tone } from "@/lib/constants";
-import { formatMoney, plural } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { getToday } from "@/features/hoy/queries";
-import { getOutstanding } from "@/features/proyectos/queries";
+import { getIdeas, getProjectsOverview } from "@/features/proyectos/queries";
 
 export const metadata = { title: "Áreas" };
 
@@ -40,7 +40,11 @@ function Tile({ href, icon, tone, name, value, detail }: { href: string; icon: I
 async function Areas() {
   "use cache: private";
   screenCache();
-  const [{ nextExam, gym, content, streak, goals, inboxCount, unread }, outstanding] = await Promise.all([getToday(), getOutstanding()]);
+  const [{ nextExam, gym, content, streak, goals, inboxCount, unread }, { active }, ideas] = await Promise.all([
+    getToday(),
+    getProjectsOverview("personal"),
+    getIdeas("personal"),
+  ]);
   const rows: Array<{ href: string; icon: IconName; tone: Tone; title: string; subtitle: string }> = [
     { href: "/empleo", icon: "cv", tone: "work", title: "Empleo", subtitle: "Tu CV, ofertas y empresas" },
     { href: "/habitos", icon: "flame", tone: "acc", title: "Hábitos", subtitle: streak ? `Racha de ${plural(streak, "día")}` : "Tus rutinas diarias" },
@@ -70,7 +74,14 @@ async function Areas() {
           value={gym.active ? "En curso" : gym.routines.map((r) => r.name).join(" y ") || "Descanso"}
           detail={gym.active ? "Sigue donde lo dejaste" : gym.routines.length ? "Toca hoy" : "Hoy no toca rutina"}
         />
-        <Tile href="/proyectos" icon="work" tone="work" name="Proyectos" value={formatMoney(outstanding)} detail="por cobrar" />
+        <Tile
+          href="/proyectos"
+          icon="work"
+          tone="work"
+          name="Proyectos"
+          value={active.length ? plural(active.length, "proyecto") : "Ninguno"}
+          detail={plural(ideas.length, "idea")}
+        />
         <Tile
           href="/contenido"
           icon="video"

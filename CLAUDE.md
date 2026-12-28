@@ -102,8 +102,10 @@ src/app/
     estudios/asignatura/[id]   dentro de una asignatura (temas tipo Moodle)
     estudios/ejercicio/[id]    tipo de ejercicio: guía y tandas
     estudios/practica/[id]     tanda de práctica (PracticeLive)
-    proyectos/(tabs)/     Proyectos · Ideas · Clientes · Finanzas (TopNav)
-    proyectos/proyecto/[id]    ficha, features, horas y facturas de un proyecto
+    proyectos/(tabs)/     Proyectos · Ideas: lo personal (TopNav)
+    proyectos/proyecto/[id]    ficha, features y horas de un proyecto personal
+    empresa/(tabs)/       Proyectos · Ideas · Clientes · Finanzas de la empresa (TopNav; spec 021)
+    empresa/proyecto/[id]      la misma ficha, con cliente, €/hora y facturas
     contenido/(tabs)/     Calendario · Pipeline · Ideas (TopNav)
     contenido/video/[id]       guion, fechas y fase de un vídeo
     gym/(tabs)/           Entreno · Rutinas · Progreso · Cuerpo (TopNav)
@@ -179,7 +181,7 @@ la pantalla sale ya con datos.
 - Mobile-first para iPhone: áreas seguras (`env(safe-area-inset-*)`), inputs de 16px, zonas táctiles de 44px o más, `<dialog>` nativo para los sheets.
 - **Tablet y ordenador**:
   - Marco de la app (`(app)/layout.tsx`): en el móvil la página hace scroll normal y `BottomNav` va `fixed` abajo, con `pb-[var(--nav-inset)]` (`max(safe-area-inset-bottom − 18px, 6px)`, en globals.css); desde `md` el marco es fijo y solo hace scroll el contenido. La barra de estado de iOS usa `statusBarStyle: "default"`, pintada con `theme-color` (el script del tema la pone al fondo de la paleta guardada). **No uses `black-translucent`**: con ese estilo, WebKit acorta la ventana de la PWA el alto de la barra de estado, no pinta nada por debajo y la barra inferior queda subida.
-  - En el móvil, `BottomNav` (`BAR`) es **Hoy · Semana · + · Áreas**: «Semana» es el calendario, el «+» es la captura rápida y «Áreas» (`/areas`) reúne los módulos y lo de apoyo (queda marcada en cualquier pantalla que no sea Hoy o Semana). Desde `md` (tablet), se cambia por `SideNav`: un menú lateral con iconos que en `lg` (ordenador) se muestra completo, con `MODULES` (Hoy, Semana y los módulos), los de apoyo (`MENU` sin Calendario) y el botón de captura rápida.
+  - En el móvil, `BottomNav` (`BAR`) es **Hoy · Semana · + · Empresa · Áreas**: «Semana» es el calendario, el «+» es la captura rápida, «Empresa» (`/empresa`) es el negocio y «Áreas» (`/areas`) reúne los módulos y lo de apoyo (queda marcada en cualquier pantalla que no sea Hoy, Semana o Empresa). Desde `md` (tablet), se cambia por `SideNav`: un menú lateral con iconos que en `lg` (ordenador) se muestra completo, con `MODULES` (Hoy, Semana, Empresa y los módulos), los de apoyo (`MENU` sin Calendario) y el botón de captura rápida.
   - Los módulos y el menú están definidos una sola vez, en `components/layout/nav-config.ts`.
   - El contenido mide `max-w-[480px]` en móvil, `md:max-w-2xl` en tablet y `lg:max-w-5xl` en ordenador (`xl:max-w-6xl` y `2xl:max-w-7xl` en pantallas grandes).
   - `Row` con `href`: toda la fila es enlace y los botones de `trailing` siguen funcionando. Úsalo en vez de poner el `Link` solo en el título.
@@ -219,6 +221,7 @@ la pantalla sale ya con datos.
   - `…_ofertas_empleo.sql`: ofertas de empleo (`job_offers`, con valoración, CV adaptado y guion de llamada) y sus enums `job_source`, `job_status` y `job_verdict` (spec 016).
   - `…_ofertas_ajustes.sql`: correo por oferta (`job_offers.email_to`, `email_subject`, `email_body`, `email_at`) y el CV adaptado en texto (`cv_text`); `cv_path` queda sin uso (spec 017).
   - `…_empresas_cercanas.sql`: empresas cercanas (`job_companies`, con distancia, estado y correo) y su enum `company_status` (spec 018).
+  - `…_ambito_empresa.sql`: `projects.scope` e `ideas.scope` (enum `project_scope`: `personal` o `empresa`) (spec 021).
   - `…_modo_examen.sql`: modalidad `examen` de las tandas (valor nuevo de `practice_mode`) y su corrección: `practice_sets.score`, `feedback` y `corrected_at`, y `practice_items.feedback` (spec 019).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos), `{user_id}/education/…` y `{user_id}/curriculum/` (el CV). Los PDF de `{user_id}/ofertas/` (spec 016) ya no se usan ni se leen: se borran a mano en el panel de Supabase. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - La tabla `flashcards` sigue en la base de datos pero sin uso: las flashcards se quitaron (spec 008, D-026).
@@ -283,9 +286,15 @@ la pantalla sale ya con datos.
   - Tipos en `NOTIFICATIONS` (constants), con su interruptor en Ajustes: estudio, plan, exámenes (a 30, 14, 7, 3 y 1 día), contenido, facturas, gym, racha en peligro, lo de mañana, domingo, Claude y «No molestar de noche» (de 23:00 a 8:00 no se manda nada; el cron de la mañana lo manda).
   - El cron corre dos veces al día (Vercel Hobby solo permite crons diarios): mañana (resumen, plan, cuenta atrás, facturas) y tarde (racha en peligro o lo que queda del plan, y lo de mañana).
 
-## Proyectos (cómo funciona)
+## Proyectos y Empresa (cómo funciona)
 
-- Pestañas: **Proyectos** (en marcha y terminados), **Ideas**, **Clientes** y **Finanzas**.
+- **Dos secciones** (spec 021, D-045): **Proyectos** (`/proyectos`, lo personal: Proyectos e Ideas) y **Empresa** (`/empresa`, fija en la barra inferior: Proyectos, Ideas, Clientes y Finanzas).
+  - Cada proyecto e idea lleva un ámbito (`scope`, catálogo `SCOPES`): «Dónde va» en su formulario, o «Pasar a Empresa / Personal» en la idea (`setIdeaScope`, que arrastra su proyecto). Por defecto, personal.
+  - Un proyecto **con cliente es siempre de la empresa**. En los personales no se pide cliente ni presupuesto, ni se enseña €/hora.
+  - `projectHref` y `scopeBase` (logic.ts) dan la ruta de cada uno: no la escribas a mano.
+  - Las horas personales **no cuentan** en Finanzas, en el €/hora ni en el objetivo «Horas freelance».
+  - Claude ve el `ambito` en `ver_ideas`, `ver_idea` y `proyectos_y_finanzas`, y lo elige en `crear_idea_proyecto`.
+  - Las rutas viejas `/proyectos/clientes` y `/proyectos/finanzas` redirigen a Empresa (next.config.ts).
 - Cada proyecto tiene:
   - cliente (o es un proyecto propio), estado, presupuesto, tecnologías y enlaces;
   - features en 4 columnas (Idea → Por hacer → En curso → Hecho), con impacto y esfuerzo;

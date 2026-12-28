@@ -1,5 +1,11 @@
 // Reglas del módulo freelance, puras (se usan en servidor y en el cliente).
-import { IDEA_CRITERIA, type FeatureColumn, type IdeaCriterion, type InvoiceStatus } from "@/lib/constants";
+import { IDEA_CRITERIA, type FeatureColumn, type IdeaCriterion, type InvoiceStatus, type Scope } from "@/lib/constants";
+
+/** La sección de la app de cada ámbito. */
+export const scopeBase = (scope: Scope) => (scope === "empresa" ? "/empresa" : "/proyectos");
+
+/** La ficha de un proyecto, dentro de su sección. */
+export const projectHref = (project: { id: string; scope: Scope }) => `${scopeBase(project.scope)}/proyecto/${project.id}`;
 
 const TOTAL_WEIGHT = IDEA_CRITERIA.reduce((total, c) => total + c.weight, 0);
 

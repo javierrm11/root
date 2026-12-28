@@ -24,7 +24,7 @@ async function Review() {
     { label: "Estudio en la agenda", value: formatHours(stats.estudio_h), tone: "study" as const },
     { label: "Entrenos terminados", value: String(stats.entrenos), tone: "gym" as const },
     { label: "Vídeos publicados", value: String(stats.videos), tone: "content" as const },
-    { label: "Horas freelance", value: formatHours(stats.freelance_h), tone: "work" as const },
+    { label: "Horas de proyectos", value: formatHours(stats.freelance_h), tone: "work" as const },
     { label: "Hábitos cumplidos", value: `${stats.habitos_pct} %`, tone: "acc" as const },
     { label: "Facturas sin cobrar", value: String(stats.facturas_pendientes), tone: "mut" as const },
   ];

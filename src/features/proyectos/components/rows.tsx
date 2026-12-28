@@ -67,7 +67,7 @@ export function LogHoursSheet({ projects, projectId, today, trigger }: { project
   return (
     <FormSheet title="Apuntar horas" trigger={trigger} action={logHours} submitLabel="Apuntar">
       <HoursFields projects={projects} projectId={projectId} today={today} />
-      <p className="text-[13px] text-muted">Con las horas se calcula tu €/hora real en cada proyecto y cliente.</p>
+      <p className="text-[13px] text-muted">Las horas suman en cada proyecto; en los de empresa dan tu €/hora real.</p>
     </FormSheet>
   );
 }

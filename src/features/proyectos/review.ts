@@ -1,6 +1,6 @@
 // Valoración de Claude de una idea de proyecto: esquemas que comparten el MCP, la acción y la pantalla.
 import { z } from "zod";
-import { IDEA_CRITERIA, type IdeaCriterion } from "@/lib/constants";
+import { IDEA_CRITERIA, SCOPES, keysOf, type IdeaCriterion } from "@/lib/constants";
 
 /** Notas de 1 a 10 para los 7 criterios, todas obligatorias. */
 export const IdeaScoresInput = z.object(
@@ -14,6 +14,7 @@ export const IdeaInput = z.object({
   titulo: z.string().trim().min(1).max(160).describe("La idea en una frase corta"),
   descripcion: z.string().trim().max(20_000).optional().describe("Qué problema resuelve, para quién y cómo"),
   notas: IdeaScoresInput.optional().describe("Nota del 1 al 10 en los 7 criterios; 10 es siempre lo mejor"),
+  ambito: z.enum(keysOf(SCOPES)).optional().describe("«empresa» si es un producto o servicio para vender; «personal» (por defecto) si es para él o su portfolio"),
 });
 
 export const IdeaReviewText = z.string().trim().min(1).max(20_000);

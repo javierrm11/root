@@ -7,13 +7,13 @@ test("cliente → proyecto → feature → horas (CA-20, CA-21, CA-22)", async (
   const project = unique("Web");
   const feature = unique("Carrito");
 
-  await page.goto("/proyectos/clientes");
+  await page.goto("/empresa/clientes");
   await page.getByRole("button", { name: "Añadir cliente" }).click();
   await sheet(page, "Nuevo cliente").getByLabel("Nombre o empresa").fill(client);
   await sheet(page, "Nuevo cliente").getByRole("button", { name: "Crear" }).click();
   await expect(page.getByText(client)).toBeVisible();
 
-  await page.getByRole("link", { name: "Proyectos", exact: true }).filter({ visible: true }).first().click();
+  await page.getByRole("navigation", { name: "Secciones de la empresa" }).getByRole("link", { name: "Proyectos", exact: true }).click();
   await page.getByRole("button", { name: "Añadir proyecto" }).click();
   const form = sheet(page, "Nuevo proyecto");
   await form.getByLabel("Nombre").fill(project);
@@ -61,17 +61,17 @@ test("cliente → proyecto → feature → horas (CA-20, CA-21, CA-22)", async (
   await expect(tab("En curso")).toContainText("1");
 
   await ir(page, "Hoy");
-  await expect(seccion(page, "Freelance")).toContainText(project);
-  await expect(seccion(page, "Freelance")).toContainText(`En curso: ${feature}`);
+  await expect(seccion(page, "En marcha")).toContainText(project);
+  await expect(seccion(page, "En marcha")).toContainText(`En curso: ${feature}`);
 });
 
 test("registrar una factura, cobrarla y verla en Finanzas (CA-23)", async ({ page, sembrar, hoy }) => {
   const client = await sembrar("clients", { name: unique("Cliente") });
-  const project = await sembrar("projects", { name: unique("Tienda"), client_id: client.id });
+  const project = await sembrar("projects", { name: unique("Tienda"), client_id: client.id, scope: "empresa" });
   await sembrar("time_entries", { project_id: project.id, day: hoy, hours: 2 });
   const number = unique("F");
 
-  await page.goto(`/proyectos/proyecto/${project.id}`);
+  await page.goto(`/empresa/proyecto/${project.id}`);
   const invoices = seccion(page, "Facturas");
   await invoices.getByRole("button", { name: "Registrar" }).click();
   const form = sheet(page, "Registrar factura");
@@ -89,7 +89,7 @@ test("registrar una factura, cobrarla y verla en Finanzas (CA-23)", async ({ pag
   await page.reload();
   await expect(status).toHaveText("Cobrada");
 
-  await page.getByRole("link", { name: "Proyectos", exact: true }).filter({ visible: true }).first().click();
+  await page.getByRole("link", { name: "Empresa", exact: true }).filter({ visible: true }).first().click();
   await page.getByRole("link", { name: "Finanzas", exact: true }).click();
   await expect(cifra(page, "Facturado")).toContainText(/500\s€/);
   await expect(cifra(page, "Cobrado")).toContainText(/500\s€/);

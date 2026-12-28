@@ -66,7 +66,7 @@ async function morningNotifications(today: string, on: On): Promise<NewNotificat
       kind: "facturas",
       title: overdue.length === 1 ? "Una factura ha vencido" : `${overdue.length} facturas han vencido`,
       body: overdue.map((i) => `${i.number ?? "Sin número"} · ${formatMoney(Number(i.amount))}`).join("\n"),
-      url: "/proyectos/finanzas",
+      url: "/empresa/finanzas",
     });
   }
 

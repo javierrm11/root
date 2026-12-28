@@ -29,6 +29,13 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Clientes y Finanzas pasaron a Empresa (spec 021): los avisos ya guardados siguen apuntando a la ruta vieja.
+  async redirects() {
+    return [
+      { source: "/proyectos/clientes", destination: "/empresa/clientes", permanent: false },
+      { source: "/proyectos/finanzas", destination: "/empresa/finanzas", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

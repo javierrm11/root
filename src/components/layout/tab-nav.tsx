@@ -33,8 +33,8 @@ function withPathname(View: (props: ViewProps) => ReactNode) {
 }
 
 /**
- * Barra inferior estilo app (solo móvil): Hoy, Semana, la captura rápida en medio (`footer`) y Áreas.
- * La última entrada (Áreas) queda marcada en cualquier pantalla que no sea de las otras dos.
+ * Barra inferior estilo app (solo móvil): Hoy, Semana, la captura rápida en medio (`footer`), Empresa y Áreas.
+ * La última entrada (Áreas) queda marcada en cualquier pantalla que no sea de las otras.
  */
 export const BottomNav = withPathname(function BottomNavView({ items, footer, pathname }) {
   const others = items.slice(0, -1);
@@ -52,9 +52,10 @@ export const BottomNav = withPathname(function BottomNavView({ items, footer, pa
   );
   return (
     <nav aria-label="Navegación principal" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[var(--nav-inset)] md:hidden">
-      <div className="mx-auto grid h-15 max-w-[480px] grid-cols-[1fr_1fr_80px_1fr] items-center px-3">
-        {others.map((item) => link(item, isActive(pathname, item)))}
+      <div className="mx-auto grid h-15 max-w-[480px] grid-cols-[1fr_1fr_72px_1fr_1fr] items-center px-2">
+        {others.slice(0, 2).map((item) => link(item, isActive(pathname, item)))}
         <div className="flex justify-center">{footer}</div>
+        {others.slice(2).map((item) => link(item, isActive(pathname, item)))}
         {last && link(last, pathname !== null && !others.some((item) => isActive(pathname, item)))}
       </div>
     </nav>

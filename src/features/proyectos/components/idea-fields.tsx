@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Field, Input, Textarea } from "@/components/ui/field";
-import { IDEA_CRITERIA, type IdeaCriterion } from "@/lib/constants";
+import { ChoicePills, Field, Input, Textarea } from "@/components/ui/field";
+import { IDEA_CRITERIA, SCOPES, toOptions, type IdeaCriterion, type Scope } from "@/lib/constants";
 import type { Idea } from "@/lib/types";
 import { formatScore, ideaScore } from "../logic";
 
@@ -12,7 +12,7 @@ const initialScores = (idea?: Idea) =>
   Object.fromEntries(IDEA_CRITERIA.map((c) => [c.key, idea?.[c.key] ?? 5])) as Scores;
 
 /** Idea con sus 7 criterios en deslizadores y la nota recalculada en vivo. */
-export function IdeaFields({ idea }: { idea?: Idea }) {
+export function IdeaFields({ idea, scope = "personal" }: { idea?: Idea; scope?: Scope }) {
   const [scores, setScores] = useState(() => initialScores(idea));
 
   return (
@@ -23,6 +23,7 @@ export function IdeaFields({ idea }: { idea?: Idea }) {
       <Field label="Descripción">
         <Textarea name="description" defaultValue={idea?.description ?? ""} className="min-h-20" />
       </Field>
+      <ChoicePills label="Dónde va" name="scope" options={toOptions(SCOPES)} defaultValue={idea?.scope ?? scope} />
       <div className="flex items-center justify-between rounded-xl bg-surface-2 px-3.5 py-3">
         <span className="text-sm font-semibold">Puntuación</span>
         <span className="font-mono text-[22px] leading-none font-bold text-acc">{formatScore(ideaScore(scores))}</span>

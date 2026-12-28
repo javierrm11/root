@@ -9,14 +9,16 @@ import {
   INVOICE_STATUS,
   LEVELS,
   PROJECT_STATUS,
+  SCOPES,
   keysOf,
   type FeatureColumn,
   type InvoiceStatus,
+  type Scope,
 } from "@/lib/constants";
 import { todayISO } from "@/lib/dates";
 import { coverFields, list, oneOf, optInt, optNumber, optText, text, uploadedFile } from "@/lib/form";
 import { removeRowFile } from "@/lib/storage";
-import { NEXT_INVOICE_STATUS, reviewBasis } from "./logic";
+import { NEXT_INVOICE_STATUS, projectHref, reviewBasis, scopeBase } from "./logic";
 import type { z } from "zod";
 import { IdeaInput, IdeaReviewText, IdeaScoresInput, parseClaudeScores } from "./review";
 
@@ -36,18 +38,25 @@ export async function saveClient(id: string | null, fd: FormData) {
 }
 
 // ─── Proyectos ──────────────────────────────────────────────────────
+/** El ámbito elegido en el formulario; si no viene, se deja como está (y al crear, personal). */
+const scopeField = (fd: FormData) => (fd.has("scope") ? { scope: oneOf(fd, "scope", keysOf(SCOPES), "personal") } : {});
 export async function saveProject(id: string | null, fd: FormData) {
   return mutate(async ({ supabase, userId }) => {
     const name = text(fd, "name");
     if (!name) return invalid("Ponle un nombre al proyecto");
     const cover = uploadedFile(fd, userId);
     if (id && cover) await removeRowFile(supabase, "projects", id, "cover_path");
+    // El formulario personal no trae cliente ni presupuesto: entonces no se tocan.
+    const clientId = optText(fd, "client_id");
     return upsert(supabase, "projects", id, {
       name,
-      client_id: optText(fd, "client_id"),
+      ...(fd.has("client_id") && { client_id: clientId }),
+      ...scopeField(fd),
+      // Un proyecto con cliente es siempre de la empresa.
+      ...(clientId && { scope: "empresa" }),
       status: oneOf(fd, "status", keysOf(PROJECT_STATUS), "en_curso"),
       description: optText(fd, "description"),
-      budget: optNumber(fd, "budget"),
+      ...(fd.has("budget") && { budget: optNumber(fd, "budget") }),
       start_date: optText(fd, "start_date"),
       end_date: optText(fd, "end_date"),
       tech: list(fd, "tech"),
@@ -60,12 +69,15 @@ export async function saveProject(id: string | null, fd: FormData) {
 }
 
 export async function deleteProject(id: string) {
+  let base = "/proyectos";
   const result = await mutate(async ({ supabase }) => {
+    const { data } = await supabase.from("projects").select("scope").eq("id", id).maybeSingle();
+    if (data) base = scopeBase(data.scope);
     await removeRowFile(supabase, "projects", id, "cover_path");
     return supabase.from("projects").delete().eq("id", id);
   });
   if (result?.error) return result;
-  redirect("/proyectos");
+  redirect(base);
 }
 
 // ─── Features ───────────────────────────────────────────────────────
@@ -105,7 +117,7 @@ export async function saveIdea(id: string | null, fd: FormData) {
     const title = text(fd, "title");
     if (!title) return invalid("Escribe la idea");
     const scores = Object.fromEntries(IDEA_CRITERIA.map((c) => [c.key, Math.min(10, Math.max(1, optInt(fd, c.key) ?? 5))]));
-    return upsert(supabase, "ideas", id, { title, description: optText(fd, "description"), ...scores });
+    return upsert(supabase, "ideas", id, { title, description: optText(fd, "description"), ...scopeField(fd), ...scores });
   });
 }
 
@@ -115,11 +127,11 @@ export async function createIdea(input: z.input<typeof IdeaInput>) {
   const result = await mutate(async ({ supabase }) => {
     const parsed = IdeaInput.safeParse(input);
     if (!parsed.success) return invalid("La idea no es válida");
-    const { titulo, descripcion, notas } = parsed.data;
+    const { titulo, descripcion, notas, ambito } = parsed.data;
     const scores = notas ?? Object.fromEntries(IDEA_CRITERIA.map((c) => [c.key, 5]));
     const { data, error } = await supabase
       .from("ideas")
-      .insert({ title: titulo, description: descripcion || null, ...scores })
+      .insert({ title: titulo, description: descripcion || null, scope: ambito ?? "personal", ...scores })
       .select("id")
       .single();
     if (error) return { error };
@@ -164,23 +176,37 @@ export async function applyClaudeScores(ideaId: string) {
   });
 }
 
-/** Crea un proyecto propio a partir de una idea y abre su ficha. */
-export async function convertIdea(id: string) {
-  let projectId: string | null = null;
-  const result = await mutate(async ({ supabase }) => {
-    const { data: idea, error } = await supabase.from("ideas").select("title, description").eq("id", id).single();
+/** Mueve una idea (y el proyecto que salió de ella) entre Personal y Empresa. */
+export async function setIdeaScope(id: string, scope: Scope) {
+  return mutate(async ({ supabase }) => {
+    if (!keysOf(SCOPES).includes(scope)) return invalid("Ámbito no válido");
+    const { data: idea, error } = await supabase.from("ideas").update({ scope }).eq("id", id).select("project_id").maybeSingle();
     if (error) return { error };
-    const { data: project, error: insertError } = await supabase
+    if (!idea) return invalid(IDEA_NOT_FOUND);
+    if (!idea.project_id) return;
+    const move = supabase.from("projects").update({ scope }).eq("id", idea.project_id);
+    // Un proyecto con cliente se queda en Empresa aunque la idea vuelva a Personal.
+    return scope === "personal" ? move.is("client_id", null) : move;
+  });
+}
+
+/** Crea un proyecto propio a partir de una idea, en su mismo ámbito, y abre su ficha. */
+export async function convertIdea(id: string) {
+  let project: { id: string; scope: Scope } | null = null;
+  const result = await mutate(async ({ supabase }) => {
+    const { data: idea, error } = await supabase.from("ideas").select("title, description, scope").eq("id", id).single();
+    if (error) return { error };
+    const { data: created, error: insertError } = await supabase
       .from("projects")
-      .insert({ name: idea.title, description: idea.description, status: "propuesta" })
+      .insert({ name: idea.title, description: idea.description, status: "propuesta", scope: idea.scope })
       .select("id")
       .single();
     if (insertError) return { error: insertError };
-    projectId = project.id;
-    return supabase.from("ideas").update({ project_id: project.id }).eq("id", id);
+    project = { id: created.id, scope: idea.scope };
+    return supabase.from("ideas").update({ project_id: created.id }).eq("id", id);
   });
-  if (result?.error || !projectId) return result;
-  redirect(`/proyectos/proyecto/${projectId}`);
+  if (result?.error || !project) return result;
+  redirect(projectHref(project));
 }
 
 // ─── Facturas (solo se registran) ───────────────────────────────────

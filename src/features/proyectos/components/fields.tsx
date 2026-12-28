@@ -7,8 +7,10 @@ import {
   INVOICE_STATUS,
   LEVELS,
   PROJECT_STATUS,
+  SCOPES,
   toOptions,
   type FeatureColumn,
+  type Scope,
 } from "@/lib/constants";
 import type { Client, Expense, Invoice, Project } from "@/lib/types";
 
@@ -39,23 +41,31 @@ export function ClientFields({ client }: { client?: Client }) {
   );
 }
 
-export function ProjectFields({ project, clients }: { project?: Project; clients: Named[] }) {
+export function ProjectFields({ project, clients, scope = "personal" }: { project?: Project; clients: Named[]; scope?: Scope }) {
+  // Cliente y presupuesto solo se piden en la empresa (o si el proyecto ya los tiene).
+  const current = project?.scope ?? scope;
+  const business = current === "empresa" || Boolean(project?.client_id) || project?.budget != null;
   return (
     <>
       <Field label="Nombre">
         <Input name="name" required defaultValue={project?.name} placeholder="Web y tienda online" />
       </Field>
-      <Field label="Cliente">
-        <Select name="client_id" defaultValue={project?.client_id ?? ""} placeholder="Proyecto propio" options={options(clients)} />
-      </Field>
+      <ChoicePills label="Dónde va" name="scope" options={toOptions(SCOPES)} defaultValue={current} />
+      {business && (
+        <Field label="Cliente">
+          <Select name="client_id" defaultValue={project?.client_id ?? ""} placeholder="Proyecto propio" options={options(clients)} />
+        </Field>
+      )}
       <ChoicePills label="Estado" name="status" options={toOptions(PROJECT_STATUS)} defaultValue={project?.status ?? "en_curso"} />
       <Field label="Descripción">
         <Textarea name="description" defaultValue={project?.description ?? ""} />
       </Field>
       <FieldRow>
-        <Field label="Presupuesto (€)">
-          <Input name="budget" type="number" inputMode="decimal" min={0} step="0.01" defaultValue={project?.budget ?? ""} />
-        </Field>
+        {business && (
+          <Field label="Presupuesto (€)">
+            <Input name="budget" type="number" inputMode="decimal" min={0} step="0.01" defaultValue={project?.budget ?? ""} />
+          </Field>
+        )}
         <Field label="Tecnologías" hint="Separadas por comas">
           <Input name="tech" defaultValue={project?.tech.join(", ") ?? ""} placeholder="Next.js, Stripe" />
         </Field>

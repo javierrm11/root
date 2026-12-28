@@ -14,6 +14,7 @@ import type {
   InvoiceStatus,
   Level,
   ProjectStatus,
+  Scope,
   SubjectTone,
   VideoFormat,
   VideoStage,
@@ -170,6 +171,7 @@ export type Project = Owned &
     name: string;
     description: string | null;
     status: ProjectStatus;
+    scope: Scope;
     budget: number | null;
     start_date: string | null;
     end_date: string | null;
@@ -194,6 +196,7 @@ export type Idea = Owned &
     title: string;
     description: string | null;
     project_id: string | null;
+    scope: Scope;
     /** Última valoración de Claude (a null si no hay). */
     claude_review: string | null;
     claude_scores: Record<IdeaCriterion, number> | null;

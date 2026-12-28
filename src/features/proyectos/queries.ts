@@ -6,6 +6,7 @@ import { monthStart, periodStart, todayISO, type Period } from "@/lib/dates";
 import { ratio } from "@/lib/format";
 import { signPaths } from "@/lib/storage";
 import { must, requireUser } from "@/lib/supabase/server";
+import type { Scope } from "@/lib/constants";
 import type { Client, Expense, Idea, Invoice, Project, ProjectFeature, TimeEntry } from "@/lib/types";
 import { ideaScore, projectIncome } from "./logic";
 
@@ -52,9 +53,18 @@ export type InvoiceRowData = Invoice & { clientName: string };
 
 const pending = (invoices: Invoice[]) => invoices.filter((i) => i.status !== "cobrada");
 
-/** Pestaña Proyectos: en curso y terminados, con portada y €/hora real. */
-export async function getProjectsOverview() {
-  const { supabase, userId, today, projects, entries, clients } = await loadFreelance();
+/** Horas apuntadas en los proyectos dados. */
+const entriesOf = <T extends { project_id: string }>(entries: T[], projects: { id: string }[]) => {
+  const ids = new Set(projects.map((p) => p.id));
+  return entries.filter((e) => ids.has(e.project_id));
+};
+
+/** Pestaña Proyectos: en curso y terminados, con portada y €/hora real. Sin ámbito, todos. */
+export async function getProjectsOverview(scope?: Scope) {
+  const loaded = await loadFreelance();
+  const { supabase, userId, today, clients } = loaded;
+  const projects = scope ? loaded.projects.filter((p) => p.scope === scope) : loaded.projects;
+  const entries = entriesOf(loaded.entries, projects);
   const covers = await signPaths(supabase, projects.map((p) => p.cover_path));
   const withCover = projects.map((p) => ({ ...p, coverUrl: p.cover_path ? (covers.get(p.cover_path) ?? null) : null }));
   const paid = projects.filter((p) => p.income > 0 && p.hours > 0);
@@ -86,15 +96,15 @@ export async function getProjectDetail(id: string) {
     features: features.get(id) ?? [],
     entries: entries.filter((e) => e.project_id === id),
     invoices: invoices.filter((i) => i.project_id === id).map((i) => ({ ...i, clientName: clientName(i.client_id) })),
-    activeProjects: projects.filter((p) => p.status !== "entregado"),
+    activeProjects: projects.filter((p) => p.status !== "entregado" && p.scope === project.scope),
   };
 }
 
-/** Pestaña Ideas: ordenadas por nota. */
-export async function getIdeas() {
+/** Pestaña Ideas: ordenadas por nota. Sin ámbito, todas. */
+export async function getIdeas(scope?: Scope) {
   const { supabase } = await requireUser();
   const ideas = await supabase.from("ideas").select("*").order("created_at", { ascending: false }).then(must<Idea[]>);
-  return ideas.map((idea) => ({ ...idea, score: ideaScore(idea) })).sort((a, b) => b.score - a.score);
+  return ideas.filter((i) => !scope || i.scope === scope).map((idea) => ({ ...idea, score: ideaScore(idea) })).sort((a, b) => b.score - a.score);
 }
 
 /** Una idea con su nota, o null si no existe o no es del usuario (RLS). */
@@ -118,9 +128,12 @@ export async function getClientsOverview() {
   });
 }
 
-/** Pestaña Finanzas: balance del periodo, facturas, gastos y €/hora por cliente. */
+/** Empresa › Finanzas: balance del periodo, facturas, gastos y €/hora por cliente. Las horas personales no cuentan. */
 export async function getFinances(period: Period) {
-  const { supabase, today, invoices, entries, clientName, clients, projects } = await loadFreelance();
+  const loaded = await loadFreelance();
+  const { supabase, today, invoices, clientName, clients } = loaded;
+  const projects = loaded.projects.filter((p) => p.scope === "empresa");
+  const entries = entriesOf(loaded.entries, projects);
   const start = periodStart(today, period);
   const expenses = await supabase.from("expenses").select("*").gte("day", start).order("day", { ascending: false }).then(must<Expense[]>);
 
@@ -157,7 +170,7 @@ export async function getFinances(period: Period) {
   };
 }
 
-/** Total pendiente de cobro (cabecera de Proyectos). */
+/** Total pendiente de cobro (cabecera de Empresa). */
 export async function getOutstanding() {
   const { invoices } = await loadFreelance();
   return sum(pending(invoices), (i) => i.amount);
