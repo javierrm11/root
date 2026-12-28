@@ -315,7 +315,7 @@ la pantalla sale ya con datos.
 - `/empresa/contactos?ver=venta|trabajo`: a quién llamar, en qué fase está, próxima llamada, notas y llamadas de la semana («Llamada hecha» apunta una en `contact_calls`).
 - **Las fases, sus pasos y las plantillas** (formulario de la primera reunión y mensaje de auditoría) están en `features/proyectos/contacts.ts`. `stage` es texto y lo valida la app: cambiar fases no necesita migración.
 - Venta: Por llamar → Primera reunión → Auditoría → Demo y propuesta → Prueba → Cliente (más «Volver a llamar» y «No le interesa»). Un cliente se copia a Clientes con «Añadir a Clientes».
-- Claude no los lee por MCP: «Pedir auditoría a Claude» copia un mensaje con las notas.
+- **Claude por MCP**: `ver_contactos` y `guardar_contactos` (1 a 30; `contacts-input.ts`). Con `id` edita solo lo que manda; la `nota` se añade debajo; `llamada_hecha` apunta la llamada; los nombres repetidos se omiten y no borra. «Pedir auditoría a Claude» copia un mensaje con las notas y el id.
 
 ## Contenido (cómo funciona)
 

@@ -144,6 +144,30 @@ export async function getContactsScreen(kind: ContactKind) {
 
 export type ContactRow = Awaited<ReturnType<typeof getContactsScreen>>["contacts"][number];
 
+/** Lo que ve Claude: los contactos de un tipo (o todos) con sus llamadas, y las de esta semana. */
+export async function listContactsForClaude(kind?: ContactKind) {
+  const kinds = kind ? [kind] : keysOf(CONTACT_KINDS);
+  const screens = await Promise.all(kinds.map(getContactsScreen));
+  return {
+    hoy: todayISO(),
+    llamadas_esta_semana: Object.fromEntries(kinds.map((k, i) => [k, screens[i].stats.calls])),
+    contactos: screens.flatMap((s) =>
+      s.contacts.map((c) => ({
+        id: c.id,
+        nombre: c.name,
+        tipo: c.kind,
+        fase: c.stage,
+        telefono: c.phone,
+        web: c.web,
+        proxima_llamada: c.next_call,
+        llamadas: c.calls,
+        ultima_llamada: c.lastCall,
+        notas: c.notes,
+      })),
+    ),
+  };
+}
+
 /** Pestaña Clientes: total facturado, €/hora y sus proyectos. */
 export async function getClientsOverview() {
   const { clients, projects, invoices } = await loadFreelance();

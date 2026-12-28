@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONTACT_KINDS, keysOf } from "@/lib/constants";
+import { ContactsInput } from "./contacts-input";
 import { CONTACT_STAGES, auditPrompt, callsThisWeek, contactKind, nextStage, sortContacts, validStage } from "./contacts";
 
 describe("contactos (spec 022)", () => {
@@ -44,10 +45,18 @@ describe("contactos (spec 022)", () => {
     expect(sorted.map((c) => c.name)).toEqual(["Jueves", "Sin fecha", "No"]);
   });
 
+  it("Claude no manda webs que no sean http ni listas vacías", () => {
+    expect(ContactsInput.safeParse([{ nombre: "Sol", web: "https://sol.es" }]).success).toBe(true);
+    expect(ContactsInput.safeParse([{ nombre: "Sol", web: "javascript:alert(1)" }]).success).toBe(false);
+    expect(ContactsInput.safeParse([]).success).toBe(false);
+  });
+
   it("la auditoría lleva las notas y pide no inventar", () => {
-    const prompt = auditPrompt({ name: "Barbería Sol", web: null, notes: "Cogen citas por WhatsApp" });
+    const prompt = auditPrompt({ id: "abc", name: "Barbería Sol", web: null, notes: "Cogen citas por WhatsApp" });
     expect(prompt).toContain("Barbería Sol");
     expect(prompt).toContain("Cogen citas por WhatsApp");
     expect(prompt).toContain("No inventes");
+    expect(prompt).toContain("guardar_contactos");
+    expect(prompt).toContain("abc");
   });
 });

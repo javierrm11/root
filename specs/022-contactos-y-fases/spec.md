@@ -13,6 +13,7 @@ Pedido por el usuario el 28 dic 2026: llamar cada semana a negocios (vender Cita
 - CA-2: «Llamada hecha» suma una llamada a la semana y quita la próxima llamada si ya tocaba.
 - CA-3: «Pasar a…» sigue el camino normal, sin «Volver a llamar» ni «No».
 - CA-4: nadie ve los contactos de otro usuario (RLS).
+- CA-5: Claude lee los contactos y los crea o edita por MCP; las notas se añaden sin borrar y no puede borrar contactos.
 
 ## Pendiente del usuario
 Visto bueno a las fases. Después, aplicar `20261230000000_contactos.sql` **antes** de subir el código.
