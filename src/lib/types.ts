@@ -91,6 +91,20 @@ export type LinkedinPost = Owned & {
   publish_time: string;
   reason: string | null;
   published_at: string | null;
+  /** Programado para publicarse solo en ese instante (spec 023); null = sin programar. */
+  scheduled_at: string | null;
+  /** Reserva mientras se está publicando. */
+  claimed_at: string | null;
+  publish_error: string | null;
+  linkedin_urn: string | null;
+};
+
+/** Conexión de LinkedIn de un usuario (spec 023). `token` va cifrado. */
+export type LinkedinAccount = Owned & {
+  name: string;
+  member_urn: string;
+  token: string;
+  expires_at: string;
 };
 
 export type StudyFile = Owned & {

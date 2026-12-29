@@ -25,6 +25,7 @@ Orden: 002 → 003 → 001 (D-008).
 | 020 | Rediseño «Tallo»: paleta verde, barra Hoy · Semana · + · Áreas y Hoy como una sola lista «Tu día» | en `main`; lint, tipos, unit y build en verde; e2e sin ejecutar; sin migraciones | Verlo en el iPhone |
 | 021 | Sección «Empresa» en la barra inferior (proyectos, ideas, clientes y finanzas), separada de los proyectos personales | en `main`; lint, tipos, unit y build en verde; integración y e2e sin ejecutar; migración `20261229000000_ambito_empresa.sql` aplicada en Supabase (confirmado por el usuario) | Verlo en el iPhone y pasar a Empresa las ideas que sean de negocio |
 | 022 | Empresa › Contactos: a quién llamar (venta o trabajo), fases de un cliente, formulario y llamadas de la semana; `ver_contactos` y `guardar_contactos` por MCP | en `main`; lint, tipos, unit y build en verde; integración y e2e sin ejecutar; migración `20261230000000_contactos.sql` aplicada en Supabase (confirmado por el usuario); fases aprobadas | Reconectar el conector en claude.ai y apuntar los primeros contactos |
+| 023 | Publicar en LinkedIn desde root: botón «Programar» en cada post y conexión de LinkedIn en Ajustes | en `main`; lint, tipos, unit y build en verde; integración y e2e sin ejecutar (D-020); migración `20261231000000_publicar_linkedin.sql` aplicada en Supabase (comprobado) | Con `LINKEDIN_CLIENT_ID` y `LINKEDIN_CLIENT_SECRET` en Vercel, ejecutar `supabase/manual/linkedin_cron.sql`, conectar en Ajustes y probar con un post real |
 
 ## Fixes
 

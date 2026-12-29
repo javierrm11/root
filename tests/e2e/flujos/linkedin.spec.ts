@@ -176,3 +176,26 @@ test("CA-16: copiar, marcar como publicado y como pendiente (persiste) y borrar 
   await expect(page.getByText(EMPTY, { exact: true })).toBeVisible();
   await expect(page.getByText(title, { exact: true })).toHaveCount(0);
 });
+
+test("spec 023, CA-15: con LinkedIn conectado se programa un post y se le quita la programación", async ({ page, sembrar, usuario, dia }) => {
+  const title = unique("Programable");
+  // La cuenta se siembra: programar no habla con LinkedIn.
+  await sembrar("linkedin_accounts", {
+    name: "Persona",
+    member_urn: "urn:li:person:e2e",
+    token: "v1.x.y.z",
+    expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+  });
+  await post(usuario, sembrar, { title, publish_date: dia(2) });
+
+  await page.goto("/contenido/linkedin");
+  const card = () => tarjeta(page, title);
+  await card().getByRole("button", { name: "Programar", exact: true }).click();
+  await expect(card().getByText("Programado", { exact: true })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(card().getByText("Programado", { exact: true })).toBeVisible();
+  await card().getByRole("button", { name: "Quitar programación" }).click();
+  await expect(card().getByText("Pendiente", { exact: true })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+});

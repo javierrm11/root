@@ -5,6 +5,7 @@ import { appUserEmails, runAsOwner, runAsUser, sameSecret } from "@/lib/supabase
 import { requireUser } from "@/lib/supabase/server";
 import { getSettings } from "@/features/ajustes/queries";
 import { postsOn } from "@/features/contenido/linkedin";
+import { expiryNotice } from "@/features/contenido/linkedin-publish";
 import { getContentToday } from "@/features/contenido/queries";
 import { getGymToday } from "@/features/gym/queries";
 import { getToday } from "@/features/hoy/queries";
@@ -84,9 +85,11 @@ async function morningNotifications(today: string, on: On): Promise<NewNotificat
     const posts = await postsOn(supabase, today);
     const parts = [
       ...content.today.map((t) => `${t.task.label.toLowerCase()} «${t.video.title}»`),
-      ...posts.map((p) => `LinkedIn: «${p.title}» a las ${formatTime(p.publish_time)}`),
+      ...posts.map((p) => `LinkedIn: «${p.title}» ${p.scheduled_at ? "sale solo " : ""}a las ${formatTime(p.publish_time)}`),
     ];
     if (parts.length) lines.push(`Contenido: ${parts.join(" · ")}`);
+    const expiry = await expiryNotice(today);
+    if (expiry) list.push(expiry);
   }
   if (on.gym) {
     const gym = await getGymToday();

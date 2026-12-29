@@ -55,6 +55,7 @@ Variables en `.env` (plantilla en `.env.example`):
 | `CRON_SECRET` | Vercel Cron lo manda en `Authorization: Bearer …` |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push; se generan con `npx web-push generate-vapid-keys` |
 | `GOOGLE_PLACES_API_KEY` | Solo servidor: «Buscar empresas» (Places API (New), spec 018). Sin ella, la búsqueda da un error en pantalla; clave restringida a esa API y con tope de gasto |
+| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Solo servidor: app de LinkedIn para publicar (spec 023). Sin ellas, Ajustes dice «Sin configurar». Del secreto sale la clave que cifra el permiso guardado |
 
 ## Tests
 
@@ -64,7 +65,7 @@ Variables en `.env` (plantilla en `.env.example`):
   - **e2e** (Playwright): en `tests/e2e/`. Corre en dos proyectos: `movil` (iPhone, WebKit) y `escritorio` (Chromium).
 - **Guardia de producción** (`tests/support/env.ts`).
   - Los tests solo leen `.env.test`, nunca `.env`.
-  - Se niegan a arrancar si la URL de Supabase no es `localhost` o `127.0.0.1`, o si Gemini, el push o Google Places tienen clave.
+  - Se niegan a arrancar si la URL de Supabase no es `localhost` o `127.0.0.1`, o si Gemini, el push, Google Places o LinkedIn tienen clave.
   - El servidor de e2e recibe todas las claves de `.env.example` de forma explícita, porque Next no pisa las variables que ya existen.
 - **Integración sin mockear Next.** Las Server Actions, el MCP y el cron se llaman dentro de `runAsUser(email, …)`, la misma sesión sin cookies que usan el MCP y el cron. Solo se sustituye `server-only` por un stub (alias en `vitest.config.mts`).
   - `web-push` se simula con `vi.mock`. Las claves VAPID falsas se ponen después de la guardia y antes de importar la ruta, porque `lib/push.ts` las lee al importarse.
@@ -116,6 +117,8 @@ src/app/
     empleo/(tabs)/       Currículum · Ofertas · Empresas (TopNav); `/empleo` y `/curriculum` redirigen a `empleo/curriculum` (menú de Brote: «Empleo»)
     empleo/oferta/[id]         ficha de una oferta: Encaje · Mi CV · Llamada · Oferta
   api/mcp/[secret]        servidor MCP para Claude (mcp-handler)
+  api/linkedin/              conectar y callback de LinkedIn (spec 023)
+  api/cron/linkedin          programador de publicaciones de LinkedIn (lo llama Supabase, supabase/manual/)
   api/cron/notificaciones avisos por push (vercel.json: ?momento=manana 07:00 UTC y ?momento=tarde 19:00 UTC)
     habitos, bandeja, ajustes  se abren desde el avatar de Hoy
 src/components/ui/        primitivas reutilizables (ver abajo)
@@ -223,6 +226,7 @@ la pantalla sale ya con datos.
   - `…_empresas_cercanas.sql`: empresas cercanas (`job_companies`, con distancia, estado y correo) y su enum `company_status` (spec 018).
   - `…_ambito_empresa.sql`: `projects.scope` e `ideas.scope` (enum `project_scope`: `personal` o `empresa`) (spec 021).
   - `…_contactos.sql`: a quién llamar (`contacts`, con `kind` venta o trabajo, fase y próxima llamada) y llamadas hechas (`contact_calls`) (spec 022).
+  - `…_publicar_linkedin.sql`: programación y resultado de cada publicación (`linkedin_posts.scheduled_at`, `claimed_at`, `publish_error`, `linkedin_urn`) y conexión de LinkedIn (`linkedin_accounts`) (spec 023).
   - `…_modo_examen.sql`: modalidad `examen` de las tandas (valor nuevo de `practice_mode`) y su corrección: `practice_sets.score`, `feedback` y `corrected_at`, y `practice_items.feedback` (spec 019).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos), `{user_id}/education/…` y `{user_id}/curriculum/` (el CV). Los PDF de `{user_id}/ofertas/` (spec 016) ya no se usan ni se leen: se borran a mano en el panel de Supabase. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - La tabla `flashcards` sigue en la base de datos pero sin uso: las flashcards se quitaron (spec 008, D-026).
@@ -332,8 +336,16 @@ la pantalla sale ya con datos.
 ### LinkedIn (spec 015, D-040)
 - Pestaña «LinkedIn» de Contenido (`/contenido/linkedin`). Claude guarda **publicaciones completas** por MCP, también por iniciativa propia cuando de la conversación sale algo que valga un post: `guardar_post_linkedin` (título, texto de hasta 3 000 letras con párrafos separados por una línea en blanco, día y hora recomendados, motivo, y el dibujo de una imagen en SVG con su descripción) y `ver_posts_linkedin` (pendientes y los 10 últimos publicados). **Guarda en silencio**: no manda push. Con `id` edita (conserva la imagen y el motivo si no los manda); no borra ni marca como publicado.
 - Tabla `linkedin_posts` (`title`, `body`, `image_path`, `image_alt`, `publish_date`, `publish_time`, `reason`, `published_at`). La imagen es un PNG dibujado en el servidor con `drawSvgToPng` (`figures.ts`, el mismo método de las figuras) en `{user_id}/linkedin/`; se borra con el post o al sustituirla.
-- Lógica pura en `features/contenido/linkedin-input.ts` (`LinkedinPostInput`, que normaliza el texto antes de contar; `normalizePostText`, `postDayError`: no se guarda un día pasado; `postWhenLabel`); servidor en `linkedin.ts` (`savePost`, `listPostsForClaude`, `getLinkedinPosts`, `postsOn`) y `linkedin-actions.ts` (`setPostPublished`, `deleteLinkedinPost`). En la app solo se copia el texto (`CopyButton`), se abre la imagen, se marca como publicado y se borra: para cambiar algo se le pide a Claude.
+- Lógica pura en `features/contenido/linkedin-input.ts` (`LinkedinPostInput`, que normaliza el texto antes de contar; `normalizePostText`, `postDayError`: no se guarda un día pasado; `postWhenLabel`); servidor en `linkedin.ts` (`savePost`, `listPostsForClaude`, `getLinkedinPosts`, `postsOn`) y `linkedin-actions.ts` (`setPostPublished`, `deleteLinkedinPost`). En la app se programa o publica (abajo), se copia el texto (`CopyButton`), se abre la imagen, se marca como publicado y se borra: para cambiar algo se le pide a Claude.
 - El resumen de la mañana del cron añade «LinkedIn: «T» a las HH:MM» (posts pendientes de hoy) a la línea de contenido, bajo el interruptor «Grabar o publicar hoy»; el calendario global los muestra en el área Contenido (`type: "post"`).
+
+### Publicar en LinkedIn (spec 023, D-047)
+- **Solo sale lo que programa el usuario** («Programar», o «Publicar ahora» si la hora ya pasó). Claude no tiene herramienta para ello, y si edita un post programado, `savePost` le quita la programación.
+- **Conexión** en Ajustes › LinkedIn (`api/linkedin/conectar` y `callback`, `linkedin-connect.ts`). El permiso dura 60 días y se guarda cifrado en `linkedin_accounts` (`linkedin-token.ts`); las pantallas solo leen nombre y caducidad.
+- **Nunca dos veces:** se reserva el post (`claimed_at`) antes de llamar a LinkedIn y **no hay reintentos automáticos**. Con más de 6 horas de retraso no sale.
+- **Hora:** Supabase (`pg_cron`) llama a `api/cron/linkedin` cada 5 minutos; la tarea se crea a mano con `supabase/manual/linkedin_cron.sql`.
+- Todo lo de la API está en `linkedin-api.ts` (`ugcPosts`, público); publicar, en `linkedin-publish.ts`; las reglas puras (hora de Madrid, estados, caducidad), en `linkedin-publish-logic.ts`.
+- Avisos bajo «Grabar o publicar hoy»: publicado, fallido y permiso a 7 y 1 día de caducar.
 
 ## Gym y objetivos (fase 4)
 

@@ -95,6 +95,20 @@ export async function appUserEmails(): Promise<string[]> {
   return data.users.map((u) => u.email).filter((e): e is string => Boolean(e));
 }
 
+/**
+ * Quién tiene posts de LinkedIn programados cuya hora ha llegado (spec 023), para no iniciar sesión cada 5 minutos como
+ * todos. Sin SUPABASE_SECRET_KEY no se puede mirar: solo el dueño (null = su sesión).
+ */
+export async function emailsWithDueLinkedinPosts(now: string): Promise<Array<string | null>> {
+  if (!process.env.SUPABASE_SECRET_KEY) return [null];
+  const admin = adminClient();
+  const { data, error } = await admin.from("linkedin_posts").select("user_id").is("published_at", null).lte("scheduled_at", now);
+  if (error) throw new Error(error.message);
+  const ids = [...new Set((data ?? []).map((row) => row.user_id as string))];
+  const users = await Promise.all(ids.map((id) => admin.auth.admin.getUserById(id)));
+  return users.flatMap(({ data: found }) => (found.user?.email ? [found.user.email] : []));
+}
+
 /** Email del usuario cuyo conector de Claude usa este secreto (settings.mcp_secret), o null. */
 export async function emailForMcpSecret(secret: string) {
   if (!process.env.SUPABASE_SECRET_KEY || !/^[a-f0-9]{48}$/.test(secret)) return null;

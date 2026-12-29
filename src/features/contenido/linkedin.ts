@@ -7,6 +7,7 @@ import { removePaths, signPaths } from "@/lib/storage";
 import { must, requireUser, type Db } from "@/lib/supabase/server";
 import type { LinkedinPost } from "@/lib/types";
 import { LinkedinPostInput, postDayError } from "./linkedin-input";
+import { failureReason, postState, publishAction, publishInstant, type LinkedinPostState, type PublishAction } from "./linkedin-publish-logic";
 
 // Publicaciones de LinkedIn (spec 015): guardado y lectura. Las escribe Claude por MCP, en silencio (sin avisos).
 
@@ -32,10 +33,19 @@ export async function savePost(input: LinkedinPostInput): Promise<{ error: strin
   if (dayError) return { error: dayError };
 
   let previousPath: string | null = null;
+  let wasScheduled = false;
   if (editId) {
-    const existing = await supabase.from("linkedin_posts").select("id, image_path").eq("id", editId).maybeSingle().then(must<Pick<LinkedinPost, "id" | "image_path"> | null>);
+    type Existing = Pick<LinkedinPost, "image_path" | "publish_date" | "published_at" | "scheduled_at" | "claimed_at" | "publish_error">;
+    const existing = await supabase
+      .from("linkedin_posts")
+      .select("image_path, publish_date, published_at, scheduled_at, claimed_at, publish_error")
+      .eq("id", editId)
+      .maybeSingle()
+      .then(must<Existing | null>);
     if (!existing) return { error: NOT_FOUND };
+    if (postState(existing) === "publicando") return { error: "Se está publicando ahora mismo: espera un momento" };
     previousPath = existing.image_path;
+    wasScheduled = Boolean(existing.scheduled_at) && !existing.published_at;
   }
 
   let newPath: string | null = null;
@@ -57,6 +67,8 @@ export async function savePost(input: LinkedinPostInput): Promise<{ error: strin
     body: texto,
     publish_date: dia,
     publish_time: hora,
+    // Editar quita la programación: solo se publica el texto que el usuario aprobó (spec 023).
+    ...(editId ? { scheduled_at: null, claimed_at: null, publish_error: null } : {}),
     // Al editar, un motivo que no llega se conserva; uno vacío lo quita.
     ...(editId && motivo === undefined ? {} : { reason: motivo || null }),
     ...(newPath ? { image_path: newPath, image_alt: imagen_descripcion ?? null } : {}),
@@ -82,7 +94,11 @@ export async function savePost(input: LinkedinPostInput): Promise<{ error: strin
     .limit(1)
     .maybeSingle()
     .then(must<Pick<LinkedinPost, "title"> | null>);
-  return other ? { id, aviso: `Ya hay otro post pendiente ese día: «${other.title}»` } : { id };
+  const avisos = [
+    wasScheduled ? "Estaba programado y ya no lo está: el usuario tiene que volver a pulsar «Programar»" : null,
+    other ? `Ya hay otro post pendiente ese día: «${other.title}»` : null,
+  ].filter(Boolean);
+  return avisos.length ? { id, aviso: avisos.join(". ") } : { id };
 }
 
 /** ver_posts_linkedin: todos los pendientes (por día y hora) y los últimos publicados, con el texto completo. */
@@ -114,15 +130,23 @@ export async function listPostsForClaude() {
     tiene_imagen: Boolean(p.image_path),
     publicado: Boolean(p.published_at),
     publicado_el: p.published_at,
+    ...(p.scheduled_at && !p.published_at ? { programado: true } : {}),
   }));
 }
 
-export type LinkedinPostState = "pendiente" | "paso" | "publicado";
+export type LinkedinPostView = LinkedinPost & {
+  imageUrl: string | null;
+  state: LinkedinPostState;
+  /** Botón de publicación que toca (spec 023). */
+  action: PublishAction;
+  /** Por qué no se publicó, si ha fallado. */
+  failure: string | null;
+};
 
 /** Lo que pinta la pestaña: pendientes por fecha (el más próximo arriba), luego publicados (el más reciente arriba). */
-export async function getLinkedinPosts(): Promise<Array<LinkedinPost & { imageUrl: string | null; state: LinkedinPostState }>> {
+export async function getLinkedinPosts(): Promise<LinkedinPostView[]> {
   const { supabase } = await requireUser();
-  const today = todayISO();
+  const now = new Date();
   const posts = await supabase
     .from("linkedin_posts")
     .select("*")
@@ -130,8 +154,16 @@ export async function getLinkedinPosts(): Promise<Array<LinkedinPost & { imageUr
     .order("publish_time")
     .then(must<LinkedinPost[]>);
   const urls = await signPaths(supabase, posts.map((p) => p.image_path));
-  const stateOf = (p: LinkedinPost): LinkedinPostState => (p.published_at ? "publicado" : p.publish_date < today ? "paso" : "pendiente");
-  const withState = posts.map((p) => ({ ...p, imageUrl: p.image_path ? (urls.get(p.image_path) ?? null) : null, state: stateOf(p) }));
+  const withState = posts.map((p) => {
+    const state = postState(p, now);
+    return {
+      ...p,
+      imageUrl: p.image_path ? (urls.get(p.image_path) ?? null) : null,
+      state,
+      action: publishAction(state, publishInstant(p.publish_date, p.publish_time), now),
+      failure: state === "fallo" ? failureReason(p) : null,
+    };
+  });
   const pending = withState.filter((p) => p.state !== "publicado");
   const published = withState
     .filter((p) => p.state === "publicado")
@@ -143,9 +175,9 @@ export async function getLinkedinPosts(): Promise<Array<LinkedinPost & { imageUr
 export async function postsOn(supabase: Db, day: string) {
   return supabase
     .from("linkedin_posts")
-    .select("title, publish_time")
+    .select("title, publish_time, scheduled_at")
     .eq("publish_date", day)
     .is("published_at", null)
     .order("publish_time")
-    .then(must<Array<Pick<LinkedinPost, "title" | "publish_time">>>);
+    .then(must<Array<Pick<LinkedinPost, "title" | "publish_time" | "scheduled_at">>>);
 }

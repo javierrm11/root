@@ -591,7 +591,7 @@ export const MCP_TOOLS: ToolDef[] = [
       "dia y hora: elige con criterio; por defecto de martes a jueves por la mañana, entre las 8:00 y las 10:00, o a mediodía, y sin repetir día con otro post pendiente. " +
       "El día debe ser hoy o posterior (hora de Madrid). motivo: por qué ese día y esa hora. " +
       "Sin id crea un post nuevo; con el id de uno existente lo edita (si no mandas imagen_svg conserva la imagen que tiene; si la mandas, la sustituye). " +
-      "No borra ni marca como publicado: eso lo hace el usuario en la app.",
+      "No borra, no marca como publicado, no programa ni publica: eso lo hace el usuario en la app. Editar un post programado le quita la programación.",
     input: LinkedinPostInput,
     run: async (post) => {
       const result = await savePost(post);

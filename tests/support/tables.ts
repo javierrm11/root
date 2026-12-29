@@ -76,6 +76,8 @@ export const MINIMAL_ROWS: Record<string, RowFactory> = {
   topic_formulas: async (db) => ({ topic_id: await topic(db), title: "Fórmula", formula: "x" }),
   // spec 015: publicaciones de LinkedIn
   linkedin_posts: async () => ({ title: "Post", body: "Texto", publish_date: "2026-12-20", publish_time: "09:00" }),
+  // spec 023: conexión de LinkedIn (una por usuario)
+  linkedin_accounts: async () => ({ name: "Persona", member_urn: "urn:li:person:test", token: "v1.x.y.z", expires_at: "2027-01-01T00:00:00Z" }),
   // spec 016: ofertas de empleo
   job_offers: async () => ({ title: "Oferta", company: "Acme", source: "linkedin", dedupe_key: "acme|oferta|linkedin" }),
   // spec 018: empresas cercanas (place_id único por usuario)
