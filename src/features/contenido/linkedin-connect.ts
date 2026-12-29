@@ -1,6 +1,6 @@
 import "server-only";
 import { requireUser } from "@/lib/supabase/server";
-import { exchangeCode, linkedinKeys } from "./linkedin-api";
+import { exchangeCode, LinkedinConnectError, linkedinKeys } from "./linkedin-api";
 import { encryptToken } from "./linkedin-token";
 
 // La vuelta de LinkedIn al conectar (spec 023). El `state` de la cookie, atado a la sesión, impide que alguien
@@ -10,7 +10,7 @@ export const STATE_COOKIE = "li_state";
 export const CALLBACK_PATH = "/api/linkedin/callback";
 
 /** Lo que Ajustes dice al volver (`?linkedin=`). */
-export type ConnectResult = "conectado" | "denegado" | "error" | "sin-configurar";
+export type ConnectResult = "conectado" | "denegado" | "sin-configurar" | "caducado" | "claves" | "permiso" | "perfil" | "guardar" | "error";
 
 /** Dirección pública de la app según la petición; LinkedIn exige que la de vuelta sea exactamente la registrada. */
 export function publicOrigin(request: Request) {
@@ -32,7 +32,7 @@ export async function completeConnection(input: {
   const keys = linkedinKeys();
   if (!keys) return "sin-configurar";
   const { supabase, userId } = await requireUser();
-  if (!input.state || input.cookie !== stateCookie(input.state, userId)) return "error";
+  if (!input.state || input.cookie !== stateCookie(input.state, userId)) return "caducado";
   if (input.error) return "denegado";
   if (!input.code) return "error";
 
@@ -48,8 +48,11 @@ export async function completeConnection(input: {
       },
       { onConflict: "user_id" },
     );
-    return error ? "error" : "conectado";
-  } catch {
-    return "error";
+    if (!error) return "conectado";
+    console.error("LinkedIn: no se guardó la conexión", error.code, error.message);
+    return "guardar";
+  } catch (error) {
+    console.error("LinkedIn: no se pudo conectar", error instanceof Error ? error.message : error);
+    return error instanceof LinkedinConnectError ? error.step : "error";
   }
 }

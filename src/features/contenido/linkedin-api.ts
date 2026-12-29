@@ -41,6 +41,16 @@ const restli = (token: string) => ({
   "X-Restli-Protocol-Version": "2.0.0",
 });
 
+/** Fallo al conectar, con el paso en el que se quedó para decirlo en Ajustes. */
+export class LinkedinConnectError extends Error {
+  constructor(
+    readonly step: "claves" | "permiso" | "perfil",
+    detail: string,
+  ) {
+    super(detail);
+  }
+}
+
 /** Canjea el código de la vuelta de LinkedIn por el permiso y pregunta de quién es. */
 export async function exchangeCode(code: string, redirectUri: string, keys: { id: string; secret: string }) {
   const tokenResponse = await call(`${OAUTH}/accessToken`, {
@@ -48,14 +58,19 @@ export async function exchangeCode(code: string, redirectUri: string, keys: { id
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri, client_id: keys.id, client_secret: keys.secret }),
   });
-  if (!tokenResponse.ok) throw rejected("LinkedIn no ha dado el permiso", tokenResponse.status);
+  if (!tokenResponse.ok) {
+    // Solo el código y la explicación de LinkedIn: ahí no viajan ni las claves ni el permiso.
+    const body = (await tokenResponse.json().catch(() => ({}))) as { error?: string; error_description?: string };
+    const step = tokenResponse.status === 401 || body.error === "invalid_client" ? "claves" : "permiso";
+    throw new LinkedinConnectError(step, `accessToken ${tokenResponse.status}: ${body.error ?? ""} ${body.error_description ?? ""}`);
+  }
   const { access_token: token, expires_in: seconds } = (await tokenResponse.json()) as { access_token?: string; expires_in?: number };
-  if (!token || !seconds) throw new LinkedinError("LinkedIn no ha dado el permiso");
+  if (!token || !seconds) throw new LinkedinConnectError("permiso", "accessToken sin permiso");
 
   const userResponse = await call(`${API}/userinfo`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!userResponse.ok) throw rejected("No se pudo leer tu perfil", userResponse.status);
+  if (!userResponse.ok) throw new LinkedinConnectError("perfil", `userinfo ${userResponse.status}`);
   const user = (await userResponse.json()) as { sub?: string; name?: string };
-  if (!user.sub) throw new LinkedinError("No se pudo leer tu perfil");
+  if (!user.sub) throw new LinkedinConnectError("perfil", "userinfo sin identificador");
 
   return { token, expiresInSeconds: seconds, memberUrn: `urn:li:person:${user.sub}`, name: user.name ?? "" };
 }

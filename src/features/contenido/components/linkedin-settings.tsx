@@ -6,19 +6,25 @@ import { formatDay, todayISO } from "@/lib/dates";
 import { screenCache } from "@/lib/cache";
 import { disconnectLinkedin } from "../linkedin-actions";
 import { linkedinKeys } from "../linkedin-api";
+import type { ConnectResult } from "../linkedin-connect";
 import { getLinkedinAccount } from "../linkedin-publish";
 
-const RESULTS: Record<string, string> = {
+const RESULTS: Record<ConnectResult, string> = {
   conectado: "LinkedIn conectado.",
   denegado: "No has dado el permiso en LinkedIn.",
-  error: "No se pudo conectar. Inténtalo otra vez.",
   "sin-configurar": "Faltan las claves de LinkedIn en el servidor.",
+  caducado: "La conexión caducó o volvió a otro navegador. Pulsa «Conectar LinkedIn» otra vez.",
+  claves: "LinkedIn no acepta las claves de la app. Revisa LINKEDIN_CLIENT_ID y LINKEDIN_CLIENT_SECRET en Vercel y vuelve a desplegar.",
+  permiso: "LinkedIn no ha dado el permiso. Pulsa «Conectar LinkedIn» otra vez.",
+  perfil: "No se pudo leer tu perfil. Comprueba que la app de LinkedIn tiene el producto «Sign In with LinkedIn using OpenID Connect».",
+  guardar: "LinkedIn dio el permiso, pero no se pudo guardar en la base de datos.",
+  error: "No se pudo conectar con LinkedIn. Inténtalo otra vez.",
 };
 
 /** Lo que pasó al volver de LinkedIn (`?linkedin=`). */
 export async function LinkedinResult({ searchParams }: { searchParams: Promise<{ linkedin?: string | string[] }> }) {
   const { linkedin } = await searchParams;
-  const message = typeof linkedin === "string" && Object.hasOwn(RESULTS, linkedin) ? RESULTS[linkedin] : null;
+  const message = typeof linkedin === "string" && Object.hasOwn(RESULTS, linkedin) ? RESULTS[linkedin as ConnectResult] : null;
   if (!message) return null;
   return (
     <p role="status" className="text-sm font-semibold">

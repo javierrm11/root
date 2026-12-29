@@ -213,9 +213,9 @@ describe("conexión (CA-13)", () => {
 
   it("no guarda nada con otro state, otra sesión o permiso denegado", async () => {
     await as(a, () => disconnectLinkedin());
-    expect(await as(a, () => completeConnection(input(a, { cookie: stateCookie("otro", a.id) })))).toBe("error");
-    expect(await as(a, () => completeConnection(input(a, { cookie: stateCookie("s1", b.id) })))).toBe("error");
-    expect(await as(a, () => completeConnection(input(a, { cookie: undefined })))).toBe("error");
+    expect(await as(a, () => completeConnection(input(a, { cookie: stateCookie("otro", a.id) })))).toBe("caducado");
+    expect(await as(a, () => completeConnection(input(a, { cookie: stateCookie("s1", b.id) })))).toBe("caducado");
+    expect(await as(a, () => completeConnection(input(a, { cookie: undefined })))).toBe("caducado");
     expect(await as(a, () => completeConnection(input(a, { code: null, error: "user_cancelled_authorize" })))).toBe("denegado");
     expect(await as(a, () => getLinkedinAccount())).toBeNull();
   });
