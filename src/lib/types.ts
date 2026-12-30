@@ -18,6 +18,7 @@ import type {
   ContactKind,
   SubjectTone,
   VideoFormat,
+  VideoShot,
   VideoStage,
   PhotoAngle,
   GoalMetric,
@@ -255,6 +256,23 @@ export type ContentIdea = Owned & {
   format: VideoFormat;
   hashtags: string | null;
   notes: string | null;
+  /** Día de vídeo para el que la propuso Claude (spec 025); null = del banco. */
+  proposed_for: string | null;
+  reason: string | null;
+  /** Sustituida por otra tanda de ideas. */
+  dismissed: boolean;
+};
+
+/** Una parte del guion de un vídeo (`videos.scenes`). */
+export type VideoScene = {
+  title: string;
+  seconds: number;
+  shot: VideoShot;
+  /** Lo que se dice, literal ("" si no se habla). */
+  say: string;
+  visual: string;
+  text: string | null;
+  tip: string | null;
 };
 
 export type Video = Owned & {
@@ -274,6 +292,11 @@ export type Video = Owned & {
   body: string | null;
   cta: string | null;
   notes: string | null;
+  /** Guion por partes de Claude (spec 025); si lo hay, manda sobre hook, body y cta. */
+  scenes: VideoScene[] | null;
+  prep: string[];
+  caption: string | null;
+  script_at: string | null;
 };
 
 export type PublishWindow = Owned & { weekday: number; start_time: string; end_time: string; note: string | null };

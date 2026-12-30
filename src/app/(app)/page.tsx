@@ -8,7 +8,7 @@ import { Icon } from "@/components/ui/icon";
 import { Chip, Group, GroupRows, IconBadge, Row, Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { AGENDA_CATEGORIES, EXAM_KINDS, INVOICE_STATUS, STUDY_TASK_KINDS, VIDEO_FORMATS } from "@/lib/constants";
-import { capitalize, formatDay, formatLongDay, formatTime } from "@/lib/dates";
+import { addDays, capitalize, formatDay, formatLongDay, formatTime } from "@/lib/dates";
 import { formatMoney, plural } from "@/lib/format";
 import { deleteRow, setFlag } from "@/features/common/actions";
 import { toggleHabit } from "@/features/hoy/actions";
@@ -18,6 +18,8 @@ import { projectHref } from "@/features/proyectos/logic";
 import { orderThread, videoTaskDone } from "@/features/hoy/thread";
 import { ThreadList, type ThreadItem } from "@/features/hoy/thread-list";
 import { TaskRow } from "@/features/contenido/components/task-row";
+import { getVideoSlots } from "@/features/contenido/tiktok";
+import { slotNotice } from "@/features/contenido/tiktok-logic";
 import { toggleStudyTask } from "@/features/estudios/actions";
 import { GoalProgress } from "@/features/objetivos/components";
 import { TimerCard } from "@/features/estudios/components/time";
@@ -133,9 +135,11 @@ function threadItems({ today, agenda, habits, content, gym, plan }: Awaited<Retu
 async function Today() {
   "use cache: private";
   screenCache();
-  const [data, study] = await Promise.all([getToday(), getTimeToday()]);
+  const [data, study, video] = await Promise.all([getToday(), getTimeToday(), getVideoSlots()]);
   const { today, now, habits, streak, nextExam, priority, freelance, content, goals, plan, unread, week } = data;
   const { items, currentKey } = orderThread(threadItems(data), now);
+  // El vídeo de TikTok de hoy o de mañana, si falta elegir la idea o el guion.
+  const videoNotices = video.slots.filter((s) => s.day <= addDays(today, 1)).flatMap((s) => slotNotice(s, today) ?? []);
   const pending = items.filter((i) => !i.done).length;
   const habitsDone = habits.filter((h) => h.done).length;
   const planDone = plan.tasks.filter((t) => t.done).length;
@@ -235,6 +239,16 @@ async function Today() {
 
         <div>
           <WeekStrip week={week} today={today} card className="hidden lg:grid" />
+
+          {videoNotices.length > 0 && (
+            <Group title="TikTok">
+              <GroupRows>
+                {videoNotices.map((notice) => (
+                  <Row key={notice.title} large href={notice.url} leading={<IconBadge icon="video" tone="content" />} title={notice.title} subtitle={notice.body} />
+                ))}
+              </GroupRows>
+            </Group>
+          )}
 
           {nextExam && (
             <Link href="/estudios/examenes" className="mt-7 flex items-center gap-3 rounded-[20px] bg-surface p-4 shadow-[var(--shadow)] active:opacity-70">

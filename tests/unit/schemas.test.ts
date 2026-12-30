@@ -56,6 +56,9 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
       offerId: "o",
       offerTitle: "Backend",
       offerCompany: "Acme",
+      videoDay: "2027-01-04",
+      videoId: "v",
+      videoTitle: "Vídeo",
     };
     const kinds = [
       "plan",
@@ -76,6 +79,8 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
       "job_email",
       "company_emails",
       "grade_exam",
+      "video_ideas",
+      "video_script",
     ] as const;
     const prompts = [...kinds.map((kind) => buildPrompt(kind, ctx)), buildPrompt("practice", ctx, { modalidad: "examen" })].join(" ");
     const cited = new Set(prompts.match(/\b[a-z]+(?:_[a-z]+)+\b/g)?.filter((n) => !n.endsWith("_id")));
@@ -95,6 +100,8 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "guardar_formulas_tema",
         "guardar_guia",
         "guardar_guion_llamada",
+        "guardar_guion_video",
+        "guardar_ideas_tiktok",
         "guardar_ofertas",
         "guardar_resumen_tema",
         "guardar_tipos_ejercicio",
@@ -111,6 +118,8 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "ver_pagina_curriculum",
         "ver_practica",
         "ver_resumen_tema",
+        "ver_tiktok",
+        "ver_video",
       ],
     );
     for (const name of cited) expect(names, name).toContain(name);

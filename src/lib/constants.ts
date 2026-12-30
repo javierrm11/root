@@ -161,6 +161,13 @@ export const VIDEO_FORMATS = catalog({
   tendencia: { label: "Tendencia" },
 });
 
+/** Qué se graba en cada parte del guion de un vídeo (va en `videos.scenes`, no es un enum de Postgres). */
+export const VIDEO_SHOTS = catalog({
+  camara: { label: "A cámara", tone: "content" },
+  pantalla: { label: "Pantalla", tone: "study" },
+  recurso: { label: "Recurso", tone: "work" },
+});
+
 /** Las tres tareas con fecha de cada vídeo y su columna en la tabla videos. */
 export const VIDEO_TASKS = [
   { key: "record_date", label: "Grabar", tone: "content" },
@@ -222,7 +229,7 @@ export const NOTIFICATIONS = catalog({
   estudio: { label: "Bloques de estudio", short: "Los de la agenda de hoy, por la mañana" },
   plan: { label: "Plan de exámenes", short: "Las tareas de hoy, por la mañana" },
   examenes: { label: "Cuenta atrás de exámenes", short: "A 30, 14, 7, 3 y 1 día" },
-  contenido: { label: "Grabar o publicar hoy", short: "Tareas de contenido del día" },
+  contenido: { label: "Grabar o publicar hoy", short: "Tareas de contenido del día, ideas y guion de TikTok" },
   facturas: { label: "Facturas vencidas", short: "Las que pasan de su fecha" },
   gym: { label: "Entreno del día", short: "La rutina que toca" },
   racha: { label: "Racha en peligro", short: "Por la tarde, si aún no has hecho nada" },
@@ -315,6 +322,7 @@ export type NotificationKind = keyof typeof NOTIFICATIONS;
 
 export type VideoStage = keyof typeof VIDEO_STAGES;
 export type VideoFormat = keyof typeof VIDEO_FORMATS;
+export type VideoShot = keyof typeof VIDEO_SHOTS;
 export type VideoTask = (typeof VIDEO_TASKS)[number]["key"];
 
 export type IdeaCriterion = (typeof IDEA_CRITERIA)[number]["key"];

@@ -9,6 +9,8 @@ import { VIDEO_FORMATS, VIDEO_STAGES, VIDEO_TASKS } from "@/lib/constants";
 import { formatShortDay, formatTime } from "@/lib/dates";
 import { deleteVideo, saveVideo, setVideoStage } from "@/features/contenido/actions";
 import { VideoFields } from "@/features/contenido/components/fields";
+import { VideoCaption, VideoScript } from "@/features/contenido/components/video-script";
+import { AskClaude } from "@/features/estudios/components/ask-claude";
 import { STAGE_ORDER, nextStage } from "@/features/contenido/logic";
 import { getVideo } from "@/features/contenido/queries";
 
@@ -38,6 +40,7 @@ async function VideoView({ id }: { id: string }) {
   screenCache();
   const video = await getVideo(id);
   const next = nextStage(video.stage);
+  const scripted = Boolean(video.scenes?.length);
   const script = [
     ["Gancho · 0–3 s", video.hook],
     ["Desarrollo", video.body],
@@ -47,7 +50,8 @@ async function VideoView({ id }: { id: string }) {
     ["Duración", video.duration_s ? `${video.duration_s} s` : null],
     ["Hora", video.publish_time ? formatTime(video.publish_time) : null],
     ["Sonido", video.sound],
-    ["Hashtags", video.hashtags],
+    // Con descripción, los hashtags van en su tarjeta.
+    ["Hashtags", video.caption ? null : video.hashtags],
     ["Notas", video.notes],
   ].filter((d): d is [string, string] => Boolean(d[1]));
 
@@ -79,19 +83,33 @@ async function VideoView({ id }: { id: string }) {
 
       <Columns>
       <div>
-      <Section title="Guion">
-        <div className="divide-y divide-line">
-          {script.map(([label, value]) => (
-            <div key={label} className="flex flex-col gap-1 py-3">
-              <span className="section-title text-acc">{label}</span>
-              <p className="text-[15px] leading-relaxed whitespace-pre-line">{value || <span className="text-muted">Sin escribir todavía</span>}</p>
-            </div>
-          ))}
+      {scripted ? (
+        <VideoScript video={video} />
+      ) : (
+        <Section title="Guion">
+          <div className="divide-y divide-line">
+            {script.map(([label, value]) => (
+              <div key={label} className="flex flex-col gap-1 py-3">
+                <span className="section-title text-acc">{label}</span>
+                <p className="text-[15px] leading-relaxed whitespace-pre-line">{value || <span className="text-muted">Sin escribir todavía</span>}</p>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+      {video.stage !== "publicado" && (
+        <div className="mt-3.5 flex">
+          <AskClaude
+            kind="video_script"
+            context={{ videoId: video.id, videoTitle: video.title, hasScript: scripted }}
+            label={scripted ? "Cambiar el guion con Claude" : "Pedir el guion a Claude"}
+            variant={scripted ? "small" : "primary"}
+          />
         </div>
-      </Section>
-
+      )}
       </div>
       <div>
+      {video.caption && <VideoCaption video={video} />}
       {details.length > 0 && (
         <Section title="Detalles">
           <RowList>

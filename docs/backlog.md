@@ -30,3 +30,4 @@ Orden acordado: #2 → #3 → #1 (D-007, D-008).
 | 24 | Modo examen: tanda sin solución con cuenta atrás opcional, que Claude corrige con las fotos del usuario y guarda la nota sobre 10 (con 8 o más, el tipo pasa a dominado) | `specs/019-modo-examen` | hecha | Petición del usuario (2026-12-27). Integración y e2e sin ejecutar; migración `20261228000000_modo_examen.sql` pendiente de aplicar |
 | 25 | Publicar en LinkedIn desde root con el botón «Programar» (API oficial, gratis) | `specs/023-publicar-linkedin` | programada, sin desplegar | Petición del usuario (2026-12-29) |
 | 26 | Imágenes de LinkedIn con plantilla propia (1080×1350, fotos, iconos y firma javierm.dev) | `specs/024-imagenes-linkedin` | hecha | Petición del usuario (2026-12-29). Integración sin ejecutar |
+| 27 | TikTok: 5 ideas la víspera, elección y guion completo con Claude | `specs/025-guion-tiktok` | hecha, sin desplegar | Petición del usuario (2026-12-30). Integración sin ejecutar |

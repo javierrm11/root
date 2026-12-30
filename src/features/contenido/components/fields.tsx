@@ -58,15 +58,20 @@ export function VideoFields({ video }: { video?: Video }) {
           <Input name="publish_time" type="time" defaultValue={video?.publish_time?.slice(0, 5) ?? ""} />
         </Field>
       </FieldRow>
-      <Field label="Gancho · 0–3 s">
-        <Textarea name="hook" defaultValue={video?.hook ?? ""} className="min-h-16" />
-      </Field>
-      <Field label="Desarrollo">
-        <Textarea name="body" defaultValue={video?.body ?? ""} />
-      </Field>
-      <Field label="Llamada a la acción">
-        <Input name="cta" defaultValue={video?.cta ?? ""} placeholder="Sígueme para la parte 2" />
-      </Field>
+      {/* Con el guion por partes de Claude, los cambios se le piden a él. */}
+      {!video?.scenes?.length && (
+        <>
+          <Field label="Gancho · 0–3 s">
+            <Textarea name="hook" defaultValue={video?.hook ?? ""} className="min-h-16" />
+          </Field>
+          <Field label="Desarrollo">
+            <Textarea name="body" defaultValue={video?.body ?? ""} />
+          </Field>
+          <Field label="Llamada a la acción">
+            <Input name="cta" defaultValue={video?.cta ?? ""} placeholder="Sígueme para la parte 2" />
+          </Field>
+        </>
+      )}
       <FieldRow>
         <Field label="Duración (s)">
           <Input name="duration_s" type="number" inputMode="numeric" min={1} max={600} defaultValue={video?.duration_s ?? ""} />
@@ -75,6 +80,9 @@ export function VideoFields({ video }: { video?: Video }) {
           <Input name="sound" defaultValue={video?.sound ?? ""} placeholder="Audio original" />
         </Field>
       </FieldRow>
+      <Field label="Descripción de TikTok">
+        <Textarea name="caption" defaultValue={video?.caption ?? ""} className="min-h-20" />
+      </Field>
       <Field label="Hashtags">
         <Input name="hashtags" defaultValue={video?.hashtags ?? ""} placeholder="#programacion #ia" />
       </Field>
@@ -83,6 +91,10 @@ export function VideoFields({ video }: { video?: Video }) {
       </Field>
     </>
   );
+}
+
+export function VideoDaysFields({ days }: { days: number[] }) {
+  return <ChoicePills label="Días en los que subes vídeo" name="days" multiple options={WEEKDAYS.map((label, i) => ({ value: String(i), label }))} defaultValues={days.map(String)} />;
 }
 
 export function WindowFields() {

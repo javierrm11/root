@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { invalid, mutate, upsert } from "@/lib/actions";
 import { VIDEO_FORMATS, VIDEO_STAGES, keysOf, type VideoStage } from "@/lib/constants";
 import { oneOf, optInt, optText, text } from "@/lib/form";
+import { todayISO, weekdayMonday } from "@/lib/dates";
+import { MAX_CAPTION, captionText } from "./tiktok-input";
+import { resolveVideoDays } from "./tiktok-logic";
 
 const FORMATS = keysOf(VIDEO_FORMATS);
 
@@ -40,11 +43,62 @@ export async function ideaToVideo(id: string) {
   redirect(`/contenido/video/${videoId}`);
 }
 
+// ─── Ideas de la víspera (spec 025) ─────────────────────────────────
+/** Días de la semana en los que se sube vídeo. */
+export async function setVideoDays(fd: FormData) {
+  return mutate(({ supabase, userId }) =>
+    supabase.from("settings").upsert({ user_id: userId, tiktok_days: resolveVideoDays(fd.getAll("days").map(Number), false) }, { onConflict: "user_id" }),
+  );
+}
+
+/** Elige una de las ideas propuestas: crea el vídeo para ese día (se graba, edita y publica entonces) y lo abre. */
+export async function chooseVideoIdea(id: string) {
+  let videoId: string | null = null;
+  const result = await mutate(async ({ supabase }) => {
+    const { data: idea, error } = await supabase.from("content_ideas").select("*").eq("id", id).single();
+    if (error) return { error };
+    const day: string | null = idea.proposed_for;
+    if (!day || day < todayISO()) return invalid("El día de esa idea ya pasó: usa «Pasar a guion»");
+    const [taken, slot] = await Promise.all([
+      supabase.from("videos").select("title").eq("publish_date", day).limit(1).maybeSingle(),
+      supabase.from("publish_windows").select("start_time").eq("weekday", weekdayMonday(day)).order("start_time").limit(1).maybeSingle(),
+    ]);
+    if (taken.error) return { error: taken.error };
+    if (taken.data) return invalid(`Ese día ya tiene vídeo: «${taken.data.title}»`);
+    const { data, error: insertError } = await supabase
+      .from("videos")
+      .insert({
+        idea_id: id,
+        title: idea.title,
+        hook: idea.hook,
+        format: idea.format,
+        record_date: day,
+        edit_date: day,
+        publish_date: day,
+        publish_time: slot.data?.start_time ?? null,
+      })
+      .select("id")
+      .single();
+    if (insertError) return { error: insertError };
+    videoId = data.id;
+  });
+  if (result?.error || !videoId) return result;
+  redirect(`/contenido/video/${videoId}`);
+}
+
+/** Deshace la elección: borra el vídeo (con su guion) y vuelven a salir las ideas de ese día. */
+export async function unchooseVideo(videoId: string) {
+  return mutate(({ supabase }) => supabase.from("videos").delete().eq("id", videoId).in("stage", ["guion", "grabar"]));
+}
+
 // ─── Vídeos ─────────────────────────────────────────────────────────
 export async function saveVideo(id: string | null, fd: FormData) {
   return mutate(({ supabase }) => {
     const title = text(fd, "title");
     if (!title) return invalid("Ponle un título al vídeo");
+    const caption = optText(fd, "caption");
+    const hashtags = optText(fd, "hashtags");
+    if (captionText(caption, hashtags).length > MAX_CAPTION) return invalid(`La descripción con los hashtags pasa de ${MAX_CAPTION} letras`);
     return upsert(supabase, "videos", id, {
       title,
       format: oneOf(fd, "format", FORMATS, "tutorial"),
@@ -56,10 +110,10 @@ export async function saveVideo(id: string | null, fd: FormData) {
       publish_time: optText(fd, "publish_time"),
       duration_s: optInt(fd, "duration_s"),
       sound: optText(fd, "sound"),
-      hashtags: optText(fd, "hashtags"),
-      hook: optText(fd, "hook"),
-      body: optText(fd, "body"),
-      cta: optText(fd, "cta"),
+      caption,
+      hashtags,
+      // Con el guion por partes de Claude, estos tres no salen en el formulario: no se tocan.
+      ...(fd.has("body") ? { hook: optText(fd, "hook"), body: optText(fd, "body"), cta: optText(fd, "cta") } : {}),
       notes: optText(fd, "notes"),
     });
   });

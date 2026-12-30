@@ -227,6 +227,7 @@ la pantalla sale ya con datos.
   - `…_ambito_empresa.sql`: `projects.scope` e `ideas.scope` (enum `project_scope`: `personal` o `empresa`) (spec 021).
   - `…_contactos.sql`: a quién llamar (`contacts`, con `kind` venta o trabajo, fase y próxima llamada) y llamadas hechas (`contact_calls`) (spec 022).
   - `…_publicar_linkedin.sql`: programación y resultado de cada publicación (`linkedin_posts.scheduled_at`, `claimed_at`, `publish_error`, `linkedin_urn`) y conexión de LinkedIn (`linkedin_accounts`) (spec 023).
+  - `…_guion_tiktok.sql`: días de vídeo (`settings.tiktok_days`), ideas propuestas para un día (`content_ideas.proposed_for`, `reason`, `dismissed`) y guion por partes (`videos.scenes`, `prep`, `caption`, `script_at`) (spec 025).
   - `…_modo_examen.sql`: modalidad `examen` de las tandas (valor nuevo de `practice_mode`) y su corrección: `practice_sets.score`, `feedback` y `corrected_at`, y `practice_items.feedback` (spec 019).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos), `{user_id}/education/…` y `{user_id}/curriculum/` (el CV). Los PDF de `{user_id}/ofertas/` (spec 016) ya no se usan ni se leen: se borran a mano en el panel de Supabase. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
 - La tabla `flashcards` sigue en la base de datos pero sin uso: las flashcards se quitaron (spec 008, D-026).
@@ -332,6 +333,13 @@ la pantalla sale ya con datos.
 - **Calendario** (`?mes=` y `?dia=`): puntos por tarea y borde en los días con ventana recomendada (`publish_windows`, con lunes = 0). Las ventanas las rellenará Claude por MCP en la fase 5; mientras, se añaden a mano.
 - **Ideas**: título, gancho, formato y hashtags. "Pasar a guion" crea el vídeo enlazado (`idea_id`).
 - En **Hoy** aparecen las tareas de hoy y lo que se publica mañana. La cabecera de Contenido muestra "Hoy: grabar…".
+
+### Ideas de la víspera y guion (spec 025, D-049)
+- **Días de vídeo** en `settings.tiktok_days` (null = lunes, miércoles y viernes para el dueño, ninguno para los demás). `videoSlots` (`tiktok-logic.ts`) da los vídeos que vienen con su estado: `sin_ideas`, `elegir`, `sin_guion` o `listo`; `slotNotice` es lo que falta, y lo usan Hoy y las dos pasadas del cron (bajo «Grabar o publicar hoy»).
+- **5 ideas por día** (`content_ideas.proposed_for`, `reason`, `dismissed`): las guarda Claude y **elige solo el usuario** (`chooseVideoIdea`, que crea el vídeo con grabar, editar y publicar ese día). `unchooseVideo` lo deshace borrando el vídeo. Para que salgan solas, el usuario crea una tarea programada en Claude con `SCHEDULED_IDEAS_PROMPT` (`ask.ts`), que enseña la pestaña Ideas.
+- **Guion por partes** en `videos.scenes` (jsonb, tipo `VideoScene`, planos en `VIDEO_SHOTS`), con `prep`, `caption`, `hashtags` y `script_at`. Si lo hay, manda sobre `hook`, `body` y `cta`, que son el guion a mano. No se edita en la app: «Cambiar el guion con Claude».
+- **MCP**: `ver_tiktok`, `guardar_ideas_tiktok` (exactamente 5, sin repetir títulos; `reemplazar` para cambiarlas), `ver_video` y `guardar_guion_video` (sustituye el guion entero, exige 5 hashtags, el máximo de TikTok, y pasa el vídeo de «Guion» a «Grabar»). Las dos de guardar avisan al móvil. Esquemas en `tiktok-input.ts`, servidor en `tiktok.ts`.
+- «Pedir a Claude»: kinds `video_ideas` y `video_script` (no entran en «Usados antes»).
 
 ### LinkedIn (spec 015, D-040)
 - Pestaña «LinkedIn» de Contenido (`/contenido/linkedin`). Claude guarda **publicaciones completas** por MCP, también por iniciativa propia cuando de la conversación sale algo que valga un post: `guardar_post_linkedin` (título, texto de hasta 3 000 letras con párrafos separados por una línea en blanco, día y hora recomendados, motivo, y la imagen con su descripción) y `ver_posts_linkedin` (pendientes y los 10 últimos publicados). **Guarda en silencio**: no manda push. Con `id` edita solo lo que manda (spec 024); no borra ni marca como publicado.

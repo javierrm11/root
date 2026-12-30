@@ -7,6 +7,8 @@ import { getSettings } from "@/features/ajustes/queries";
 import { postsOn } from "@/features/contenido/linkedin";
 import { expiryNotice } from "@/features/contenido/linkedin-publish";
 import { getContentToday } from "@/features/contenido/queries";
+import { getVideoSlots } from "@/features/contenido/tiktok";
+import { slotNotice } from "@/features/contenido/tiktok-logic";
 import { getGymToday } from "@/features/gym/queries";
 import { getToday } from "@/features/hoy/queries";
 
@@ -46,6 +48,14 @@ export async function GET(request: Request) {
     }
   }
   return Response.json({ momento: evening ? "tarde" : "manana", usuarios: results });
+}
+
+/** Lo que falta del vídeo de TikTok de un día: elegir la idea o pedir el guion (spec 025). */
+async function videoNotice(day: string): Promise<NewNotification[]> {
+  const { today, slots } = await getVideoSlots();
+  const slot = slots.find((s) => s.day === day);
+  const notice = slot && slotNotice(slot, today);
+  return notice ? [{ kind: "contenido", ...notice }] : [];
 }
 
 type On = Awaited<ReturnType<typeof getSettings>>["notifications"];
@@ -90,6 +100,7 @@ async function morningNotifications(today: string, on: On): Promise<NewNotificat
     if (parts.length) lines.push(`Contenido: ${parts.join(" · ")}`);
     const expiry = await expiryNotice(today);
     if (expiry) list.push(expiry);
+    list.push(...(await videoNotice(today)));
   }
   if (on.gym) {
     const gym = await getGymToday();
@@ -148,6 +159,8 @@ async function eveningNotifications(today: string, on: On): Promise<NewNotificat
       url: "/estudios/plan",
     });
   }
+
+  if (on.contenido) list.push(...(await videoNotice(tomorrow)));
 
   if (on.manana) {
     const lines = [

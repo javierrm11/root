@@ -939,3 +939,23 @@ describe("modo examen: «Corregir con Claude», kind grade_exam (spec 019, CA-6)
     expect(describeRequest("grade_exam", {}, "")).not.toMatch(/NaN|undefined/);
   });
 });
+
+describe("TikTok (spec 025)", () => {
+  it("las ideas van para su día y, si ya hay, se piden para reemplazarlas", () => {
+    const first = buildPrompt("video_ideas", { videoDay: "2027-01-04" });
+    expect(first).toContain("con dia 2027-01-04");
+    expect(first).not.toContain("reemplazar");
+    expect(buildPrompt("video_ideas", { videoDay: "2027-01-04", hasIdeas: true })).toContain("reemplazar true");
+  });
+
+  it("el guion nuevo lleva la duración; cambiarlo exige decir qué", () => {
+    const context = { videoId: "v1", videoTitle: "3 «trucos»", hasScript: true };
+    expect(buildPrompt("video_script", { ...context, hasScript: false }, { duracion: "30" })).toContain("unos 30 segundos");
+    expect(needsExtra("video_script")).toBe(false);
+    expect(needsExtra("video_script", { modo: "cambiar" })).toBe(true);
+    const change = buildPrompt("video_script", context, { modo: "cambiar" }, "Más corto");
+    expect(change).toContain("haz solo los cambios");
+    expect(change).toMatch(/Además: Más corto$/);
+    expect(visibleFields("video_script", { videoId: "v1" }).map((f) => f.name)).toEqual(["duracion"]);
+  });
+});

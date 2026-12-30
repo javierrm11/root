@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import type { DayMark } from "@/components/ui/month-calendar";
 import { addDays, addMonths, monthStart, todayISO, weekdayMonday } from "@/lib/dates";
 import { must, requireUser } from "@/lib/supabase/server";
-import type { ContentIdea, PublishWindow, Video } from "@/lib/types";
+import type { PublishWindow, Video } from "@/lib/types";
 import { tasksOn } from "./logic";
+import { loadVideoPlan } from "./tiktok";
+import { splitIdeas } from "./tiktok-logic";
 
 /** Vídeos y ventanas de publicación, una vez por petición. */
 const loadContent = cache(async () => {
@@ -57,11 +59,11 @@ export async function getVideo(id: string) {
   return video;
 }
 
-/** Pestaña Ideas, marcando las que ya están en el pipeline. */
+/** Pestaña Ideas: los vídeos que vienen con sus propuestas, el banco (marcando lo que ya está en el pipeline) y lo no elegido. */
 export async function getContentIdeas() {
-  const { supabase, videos } = await loadContent();
-  const ideas = await supabase.from("content_ideas").select("*").order("created_at", { ascending: false }).then(must<ContentIdea[]>);
-  return ideas.map((idea) => ({ ...idea, video: videos.find((v) => v.idea_id === idea.id) ?? null }));
+  const { today, days, slots, videos, ideas } = await loadVideoPlan();
+  const withVideo = ideas.map((idea) => ({ ...idea, video: videos.find((v) => v.idea_id === idea.id) ?? null }));
+  return { today, days, slots, ...splitIdeas(withVideo, slots) };
 }
 
 /** Lo que toca hoy (y lo que se publica mañana) para Hoy y la cabecera de Contenido. */
