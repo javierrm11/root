@@ -14,6 +14,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { PushSetup, Toggle } from "@/features/ajustes/components";
 import { getMcpSecret, getSettings } from "@/features/ajustes/queries";
 import { isOwnerEmail } from "@/lib/supabase/owner";
+import { InstagramResult, InstagramSettings } from "@/features/contenido/components/instagram-settings";
 import { LinkedinResult, LinkedinSettings } from "@/features/contenido/components/linkedin-settings";
 import { requireUser } from "@/lib/supabase/server";
 import { MCP_TOOLS } from "@/features/mcp/tools";
@@ -27,9 +28,13 @@ export default function AjustesPage({ searchParams }: PageProps<"/ajustes">) {
       <ThemePicker />
       <Suspense fallback={null}>
         <LinkedinResult searchParams={searchParams} />
+        <InstagramResult searchParams={searchParams} />
       </Suspense>
       <Suspense fallback={<Skeleton lines={3} />}>
         <LinkedinSettings />
+      </Suspense>
+      <Suspense fallback={<Skeleton lines={3} />}>
+        <InstagramSettings />
       </Suspense>
       <Suspense fallback={<Skeleton lines={6} />}>
         <Preferences />

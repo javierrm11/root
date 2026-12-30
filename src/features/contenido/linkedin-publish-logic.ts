@@ -1,8 +1,8 @@
-// Reglas de la publicación en LinkedIn (spec 023): cuándo toca, en qué estado está un post, qué se puede hacer con él
+// Reglas de la publicación en LinkedIn (spec 023) y en Instagram (spec 026): cuándo toca, en qué estado está un post, qué se puede hacer con él
 // y hasta cuándo vale el permiso. Puro (sin servidor).
 import { todayISO } from "@/lib/dates";
 import { APP_TIMEZONE } from "@/lib/env";
-import type { LinkedinPost } from "@/lib/types";
+import type { SocialPost } from "@/lib/types";
 
 /** Un programado con más retraso que esto ya no se publica solo. */
 export const MAX_LATE_MS = 6 * 3_600_000;
@@ -41,7 +41,7 @@ export function publishInstant(day: string, time: string): Date {
 
 export type LinkedinPostState = "pendiente" | "paso" | "programado" | "publicando" | "fallo" | "publicado";
 
-type StateFields = Pick<LinkedinPost, "publish_date" | "published_at" | "scheduled_at" | "claimed_at" | "publish_error">;
+type StateFields = Pick<SocialPost, "publish_date" | "published_at" | "scheduled_at" | "claimed_at" | "publish_error">;
 
 export function postState(post: StateFields, now = new Date()): LinkedinPostState {
   if (post.published_at) return "publicado";
@@ -66,11 +66,11 @@ export function publishAction(state: LinkedinPostState, instant: Date, now = new
 export const isExpired = (expiresAt: string, now = new Date()) => new Date(expiresAt).getTime() <= now.getTime();
 
 /** null si se puede programar para ese instante; si no, el motivo. */
-export function scheduleError(expiresAt: string | null, instant: Date, now = new Date()): string | null {
-  if (!expiresAt) return "Conecta LinkedIn en Ajustes";
-  if (isExpired(expiresAt, now)) return "El permiso de LinkedIn ha caducado: vuelve a conectar en Ajustes";
+export function scheduleError(expiresAt: string | null, instant: Date, now = new Date(), label = "LinkedIn"): string | null {
+  if (!expiresAt) return `Conecta ${label} en Ajustes`;
+  if (isExpired(expiresAt, now)) return `El permiso de ${label} ha caducado: vuelve a conectar en Ajustes`;
   if (instant.getTime() <= now.getTime()) return "Esa hora ya pasó: usa «Publicar ahora»";
-  if (new Date(expiresAt).getTime() <= instant.getTime()) return "Vuelve a conectar LinkedIn: el permiso caduca antes de ese día";
+  if (new Date(expiresAt).getTime() <= instant.getTime()) return `Vuelve a conectar ${label}: el permiso caduca antes de ese día`;
   return null;
 }
 
@@ -78,7 +78,7 @@ export function scheduleError(expiresAt: string | null, instant: Date, now = new
  * «Programar todas»: los posts pendientes que se pueden programar (`ready`) y cuántos se quedan fuera porque el permiso
  * caduca antes. Los fallidos no entran: puede que ya estén en LinkedIn, así que se deciden uno a uno.
  */
-export function bulkSchedule<T extends StateFields & Pick<LinkedinPost, "publish_time">>(posts: T[], expiresAt: string | null, now = new Date()) {
+export function bulkSchedule<T extends StateFields & Pick<SocialPost, "publish_time">>(posts: T[], expiresAt: string | null, now = new Date()) {
   const waiting = posts.filter(
     (p) => postState(p, now) === "pendiente" && publishInstant(p.publish_date, p.publish_time).getTime() > now.getTime(),
   );

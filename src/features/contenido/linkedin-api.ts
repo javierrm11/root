@@ -1,4 +1,5 @@
 import "server-only";
+import { PublishError } from "./social-publish";
 
 // Todo lo que se habla con LinkedIn (spec 023): conectar («Sign In with LinkedIn») y publicar («Share on LinkedIn»).
 // Es la API de autoservicio, gratis. Si LinkedIn la cambia, solo hay que tocar este archivo.
@@ -20,15 +21,7 @@ export function authorizeUrl(clientId: string, redirectUri: string, state: strin
   return `${OAUTH}/authorization?${query}`;
 }
 
-/** Fallo de una publicación. `unknown`: no se sabe si LinkedIn llegó a crearla. */
-export class LinkedinError extends Error {
-  constructor(
-    message: string,
-    readonly unknown = false,
-  ) {
-    super(message);
-  }
-}
+export class LinkedinError extends PublishError {}
 
 const rejected = (step: string, status: number) =>
   new LinkedinError(status === 401 ? "El permiso de LinkedIn ya no vale: vuelve a conectar" : `${step} (error ${status} de LinkedIn)`);

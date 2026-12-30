@@ -8,9 +8,10 @@ const TABS: NavItem[] = [
   { href: "/contenido/pipeline", label: "Pipeline" },
   { href: "/contenido/ideas", label: "Ideas" },
   { href: "/contenido/linkedin", label: "LinkedIn" },
+  { href: "/contenido/instagram", label: "Instagram" },
 ];
 
-/** Contenido (TikTok y LinkedIn): pestañas arriba del todo y, debajo, el título con lo que toca hoy. */
+/** Contenido (TikTok, LinkedIn e Instagram): pestañas arriba del todo y, debajo, el título con lo que toca hoy. */
 export default function ContenidoLayout({ children }: { children: React.ReactNode }) {
   return (
     <>

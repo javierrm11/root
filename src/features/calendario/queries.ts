@@ -4,7 +4,7 @@ import { groupBy } from "@/lib/collections";
 import { AGENDA_CATEGORIES, CALENDAR_AREAS, EXAM_KINDS, STUDY_TASK_KINDS, VIDEO_TASKS, keysOf, type AgendaCategory, type CalendarArea } from "@/lib/constants";
 import { addDays, addMonths, formatTime, monthStart, todayISO, weekdayMonday } from "@/lib/dates";
 import { requireUser, must } from "@/lib/supabase/server";
-import type { AgendaItem, Exam, Invoice, LinkedinPost, Project, Routine, StudyTask, Video, Workout } from "@/lib/types";
+import type { AgendaItem, Exam, InstagramPost, Invoice, LinkedinPost, Project, Routine, StudyTask, Video, Workout } from "@/lib/types";
 
 // Calendario global: junta en un solo formato todo lo que pasa cada día en la app.
 // Lo usan la pantalla Calendario, la semana de Hoy y la herramienta ver_calendario del MCP.
@@ -38,7 +38,7 @@ export async function getCalendarItems(from: string, to: string): Promise<Calend
   const range = <T,>(table: string, column: string) =>
     supabase.from(table).select("*").gte(column, from).lte(column, to).then((res) => must(res as { data: T[] | null; error: { message: string } | null }));
 
-  const [exams, tasks, agenda, videos, workouts, routines, invoices, projects, subjects, posts] = await Promise.all([
+  const [exams, tasks, agenda, videos, workouts, routines, invoices, projects, subjects, posts, instagram] = await Promise.all([
     range<Exam>("exams", "exam_date"),
     range<StudyTask>("study_tasks", "day"),
     range<AgendaItem>("agenda_items", "day"),
@@ -53,6 +53,7 @@ export async function getCalendarItems(from: string, to: string): Promise<Calend
     range<Project>("projects", "end_date"),
     supabase.from("subjects").select("id, name").then(must<Array<{ id: string; name: string }>>),
     range<LinkedinPost>("linkedin_posts", "publish_date"),
+    range<InstagramPost>("instagram_posts", "publish_date"),
   ]);
   const subjectName = new Map(subjects.map((s) => [s.id, s.name]));
   const items: CalendarItem[] = [];
@@ -92,12 +93,13 @@ export async function getCalendarItems(from: string, to: string): Promise<Calend
       });
     }
   }
-  for (const p of posts) {
+  const social = [...posts.map((p) => ({ ...p, red: "LinkedIn", href: "/contenido/linkedin" })), ...instagram.map((p) => ({ ...p, red: "Instagram", href: "/contenido/instagram" }))];
+  for (const p of social) {
     items.push({
       type: "post", id: p.id, day: p.publish_date, area: "contenido", important: false, done: Boolean(p.published_at),
-      title: `Publicar en LinkedIn «${p.title}»`,
+      title: `Publicar en ${p.red} «${p.title}»`,
       subtitle: `A las ${formatTime(p.publish_time)}`,
-      href: "/contenido/linkedin",
+      href: p.href,
     });
   }
   const trained = new Set(workouts.map((w) => w.day));

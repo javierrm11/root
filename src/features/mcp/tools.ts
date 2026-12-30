@@ -56,6 +56,8 @@ import { ContactsInput } from "@/features/proyectos/contacts-input";
 import { getFinances, getIdea, getProjectsOverview, getIdeas, listContactsForClaude } from "@/features/proyectos/queries";
 import { IdeaReviewText, IdeaScoresInput, parseClaudeScores, IdeaInput } from "@/features/proyectos/review";
 import { replaceWindows, saveContentIdea } from "@/features/contenido/actions";
+import { listInstagramForClaude, saveInstagramPost } from "@/features/contenido/instagram";
+import { InstagramPostInput } from "@/features/contenido/instagram-input";
 import { listPostsForClaude, savePost } from "@/features/contenido/linkedin";
 import { photoCatalog } from "@/features/contenido/linkedin-image-input";
 import { LinkedinPostInput } from "@/features/contenido/linkedin-input";
@@ -618,6 +620,35 @@ export const MCP_TOOLS: ToolDef[] = [
       const posts = await listPostsForClaude();
       return { hoy: todayISO(), posts };
     },
+  }),
+  tool({
+    name: "guardar_post_instagram",
+    description:
+      "Deja guardada en root una publicación de Instagram para conseguir clientes (pestaña Instagram de Contenido): texto, imágenes y día y hora recomendados. Guarda en silencio. " +
+      "Úsala cuando el usuario te pida posts para vender. Lee antes ver_posts_instagram: su campo oferta dice qué vende, a quién, con qué cierre y qué está prohibido; cúmplelo siempre. " +
+      "Un post, un solo problema de un negocio y una sola idea, con palabras que entienda quien no sabe de tecnología. " +
+      "texto: gancho en la primera línea, párrafos cortos separados por una línea en blanco, el cierre de la oferta y de 3 a 5 hashtags concretos al final (máx. 5). Sin emojis en las imágenes y como mucho dos en el texto. " +
+      "diapositivas: salen en vertical (1080×1350) con el diseño y la firma de root; tú eliges el tipo y el contenido. Un carrusel de 4 a 7 cuenta: gancho, problema, solución, cómo se trabaja y cierre; también vale una sola imagen. " +
+      "Tipos: foto (portada a sangre), lista (2 a 5 puntos con icono), comparacion, barras, proporcion y cifra (solo con datos ciertos que puedas citar en el texto), " +
+      "chat (conversación de WhatsApp de ejemplo; root le pone «Ejemplo»), pasos (cómo se trabaja, numerado) y cierre (la oferta y qué escribir; termina con ella casi siempre los carruseles). " +
+      "La primera diapositiva tiene que entenderse sola. No repitas la misma foto ni la misma estructura en posts seguidos. " +
+      `Fotos: ${photoCatalog}. ` +
+      "No inventes clientes, testimonios, resultados ni cifras. dia y hora: hoy o posterior (hora de Madrid), sin repetir día con otro pendiente y tres por semana como mucho; motivo: por qué. " +
+      "Con id edita: manda solo lo que cambia; las diapositivas nuevas sustituyen a todas. No borra, no programa ni publica: eso lo hace el usuario. Editar un post programado le quita la programación.",
+    input: InstagramPostInput,
+    run: async (post) => {
+      const result = await saveInstagramPost(post);
+      if ("error" in result) return { error: result.error };
+      return { id: result.id, mensaje: "Post guardado en root (pestaña Instagram de Contenido).", ...(result.aviso ? { aviso: result.aviso } : {}) };
+    },
+  }),
+  tool({
+    name: "ver_posts_instagram",
+    description:
+      "La oferta del usuario (qué vende, a quién, cierre, pruebas reales y lo prohibido) y sus publicaciones de Instagram: todas las pendientes y las 15 últimas publicadas, con su texto y la descripción de cada diapositiva. " +
+      "Léelo siempre antes de guardar_post_instagram. Solo lectura.",
+    input: z.object({}),
+    run: () => listInstagramForClaude(),
   }),
   tool({
     name: "crear_plan_estudio",

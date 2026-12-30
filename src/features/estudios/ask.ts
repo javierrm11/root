@@ -25,7 +25,9 @@ export type AskKind =
   | "company_emails"
   | "grade_exam"
   | "video_ideas"
-  | "video_script";
+  | "video_script"
+  | "instagram_posts"
+  | "instagram_edit";
 /** Dónde se pide: nombres e ids que van en el mensaje (no se guardan con la petición). */
 export type AskContext = {
   subject?: string;
@@ -50,6 +52,9 @@ export type AskContext = {
   videoId?: string;
   videoTitle?: string;
   hasScript?: boolean;
+  /** Spec 026: la publicación de Instagram que se quiere cambiar. */
+  postId?: string;
+  postTitle?: string;
 };
 
 /** Peticiones que se guardan para repetirlas: las de tipos de ejercicio, guías, tandas y resúmenes del tema. */
@@ -174,6 +179,13 @@ export const ASK_FIELDS: Record<AskKind, AskField[]> = {
       herramientas: "Herramientas y trucos",
     }),
   ],
+  // Spec 026: Instagram, para vender.
+  instagram_posts: [
+    select("servicio", "Qué vender", "variado", { variado: "Un poco de todo", citas: "Citas por WhatsApp", automatizar: "Automatizar con IA", webs: "Webs y tiendas", medida: "Programas a medida" }),
+    select("cuantos", "Cuántos posts", "3", { "1": "1", "3": "3 (una semana)", "6": "6 (dos semanas)" }),
+    select("formato", "Formato", "mezcla", { mezcla: "Carruseles e imágenes sueltas", carrusel: "Solo carruseles", imagen: "Solo una imagen" }),
+  ],
+  instagram_edit: [],
   video_script: [
     { ...select("modo", "Qué hacer con el guion actual", "rehacer", { rehacer: "Rehacerlo desde cero", cambiar: "Cambiar lo que escriba abajo" }), onlyIf: "hasScript" },
     select("duracion", "Duración", "45", { "20": "20 segundos", "30": "30 segundos", "45": "45 segundos", "60": "1 minuto", "90": "Minuto y medio" }),
@@ -325,6 +337,21 @@ const TIKTOK_SCRIPT = [
   "Escribe también la descripción de TikTok, con las palabras que la gente buscaría, y 5 hashtags: mira en la web cuáles se usan ahora en TikTok para este tema y mezcla alguno amplio con otros concretos del vídeo. Sin hashtags de relleno como #fyp.",
   TIKTOK_FACTS,
 ].join(" ");
+// Spec 026: frases de Instagram (literales: los tests las comprueban tal cual).
+const INSTAGRAM_FOCUS = {
+  variado: "Reparte los posts entre los servicios de la oferta.",
+  citas: "Que vendan las citas por WhatsApp con IA.",
+  automatizar: "Que vendan la automatización de tareas con IA.",
+  webs: "Que vendan webs y tiendas online.",
+  medida: "Que vendan programas a medida.",
+};
+const INSTAGRAM_FORMAT = {
+  mezcla: "Mezcla carruseles de 4 a 7 diapositivas con alguna imagen suelta.",
+  carrusel: "Todos en carrusel, de 4 a 7 diapositivas.",
+  imagen: "Cada uno con una sola imagen.",
+};
+const INSTAGRAM_RULES =
+  "Solo lo que se puede demostrar: nada de clientes, testimonios, cifras ni resultados inventados, sin precios y sin prometer resultados. Si pones un ejemplo, di que es un ejemplo.";
 /** Lo que se pone en una tarea programada de Claude para que las ideas salgan solas la víspera. */
 export const SCHEDULED_IDEAS_PROMPT = `Con root: mira ver_tiktok. Si «toca_manana» es false, o si el «estado» de «siguiente» no es «sin_ideas», no hagas nada y termina. Si no, prepárame las 5 ideas de vídeo de TikTok para mañana. ${TIKTOK_NICHE} ${TIKTOK_FOCUS.variado} ${TIKTOK_IDEAS} Guárdalas con guardar_ideas_tiktok, sin preguntarme nada: yo elijo una en la app.`;
 
@@ -493,6 +520,17 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
         TIKTOK_IDEAS,
         `Guárdalas con guardar_ideas_tiktok${c.videoDay ? `, con dia ${c.videoDay}` : ""}${c.hasIdeas ? " y reemplazar true (las que hay no me convencen)" : ""}. No escribas todavía ningún guion: yo elijo una en la app.`,
       ].join(" "),
+    instagram_posts: () =>
+      [
+        `Con root: prepárame ${plural(Number(v.cuantos), "publicación", "publicaciones")} de Instagram para conseguir clientes. Mira antes ver_posts_instagram: ahí está mi oferta, a quién vendo y lo que ya hay, para no repetirte.`,
+        INSTAGRAM_FOCUS[v.servicio as keyof typeof INSTAGRAM_FOCUS],
+        INSTAGRAM_FORMAT[v.formato as keyof typeof INSTAGRAM_FORMAT],
+        "Cada post parte de un problema concreto de un negocio, explica cómo se resuelve con palabras que entienda cualquiera y acaba invitando a pedir la auditoría gratis. Tono profesional, cercano y tranquilo.",
+        INSTAGRAM_RULES,
+        "Repártelos en días distintos, tres por semana como mucho, y guárdalos con guardar_post_instagram. No los programes: los reviso yo.",
+      ].join(" "),
+    instagram_edit: () =>
+      `Con root: cambia mi post de Instagram «${plainOffer(c.postTitle ?? "")}» (id ${c.postId}). Míralo con ver_posts_instagram, haz solo lo que te pido abajo y guárdalo con guardar_post_instagram y ese id, mandando solo lo que cambia (si cambias una imagen, manda todas las diapositivas). ${INSTAGRAM_RULES}`,
     video_script: () => {
       const ref = `mi vídeo de TikTok «${plainOffer(c.videoTitle ?? "")}» (id ${c.videoId})`;
       return c.hasScript && v.modo === "cambiar"
@@ -518,7 +556,7 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
  * y editar una tanda o el guion de un vídeo con «lo que escriba abajo».
  */
 export function needsExtra(kind: AskKind, values: AskValues = {}): boolean {
-  if (kind === "subject" || kind === "cv_offer" || kind === "cv_learn") return true;
+  if (kind === "subject" || kind === "cv_offer" || kind === "cv_learn" || kind === "instagram_edit") return true;
   if (kind === "video_script") return cleanValues(kind, values).modo === "cambiar";
   return kind === "edit_practice" && cleanValues(kind, values).cambio === "texto";
 }

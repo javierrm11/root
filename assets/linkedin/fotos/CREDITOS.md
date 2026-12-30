@@ -1,4 +1,4 @@
-# Fotos de las imágenes de LinkedIn
+# Fotos de las imágenes de LinkedIn e Instagram
 
 Reducidas a 1350 px de alto como máximo. Las de Wikimedia Commons tienen licencia CC0 (dominio público).
 
@@ -17,3 +17,7 @@ Reducidas a 1350 px de alto como máximo. Las de Wikimedia Commons tienen licenc
 | boligrafo | [Pen on a notebook (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Pen_on_a_notebook_(Unsplash).jpg) | Thomas Martinsen |
 | carretera | [The Road (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:The_Road_(Unsplash).jpg) | dan carlson |
 | cruce | [Yan'an East Road Interchange, Shanghai, China (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Yan%27an_East_Road_Interchange,_Shanghai,_China_(Unsplash).jpg) | Denys Nevozhai |
+| mesa | [Interior of a restaurant (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Interior_of_a_restaurant_(Unsplash).jpg) | Zeny Rosalina |
+| pizarra | [Rustic Restaurant (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Rustic_Restaurant_(Unsplash).jpg) | Adam Wilson |
+| taller | [Car Restoration Workshop (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Car_Restoration_Workshop_(Unsplash).jpg) | Igor Ovsyannykov |
+| herramientas | [Car mechanic's workbench (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Car_mechanic%27s_workbench_(Unsplash).jpg) | AJ Yorio |

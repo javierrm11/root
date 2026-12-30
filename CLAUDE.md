@@ -56,6 +56,7 @@ Variables en `.env` (plantilla en `.env.example`):
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push; se generan con `npx web-push generate-vapid-keys` |
 | `GOOGLE_PLACES_API_KEY` | Solo servidor: «Buscar empresas» (Places API (New), spec 018). Sin ella, la búsqueda da un error en pantalla; clave restringida a esa API y con tope de gasto |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Solo servidor: app de LinkedIn para publicar (spec 023). Sin ellas, Ajustes dice «Sin configurar». Del secreto sale la clave que cifra el permiso guardado |
+| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_CONFIG_ID` | Solo servidor: app de Meta (Unified Login) y su configuración para publicar en Instagram (spec 026). Igual que las de LinkedIn |
 
 ## Tests
 
@@ -65,7 +66,7 @@ Variables en `.env` (plantilla en `.env.example`):
   - **e2e** (Playwright): en `tests/e2e/`. Corre en dos proyectos: `movil` (iPhone, WebKit) y `escritorio` (Chromium).
 - **Guardia de producción** (`tests/support/env.ts`).
   - Los tests solo leen `.env.test`, nunca `.env`.
-  - Se niegan a arrancar si la URL de Supabase no es `localhost` o `127.0.0.1`, o si Gemini, el push, Google Places o LinkedIn tienen clave.
+  - Se niegan a arrancar si la URL de Supabase no es `localhost` o `127.0.0.1`, o si Gemini, el push, Google Places, LinkedIn o Instagram tienen clave.
   - El servidor de e2e recibe todas las claves de `.env.example` de forma explícita, porque Next no pisa las variables que ya existen.
 - **Integración sin mockear Next.** Las Server Actions, el MCP y el cron se llaman dentro de `runAsUser(email, …)`, la misma sesión sin cookies que usan el MCP y el cron. Solo se sustituye `server-only` por un stub (alias en `vitest.config.mts`).
   - `web-push` se simula con `vi.mock`. Las claves VAPID falsas se ponen después de la guardia y antes de importar la ruta, porque `lib/push.ts` las lee al importarse.
@@ -119,6 +120,7 @@ src/app/
   api/mcp/[secret]        servidor MCP para Claude (mcp-handler)
   api/linkedin/              conectar y callback de LinkedIn (spec 023)
   api/cron/linkedin          programador de publicaciones de LinkedIn (lo llama Supabase, supabase/manual/)
+  api/instagram/, api/cron/instagram   lo mismo para Instagram (spec 026)
   api/cron/notificaciones avisos por push (vercel.json: ?momento=manana 07:00 UTC y ?momento=tarde 19:00 UTC)
     habitos, bandeja, ajustes  se abren desde el avatar de Hoy
 src/components/ui/        primitivas reutilizables (ver abajo)
@@ -227,6 +229,7 @@ la pantalla sale ya con datos.
   - `…_ambito_empresa.sql`: `projects.scope` e `ideas.scope` (enum `project_scope`: `personal` o `empresa`) (spec 021).
   - `…_contactos.sql`: a quién llamar (`contacts`, con `kind` venta o trabajo, fase y próxima llamada) y llamadas hechas (`contact_calls`) (spec 022).
   - `…_publicar_linkedin.sql`: programación y resultado de cada publicación (`linkedin_posts.scheduled_at`, `claimed_at`, `publish_error`, `linkedin_urn`) y conexión de LinkedIn (`linkedin_accounts`) (spec 023).
+  - `…_instagram.sql`: publicaciones de Instagram (`instagram_posts`) y su conexión (`instagram_accounts`) (spec 026).
   - `…_guion_tiktok.sql`: días de vídeo (`settings.tiktok_days`), ideas propuestas para un día (`content_ideas.proposed_for`, `reason`, `dismissed`) y guion por partes (`videos.scenes`, `prep`, `caption`, `script_at`) (spec 025).
   - `…_modo_examen.sql`: modalidad `examen` de las tandas (valor nuevo de `practice_mode`) y su corrección: `practice_sets.score`, `feedback` y `corrected_at`, y `practice_items.feedback` (spec 019).
 - Storage: bucket privado `files`, rutas `{user_id}/subjects/{subject_id}/…`, `{user_id}/covers/…` (portadas de asignaturas y proyectos), `{user_id}/education/…` y `{user_id}/curriculum/` (el CV). Los PDF de `{user_id}/ofertas/` (spec 016) ya no se usan ni se leen: se borran a mano en el panel de Supabase. Se leen con URLs firmadas (`signPaths`) y se borran con `removePaths` al eliminar la fila.
@@ -324,7 +327,7 @@ la pantalla sale ya con datos.
 
 ## Contenido (cómo funciona)
 
-- **TikTok** (calendario, pipeline e ideas; el nicho es programación e IA) y **LinkedIn** (pestaña propia, ver abajo). **Sin métricas ni puntuación de ideas** (decisión del usuario).
+- **TikTok** (calendario, pipeline e ideas; el nicho es programación e IA) y **LinkedIn** e **Instagram** (pestañas propias, ver abajo). **Sin métricas ni puntuación de ideas** (decisión del usuario).
 - **Pipeline** de cada vídeo: Guion → Grabar → Editar → Programado → Publicado (`VIDEO_STAGES`).
 - Cada vídeo tiene:
   - fechas de grabar, editar y publicar (`VIDEO_TASKS`) y hora de publicación;
@@ -355,6 +358,13 @@ la pantalla sale ya con datos.
 - **Hora:** Supabase (`pg_cron`) llama a `api/cron/linkedin` cada 5 minutos; la tarea se crea a mano con `supabase/manual/linkedin_cron.sql`.
 - Todo lo de la API está en `linkedin-api.ts` (`ugcPosts`, público); publicar, en `linkedin-publish.ts`; las reglas puras (hora de Madrid, estados, caducidad), en `linkedin-publish-logic.ts`.
 - Avisos bajo «Grabar o publicar hoy»: publicado, fallido y permiso a 7 y 1 día de caducar.
+- **Motor común** con Instagram: `createPublisher` (`social-publish.ts`: reserva, hora, fallos y avisos) y `runScheduler` (`social-cron.ts`). Un cambio ahí afecta a las dos redes.
+
+### Instagram para vender (spec 026, D-050)
+- Pestaña `/contenido/instagram`. **Solo posts que venden** los servicios del usuario a pymes (`INSTAGRAM_SERVICES`): en primera persona, sin tecnicismos, precios, clientes, testimonios ni cifras inventadas, y con cierre en la auditoría gratis por mensaje directo. Esas reglas están en `SALES_BRIEF` (`instagram-input.ts`), que `ver_posts_instagram` da a Claude solo en la cuenta del dueño.
+- **MCP**: `ver_posts_instagram` y `guardar_post_instagram` (1 a 10 diapositivas, hasta 5 hashtags y 2200 letras; con `id` edita solo lo que manda, y las diapositivas se sustituyen enteras). Guarda en silencio; Claude no programa, publica ni borra. «Pedir a Claude»: kinds `instagram_posts` e `instagram_edit` (no entran en «Usados antes»).
+- **Imágenes** (`instagram-image.ts`): la plantilla de LinkedIn más `chat` (siempre marcado «Ejemplo»), `pasos` y `cierre`, con el número de diapositiva. JPEG en `{user_id}/instagram/`. Para verlas: `VER_IMAGENES=<carpeta>` al pasar `instagram.test.ts`.
+- **Publicar**: mismas reglas que LinkedIn. La API está en `instagram-api.ts` (Instagram descarga las imágenes con URLs firmadas; hasta `media_publish` no sale nada). Usa «Unified Login» (`graph.facebook.com`): los permisos los fija la configuración de Meta (`config_id`) y por defecto no caducan; si caduca, avisa a 7 y 1 día (`instagramExpiryNotice`). La hora la da `supabase/manual/instagram_cron.sql`.
 
 ## Gym y objetivos (fase 4)
 

@@ -20,7 +20,7 @@ export function normalizePostText(text: string): string {
 }
 
 /** YYYY-MM-DD y que la fecha exista (no vale 2026-02-30). */
-function isRealDay(value: string) {
+export function isRealDay(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [y, m, d] = value.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));

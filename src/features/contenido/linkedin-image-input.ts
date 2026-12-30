@@ -21,6 +21,10 @@ export const PHOTOS = {
   boligrafo: "bolígrafo sobre un cuaderno cerrado",
   carretera: "carretera con curva en un bosque de otoño",
   cruce: "cruce de autopistas visto desde arriba",
+  mesa: "mesa de restaurante con bebidas",
+  pizarra: "pizarra con la carta de un bar y bombillas",
+  taller: "mecánico de espaldas arreglando un coche en su taller",
+  herramientas: "banco de herramientas de un taller",
 } as const;
 export type PhotoName = keyof typeof PHOTOS;
 export type IconName = keyof typeof ICONS;

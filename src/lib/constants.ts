@@ -175,6 +175,15 @@ export const VIDEO_TASKS = [
   { key: "publish_date", label: "Publicar", tone: "acc" },
 ] as const;
 
+/** Qué vende cada publicación de Instagram (spec 026; texto validado por la app, no es un enum de Postgres). */
+export const INSTAGRAM_SERVICES = catalog({
+  citas: { label: "Citas por WhatsApp", tone: "gym" },
+  automatizar: { label: "Automatizar con IA", tone: "acc" },
+  webs: { label: "Webs y tiendas", tone: "study" },
+  medida: { label: "Programas a medida", tone: "work" },
+  general: { label: "Varios servicios", tone: "mut" },
+});
+
 /** Lunes = 0 (como publish_windows.weekday). */
 export const WEEKDAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] as const;
 
@@ -320,6 +329,7 @@ export type SetKind = keyof typeof SET_KINDS;
 export type GoalMetric = keyof typeof GOAL_METRICS;
 export type NotificationKind = keyof typeof NOTIFICATIONS;
 
+export type InstagramService = keyof typeof INSTAGRAM_SERVICES;
 export type VideoStage = keyof typeof VIDEO_STAGES;
 export type VideoFormat = keyof typeof VIDEO_FORMATS;
 export type VideoShot = keyof typeof VIDEO_SHOTS;

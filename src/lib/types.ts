@@ -17,6 +17,7 @@ import type {
   Scope,
   ContactKind,
   SubjectTone,
+  InstagramService,
   VideoFormat,
   VideoShot,
   VideoStage,
@@ -82,23 +83,37 @@ export type TopicFormula = Owned & {
   position: number;
 };
 
-/** Publicación de LinkedIn que deja Claude (spec 015). `body` es el texto completo, listo para pegar. */
-export type LinkedinPost = Owned & {
+/** Lo común a una publicación de LinkedIn o de Instagram (specs 015, 023 y 026). `body`: el texto entero, listo para pegar. */
+export type SocialPost = Owned & {
   title: string;
   body: string;
-  image_path: string | null;
-  image_alt: string | null;
   publish_date: string;
   publish_time: string;
   reason: string | null;
   published_at: string | null;
-  /** Programado para publicarse solo en ese instante (spec 023); null = sin programar. */
+  /** Cuándo la publica root; null si el usuario no la ha programado. */
   scheduled_at: string | null;
-  /** Reserva mientras se está publicando. */
+  /** Reserva: se está publicando desde entonces. */
   claimed_at: string | null;
   publish_error: string | null;
+};
+
+export type LinkedinPost = SocialPost & {
+  image_path: string | null;
+  image_alt: string | null;
   linkedin_urn: string | null;
 };
+
+/** Una imagen o un carrusel de hasta 10, para vender (spec 026). */
+export type InstagramPost = SocialPost & {
+  service: InstagramService;
+  image_paths: string[];
+  image_alts: string[];
+  permalink: string | null;
+};
+
+/** Conexión de Instagram de un usuario (spec 026). `token` va cifrado. */
+export type InstagramAccount = Owned & { name: string; ig_user_id: string; token: string; expires_at: string };
 
 /** Conexión de LinkedIn de un usuario (spec 023). `token` va cifrado. */
 export type LinkedinAccount = Owned & {

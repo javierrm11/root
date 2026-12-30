@@ -78,6 +78,9 @@ export const MINIMAL_ROWS: Record<string, RowFactory> = {
   linkedin_posts: async () => ({ title: "Post", body: "Texto", publish_date: "2026-12-20", publish_time: "09:00" }),
   // spec 023: conexión de LinkedIn (una por usuario)
   linkedin_accounts: async () => ({ name: "Persona", member_urn: "urn:li:person:test", token: "v1.x.y.z", expires_at: "2027-01-01T00:00:00Z" }),
+  // spec 026: publicaciones y conexión de Instagram
+  instagram_posts: async () => ({ title: "Post", body: "Texto", image_paths: ["x/instagram/a.jpg"], publish_date: "2026-12-20", publish_time: "09:00" }),
+  instagram_accounts: async () => ({ name: "cuenta", ig_user_id: "1", token: "v1.x.y.z", expires_at: "2027-01-01T00:00:00Z" }),
   // spec 016: ofertas de empleo
   job_offers: async () => ({ title: "Oferta", company: "Acme", source: "linkedin", dedupe_key: "acme|oferta|linkedin" }),
   // spec 018: empresas cercanas (place_id único por usuario)

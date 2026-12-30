@@ -96,13 +96,13 @@ export async function appUserEmails(): Promise<string[]> {
 }
 
 /**
- * Quién tiene posts de LinkedIn programados cuya hora ha llegado (spec 023), para no iniciar sesión cada 5 minutos como
+ * Quién tiene posts de esa red programados cuya hora ha llegado (specs 023 y 026), para no iniciar sesión cada 5 minutos como
  * todos. Sin SUPABASE_SECRET_KEY no se puede mirar: solo el dueño (null = su sesión).
  */
-export async function emailsWithDueLinkedinPosts(now: string): Promise<Array<string | null>> {
+export async function emailsWithDuePosts(table: "linkedin_posts" | "instagram_posts", now: string): Promise<Array<string | null>> {
   if (!process.env.SUPABASE_SECRET_KEY) return [null];
   const admin = adminClient();
-  const { data, error } = await admin.from("linkedin_posts").select("user_id").is("published_at", null).lte("scheduled_at", now);
+  const { data, error } = await admin.from(table).select("user_id").is("published_at", null).lte("scheduled_at", now);
   if (error) throw new Error(error.message);
   const ids = [...new Set((data ?? []).map((row) => row.user_id as string))];
   const users = await Promise.all(ids.map((id) => admin.auth.admin.getUserById(id)));

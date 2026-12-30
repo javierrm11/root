@@ -7,7 +7,7 @@ import { deleteLinkedinPost, publishNow, schedulePost, setPostPublished, unsched
 import { postWhenLabel } from "../linkedin-input";
 import type { LinkedinPostView } from "../linkedin";
 
-const STATE = {
+export const STATE = {
   pendiente: { label: "Pendiente", tone: "content" },
   paso: { label: "Pasó el día", tone: "mut" },
   programado: { label: "Programado", tone: "acc" },

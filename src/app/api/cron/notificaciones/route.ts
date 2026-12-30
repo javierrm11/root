@@ -5,6 +5,8 @@ import { appUserEmails, runAsOwner, runAsUser, sameSecret } from "@/lib/supabase
 import { requireUser } from "@/lib/supabase/server";
 import { getSettings } from "@/features/ajustes/queries";
 import { postsOn } from "@/features/contenido/linkedin";
+import { pendingOn } from "@/features/contenido/instagram";
+import { instagramExpiryNotice } from "@/features/contenido/instagram-publish";
 import { expiryNotice } from "@/features/contenido/linkedin-publish";
 import { getContentToday } from "@/features/contenido/queries";
 import { getVideoSlots } from "@/features/contenido/tiktok";
@@ -91,15 +93,15 @@ async function morningNotifications(today: string, on: On): Promise<NewNotificat
   }
   if (on.contenido) {
     const content = await getContentToday();
-    // Los vídeos y los posts de LinkedIn pendientes de hoy van en la misma línea.
-    const posts = await postsOn(supabase, today);
+    // Los vídeos y los posts de LinkedIn e Instagram pendientes de hoy van en la misma línea.
+    const [posts, instagram] = await Promise.all([postsOn(supabase, today), pendingOn(supabase, today)]);
     const parts = [
       ...content.today.map((t) => `${t.task.label.toLowerCase()} «${t.video.title}»`),
       ...posts.map((p) => `LinkedIn: «${p.title}» ${p.scheduled_at ? "sale solo " : ""}a las ${formatTime(p.publish_time)}`),
+      ...instagram.map((p) => `Instagram: «${p.title}» ${p.scheduled_at ? "sale solo " : ""}a las ${formatTime(p.publish_time)}`),
     ];
     if (parts.length) lines.push(`Contenido: ${parts.join(" · ")}`);
-    const expiry = await expiryNotice(today);
-    if (expiry) list.push(expiry);
+    for (const expiry of [await expiryNotice(today), await instagramExpiryNotice(today)]) if (expiry) list.push(expiry);
     list.push(...(await videoNotice(today)));
   }
   if (on.gym) {

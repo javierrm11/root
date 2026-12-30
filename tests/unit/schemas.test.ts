@@ -81,6 +81,8 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
       "grade_exam",
       "video_ideas",
       "video_script",
+      "instagram_posts",
+      "instagram_edit",
     ] as const;
     const prompts = [...kinds.map((kind) => buildPrompt(kind, ctx)), buildPrompt("practice", ctx, { modalidad: "examen" })].join(" ");
     const cited = new Set(prompts.match(/\b[a-z]+(?:_[a-z]+)+\b/g)?.filter((n) => !n.endsWith("_id")));
@@ -103,6 +105,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "guardar_guion_video",
         "guardar_ideas_tiktok",
         "guardar_ofertas",
+        "guardar_post_instagram",
         "guardar_resumen_tema",
         "guardar_tipos_ejercicio",
         "guardar_valoracion_oferta",
@@ -116,6 +119,7 @@ describe("herramientas MCP (CA-10, CA-11, CA-12)", () => {
         "ver_ofertas",
         "ver_pagina",
         "ver_pagina_curriculum",
+        "ver_posts_instagram",
         "ver_practica",
         "ver_resumen_tema",
         "ver_tiktok",
