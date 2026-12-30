@@ -341,7 +341,7 @@ la pantalla sale ya con datos.
 - El resumen de la mañana del cron añade «LinkedIn: «T» a las HH:MM» (posts pendientes de hoy) a la línea de contenido, bajo el interruptor «Grabar o publicar hoy»; el calendario global los muestra en el área Contenido (`type: "post"`).
 
 ### Publicar en LinkedIn (spec 023, D-047)
-- **Solo sale lo que programa el usuario** («Programar», o «Publicar ahora» si la hora ya pasó). Claude no tiene herramienta para ello, y si edita un post programado, `savePost` le quita la programación.
+- **Solo sale lo que programa el usuario** («Programar», «Programar todas» o «Publicar ahora» si la hora ya pasó). «Programar todas» (`schedulePosts`, reglas en `bulkSchedule`) recibe los ids que hay en pantalla y deja fuera los fallidos. Claude no tiene herramienta para ello, y si edita un post programado, `savePost` le quita la programación.
 - **Conexión** en Ajustes › LinkedIn (`api/linkedin/conectar` y `callback`, `linkedin-connect.ts`). El permiso dura 60 días y se guarda cifrado en `linkedin_accounts` (`linkedin-token.ts`); las pantallas solo leen nombre y caducidad.
 - **Nunca dos veces:** se reserva el post (`claimed_at`) antes de llamar a LinkedIn y **no hay reintentos automáticos**. Con más de 6 horas de retraso no sale.
 - **Hora:** Supabase (`pg_cron`) llama a `api/cron/linkedin` cada 5 minutos; la tarea se crea a mano con `supabase/manual/linkedin_cron.sql`.

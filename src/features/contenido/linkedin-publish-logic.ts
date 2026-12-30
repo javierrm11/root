@@ -73,3 +73,15 @@ export function scheduleError(expiresAt: string | null, instant: Date, now = new
   if (new Date(expiresAt).getTime() <= instant.getTime()) return "Vuelve a conectar LinkedIn: el permiso caduca antes de ese día";
   return null;
 }
+
+/**
+ * «Programar todas»: los posts pendientes que se pueden programar (`ready`) y cuántos se quedan fuera porque el permiso
+ * caduca antes. Los fallidos no entran: puede que ya estén en LinkedIn, así que se deciden uno a uno.
+ */
+export function bulkSchedule<T extends StateFields & Pick<LinkedinPost, "publish_time">>(posts: T[], expiresAt: string | null, now = new Date()) {
+  const waiting = posts.filter(
+    (p) => postState(p, now) === "pendiente" && publishInstant(p.publish_date, p.publish_time).getTime() > now.getTime(),
+  );
+  const ready = waiting.filter((p) => !scheduleError(expiresAt, publishInstant(p.publish_date, p.publish_time), now));
+  return { ready, left: waiting.length - ready.length };
+}

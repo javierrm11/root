@@ -29,6 +29,9 @@ Cada usuario conecta su propia cuenta. **Nada sale sin que tú lo programes.**
 - «Copiar texto», «Marcar como publicado» y «Borrar» siguen como están. Sin LinkedIn conectado no hay botones
   nuevos; arriba sale «Conecta LinkedIn en Ajustes para programar».
 - «Marcar como publicado» quita la programación.
+- **«Programar todas (N)»** (añadido el 2026-12-30): encima de la lista, si hay dos o más posts pendientes con hora
+  futura. Con confirmación. Programa solo los que se ven en pantalla; no entran los fallidos (puede que ya estén en
+  LinkedIn) ni los que caen después de que caduque el permiso, que se cuentan debajo.
 
 ## 3. Reglas
 - **Aprobación:** solo el usuario programa. Claude no tiene herramienta para programar ni para publicar.

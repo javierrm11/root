@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { postState, publishAction, publishInstant, scheduleError, UNKNOWN_RESULT, failureReason } from "./linkedin-publish-logic";
+import { bulkSchedule, postState, publishAction, publishInstant, scheduleError, UNKNOWN_RESULT, failureReason } from "./linkedin-publish-logic";
 import { decryptToken, encryptToken } from "./linkedin-token";
 
 describe("publishInstant (spec 023, CA-1)", () => {
@@ -61,6 +61,28 @@ describe("programar (CA-5)", () => {
     ["2026-12-18T00:00:00Z", instant, "Vuelve a conectar LinkedIn: el permiso caduca antes de ese día"],
   ])("rechaza %s", (expiresAt, when, message) => {
     expect(scheduleError(expiresAt, when, NOW)).toBe(message);
+  });
+});
+
+describe("programar todas", () => {
+  const list = [
+    { ...post({ publish_date: "2026-12-15" }), id: "hora-pasada", publish_time: "08:00" },
+    { ...post({ publish_date: "2026-12-14" }), id: "dia-pasado", publish_time: "09:00" },
+    { ...post(), id: "libre", publish_time: "09:00" },
+    { ...post({ scheduled_at: "2026-12-20T08:00:00Z" }), id: "programado", publish_time: "09:00" },
+    { ...post({ published_at: "2026-12-14T08:00:00Z" }), id: "publicado", publish_time: "09:00" },
+    { ...post({ claimed_at: "2026-12-15T09:59:00Z" }), id: "publicando", publish_time: "09:00" },
+    { ...post({ publish_error: UNKNOWN_RESULT }), id: "fallido", publish_time: "09:00" },
+    { ...post({ publish_date: "2027-02-20" }), id: "sin-permiso", publish_time: "09:00" },
+  ];
+
+  it("solo entran los pendientes con hora futura y permiso en vigor", () => {
+    const { ready, left } = bulkSchedule(list, "2027-01-30T00:00:00Z", NOW);
+    expect(ready.map((p) => p.id)).toEqual(["libre"]);
+    expect(left).toBe(1);
+  });
+  it("sin conexión no entra ninguno", () => {
+    expect(bulkSchedule(list, null, NOW)).toEqual({ ready: [], left: 2 });
   });
 });
 

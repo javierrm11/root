@@ -1,7 +1,7 @@
 // Publicar en LinkedIn desde root (spec 023): programar, el programador, que nunca salga dos veces, los fallos, la
 // edición de Claude, las cuentas separadas y la conexión. LinkedIn se simula: ningún test publica de verdad.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { disconnectLinkedin, publishNow, schedulePost, unschedulePost } from "@/features/contenido/linkedin-actions";
+import { disconnectLinkedin, publishNow, schedulePost, schedulePosts, unschedulePost } from "@/features/contenido/linkedin-actions";
 import { completeConnection, stateCookie } from "@/features/contenido/linkedin-connect";
 import { expiryNotice, getLinkedinAccount, publishDue } from "@/features/contenido/linkedin-publish";
 import { TOO_LATE, UNKNOWN_RESULT } from "@/features/contenido/linkedin-publish-logic";
@@ -100,6 +100,18 @@ describe("programar (CA-4, CA-5)", () => {
     expect((await row(a, post.id)).scheduled_at).not.toBeNull();
     await as(a, () => unschedulePost(post.id));
     expect((await row(a, post.id)).scheduled_at).toBeNull();
+  });
+
+  it("«Programar todas» programa los que se le pasan, cada uno a su hora, y nada de otro usuario", async () => {
+    const first = await seedPost(a);
+    const second = await seedPost(a, { publish_date: addDays(todayISO(), 6) });
+    const unseen = await seedPost(a);
+    const failed = await seedPost(a, { publish_error: UNKNOWN_RESULT });
+    const foreign = await seedPost(b);
+    expect(await as(a, () => schedulePosts([first.id, second.id, failed.id, foreign.id]))).toBeUndefined();
+    const at = async (user: TestUser, id: string) => (await row(user, id)).scheduled_at;
+    expect(new Date((await at(a, second.id))!).getTime()).toBeGreaterThan(new Date((await at(a, first.id))!).getTime());
+    expect([await at(a, unseen.id), await at(a, failed.id), await at(b, foreign.id)]).toEqual([null, null, null]);
   });
 
   it("no programa si el permiso caduca antes, ha caducado o no hay conexión", async () => {

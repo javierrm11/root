@@ -2,10 +2,10 @@
 
 import { invalid, mutate, type ActionResult } from "@/lib/actions";
 import { removePaths } from "@/lib/storage";
-import { must } from "@/lib/supabase/server";
+import { must, type Db } from "@/lib/supabase/server";
 import type { LinkedinPost } from "@/lib/types";
 import { getLinkedinAccount, publishClaimed, releaseStaleClaim } from "./linkedin-publish";
-import { publishInstant, scheduleError } from "./linkedin-publish-logic";
+import { bulkSchedule, publishInstant, scheduleError } from "./linkedin-publish-logic";
 
 // Lo que el usuario hace con un post de LinkedIn en la app (specs 015 y 023). Claude no puede borrar, marcar como
 // publicado, programar ni publicar.
@@ -22,6 +22,17 @@ export async function setPostPublished(id: string, done: boolean): Promise<Actio
   );
 }
 
+/** Apunta la hora de salida si el post sigue libre (ni publicado ni publicándose); si no, `data` es null. */
+const markScheduled = (supabase: Db, id: string, instant: Date) =>
+  supabase
+    .from("linkedin_posts")
+    .update({ scheduled_at: instant.toISOString(), publish_error: null })
+    .eq("id", id)
+    .is("published_at", null)
+    .is("claimed_at", null)
+    .select("id")
+    .maybeSingle();
+
 /** «Programar»: se publicará solo el día y la hora del post. */
 export async function schedulePost(id: string): Promise<ActionResult> {
   return mutate(async ({ supabase }) => {
@@ -37,16 +48,28 @@ export async function schedulePost(id: string): Promise<ActionResult> {
     const problem = scheduleError(account?.expiresAt ?? null, instant);
     if (problem) return invalid(problem);
     await releaseStaleClaim(supabase, id);
-    const updated = await supabase
-      .from("linkedin_posts")
-      .update({ scheduled_at: instant.toISOString(), publish_error: null })
-      .eq("id", id)
-      .is("published_at", null)
-      .is("claimed_at", null)
-      .select("id")
-      .maybeSingle();
+    const updated = await markScheduled(supabase, id, instant);
     if (updated.error) return { error: updated.error };
     if (!updated.data) return invalid(NOT_AVAILABLE);
+  });
+}
+
+/**
+ * «Programar todas»: cada post sale solo su día y a su hora. Recibe los ids que el usuario tenía en pantalla, para no
+ * programar uno que Claude haya guardado después y que aún no ha visto.
+ */
+export async function schedulePosts(ids: string[]): Promise<ActionResult> {
+  return mutate(async ({ supabase }) => {
+    const [posts, account] = await Promise.all([
+      supabase.from("linkedin_posts").select("*").in("id", ids).then(must<LinkedinPost[]>),
+      getLinkedinAccount(),
+    ]);
+    if (!account || account.expired) return invalid("Vuelve a conectar LinkedIn en Ajustes");
+    const { ready } = bulkSchedule(posts, account.expiresAt);
+    if (!ready.length) return invalid("No hay publicaciones que programar");
+    const results = await Promise.all(ready.map((p) => markScheduled(supabase, p.id, publishInstant(p.publish_date, p.publish_time))));
+    const failed = results.filter((r) => r.error).length;
+    if (failed) return invalid(`No se pudieron programar ${failed} de ${ready.length}. Recarga la pantalla y vuelve a intentarlo`);
   });
 }
 
