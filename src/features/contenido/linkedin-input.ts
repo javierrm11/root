@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { SvgInput } from "@/features/estudios/figure-input";
 import { capitalize, formatDay, formatTime } from "@/lib/dates";
+import { LinkedinImageInput } from "./linkedin-image-input";
 
 export const POST_DAY_PASSED = "El día ya pasó: elige hoy o uno posterior";
 
@@ -34,20 +35,34 @@ const PostText = z
   .transform(normalizePostText)
   .pipe(z.string().min(1, "Escribe el texto del post").max(3000, "El post es demasiado largo (máx. 3 000 letras)"));
 
+/** Lo que un post nuevo necesita; al editar con `id` solo hace falta lo que cambia. */
+const REQUIRED = { titulo: "Ponle un título al post", texto: "Escribe el texto del post", dia: "Elige el día", hora: "Elige la hora" } as const;
+
 export const LinkedinPostInput = z
   .object({
     id: z.string().uuid().optional().describe("Con id edita ese post; sin id crea uno nuevo"),
-    titulo: z.string().trim().min(1, "Ponle un título al post").max(120, "El título es demasiado largo (máx. 120 letras)").describe("Para reconocerlo en la lista (no es parte del post)"),
-    texto: PostText.describe("El post completo y listo para pegar en LinkedIn, con una línea en blanco entre párrafos (máx. 3 000 letras)"),
-    dia: z.string().refine(isRealDay, "El día debe ser una fecha real YYYY-MM-DD").describe("Día recomendado YYYY-MM-DD, hoy o posterior"),
-    hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "La hora debe ser HH:MM (24 h)").describe("Hora recomendada HH:MM (24 h)"),
+    titulo: z.string().trim().min(1, "Ponle un título al post").max(120, "El título es demasiado largo (máx. 120 letras)").optional().describe("Para reconocerlo en la lista (no es parte del post)"),
+    texto: PostText.optional().describe("El post completo y listo para pegar en LinkedIn, con una línea en blanco entre párrafos (máx. 3 000 letras)"),
+    dia: z.string().refine(isRealDay, "El día debe ser una fecha real YYYY-MM-DD").optional().describe("Día recomendado YYYY-MM-DD, hoy o posterior"),
+    hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "La hora debe ser HH:MM (24 h)").optional().describe("Hora recomendada HH:MM (24 h)"),
     motivo: z.string().trim().max(300, "El motivo es demasiado largo (máx. 300 letras)").optional().describe("Por qué ese día y esa hora"),
-    imagen_svg: SvgInput.optional().describe("Dibujo de la imagen en SVG con viewBox (1200×627 apaisada o 1080×1350 vertical). Puede llevar fondo de color"),
-    imagen_descripcion: z.string().trim().max(300, "La descripción de la imagen es demasiado larga (máx. 300 letras)").optional().describe("Texto alternativo de la imagen. Obligatorio si hay imagen_svg"),
+    imagen: LinkedinImageInput.optional().describe("La imagen del post: elige el tipo que mejor cuente el dato y pon el contenido. El diseño lo pone root"),
+    imagen_svg: SvgInput.optional().describe("Solo con imagen de tipo «dibujo»: el SVG con viewBox (unos 920×640) y fondo transparente"),
+    imagen_descripcion: z.string().trim().max(300, "La descripción de la imagen es demasiado larga (máx. 300 letras)").optional().describe("Texto alternativo de la imagen. Obligatorio si hay imagen"),
   })
-  .refine((post) => !post.imagen_svg || Boolean(post.imagen_descripcion), {
-    message: "Describe la imagen (imagen_descripcion)",
-    path: ["imagen_descripcion"],
+  .superRefine((post, ctx) => {
+    if (!post.id) {
+      for (const [field, message] of Object.entries(REQUIRED)) {
+        if (post[field as keyof typeof REQUIRED] === undefined) ctx.addIssue({ code: "custom", message, path: [field] });
+      }
+    }
+    if ((post.imagen || post.imagen_svg) && !post.imagen_descripcion) {
+      ctx.addIssue({ code: "custom", message: "Describe la imagen (imagen_descripcion)", path: ["imagen_descripcion"] });
+    }
+    if (post.imagen?.tipo === "dibujo" && !post.imagen_svg) ctx.addIssue({ code: "custom", message: "Falta el dibujo (imagen_svg)", path: ["imagen_svg"] });
+    if (post.imagen && post.imagen.tipo !== "dibujo" && post.imagen_svg) {
+      ctx.addIssue({ code: "custom", message: "imagen_svg solo va con una imagen de tipo «dibujo»", path: ["imagen_svg"] });
+    }
   });
 
 export type LinkedinPostInput = z.infer<typeof LinkedinPostInput>;

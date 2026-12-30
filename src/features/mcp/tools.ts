@@ -57,6 +57,7 @@ import { getFinances, getIdea, getProjectsOverview, getIdeas, listContactsForCla
 import { IdeaReviewText, IdeaScoresInput, parseClaudeScores, IdeaInput } from "@/features/proyectos/review";
 import { replaceWindows, saveContentIdea } from "@/features/contenido/actions";
 import { listPostsForClaude, savePost } from "@/features/contenido/linkedin";
+import { photoCatalog } from "@/features/contenido/linkedin-image-input";
 import { LinkedinPostInput } from "@/features/contenido/linkedin-input";
 import { getContentCalendar, getPipeline } from "@/features/contenido/queries";
 import { planForClaude } from "@/features/gym/logic";
@@ -586,11 +587,16 @@ export const MCP_TOOLS: ToolDef[] = [
       "texto: el post entero y listo para pegar (máx. 3 000 letras), sin explicaciones ni comillas alrededor y en el tono del usuario: gancho en la primera línea, " +
       "párrafos cortos separados por una línea en blanco, cierre con una pregunta o una llamada a la acción y, si procede, los hashtags al final. " +
       "titulo: solo para reconocerlo en la lista (no forma parte del post). " +
-      "imagen_svg: dibuja una imagen que acompañe al post (un esquema, una cifra grande, una cita, un antes/después), apaisada 1200×627 o vertical 1080×1350, con texto grande y legible, " +
-      "con la letra DejaVu Sans (la única que hay), sin imágenes externas ni scripts y con viewBox; puede llevar fondo de color. Con imagen_svg, imagen_descripcion es obligatoria (texto alternativo). " +
+      "imagen: ponla siempre. Sale en vertical (1080×1350) con el diseño, las letras y la firma de root; tú eliges el tipo y pones el contenido. " +
+      "Elige el tipo que enseñe el dato del post: comparacion (dos cifras enfrentadas), barras (tamaños), intervalos (intervalos de confianza), proporcion (N de cada M), " +
+      "cifra (un número o fórmula enorme), lista (2 a 5 puntos con icono), foto (una idea sin datos, a sangre) y dibujo (lo que no cabe en los demás: una gráfica o un esquema tuyo en imagen_svg). " +
+      "Varía de tipo y de foto respecto a los posts de alrededor. titular: el gancho en 3 a 9 palabras, no el título del post copiado. Usa solo datos que estén en el texto, y ningún emoji. " +
+      `Fotos: ${photoCatalog}. ` +
+      "imagen_svg (solo con dibujo): viewBox de unos 920×640, fondo transparente (el fondo es azul muy oscuro: usa trazos claros, #4fc3ff, #ffc857, #ff7a7a, #4fdc94 y blanco), letra de 30 o más, sin scripts ni imágenes externas; el titular no se dibuja, va en imagen. " +
+      "Con imagen, imagen_descripcion es obligatoria (texto alternativo). " +
       "dia y hora: elige con criterio; por defecto de martes a jueves por la mañana, entre las 8:00 y las 10:00, o a mediodía, y sin repetir día con otro post pendiente. " +
       "El día debe ser hoy o posterior (hora de Madrid). motivo: por qué ese día y esa hora. " +
-      "Sin id crea un post nuevo; con el id de uno existente lo edita (si no mandas imagen_svg conserva la imagen que tiene; si la mandas, la sustituye). " +
+      "Sin id crea un post nuevo; con el id de uno existente lo edita: manda solo lo que cambia (por ejemplo, el día o la imagen) y lo demás se conserva; una imagen nueva sustituye a la anterior. " +
       "No borra, no marca como publicado, no programa ni publica: eso lo hace el usuario en la app. Editar un post programado le quita la programación.",
     input: LinkedinPostInput,
     run: async (post) => {

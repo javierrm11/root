@@ -402,7 +402,7 @@ describe("publicaciones de LinkedIn (spec 015)", () => {
 
   it("CA-4: guardar_post_linkedin tiene los campos del contrato", () => {
     const input = find("guardar_post_linkedin").input;
-    expect(Object.keys(input.shape).sort()).toEqual(["dia", "hora", "id", "imagen_descripcion", "imagen_svg", "motivo", "texto", "titulo"]);
+    expect(Object.keys(input.shape).sort()).toEqual(["dia", "hora", "id", "imagen", "imagen_descripcion", "imagen_svg", "motivo", "texto", "titulo"]);
     expect(input.safeParse(base).success).toBe(true);
     expect(input.safeParse({ ...base, id: uuid, motivo: "Martes a primera hora", imagen_svg: svg, imagen_descripcion: "Una cifra" }).success).toBe(true);
   });
@@ -429,7 +429,9 @@ describe("publicaciones de LinkedIn (spec 015)", () => {
     expect(description).toContain("ver_posts_linkedin");
     expect(description).toMatch(/l[ií]nea en blanco/i);
     expect(description).toContain("hoy o posterior");
-    expect(description).toContain("DejaVu Sans");
+    // Spec 024: la imagen sale de la plantilla y de su catálogo de fotos.
+    expect(description).toContain("1080×1350");
+    expect(description).toContain("carretera (");
   });
 
   it("CA-4: ver_posts_linkedin tiene descripción", () => {

@@ -56,7 +56,7 @@ const failure = async (user: TestUser, args: Record<string, unknown>) => {
 
 const save = (user: TestUser, args: Record<string, unknown>) => call(user, "guardar_post_linkedin", args);
 
-/** Una imagen de LinkedIn de 1200×627 con fondo de color y texto grande. */
+/** Un dibujo suelto: root lo mete en su plantilla vertical (spec 024). */
 const svg = (text = "42 %", fill = "#0a66c2") =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 627"><rect width="1200" height="627" fill="${fill}"/><text x="600" y="340" font-size="120" fill="#ffffff" text-anchor="middle">${text}</text></svg>`;
 
@@ -89,7 +89,7 @@ async function seedPost(user: TestUser, fields: Partial<Row> = {}) {
 }
 
 describe("guardar_post_linkedin: crear (CA-5)", () => {
-  it("CA-5: crea el post pendiente con el texto normalizado, el PNG en Storage y sin ningún aviso", async () => {
+  it("CA-5: crea el post pendiente con el texto normalizado, la imagen en Storage y sin ningún aviso", async () => {
     const t = title();
     const noticesBefore = await noticeCount(a);
     const result = await save(a, {
@@ -115,13 +115,13 @@ describe("guardar_post_linkedin: crear (CA-5)", () => {
       published_at: null,
     });
     expect(saved!.publish_time).toMatch(/^14:30/);
-    expect(saved!.image_path).toMatch(new RegExp(`^${a.id}/linkedin/[0-9a-f-]{36}\\.png$`));
+    expect(saved!.image_path).toMatch(new RegExp(`^${a.id}/linkedin/[0-9a-f-]{36}\\.jpg$`));
 
     const { error, png } = await download(a, saved!.image_path!);
     expect(error).toBeNull();
-    expect(png!.subarray(1, 4).toString()).toBe("PNG");
+    expect(png!.subarray(0, 2).toString("hex")).toBe("ffd8"); // JPEG
     const image = await loadImage(png!);
-    expect(image.width).toBeGreaterThan(image.height); // apaisada, como el dibujo
+    expect([image.width, image.height]).toEqual([1080, 1350]);
     expect(await files(a)).toContain(saved!.image_path!.split("/").pop());
 
     // En silencio: ni aviso en la campana ni nada que mandar al móvil.
@@ -228,13 +228,24 @@ describe("guardar_post_linkedin: editar con id (CA-7)", () => {
     });
     expect(withNew).toEqual({ id, mensaje: SAVED });
     const third = (await row(a, id))!;
-    expect(third.image_path).toMatch(new RegExp(`^${a.id}/linkedin/[0-9a-f-]{36}\\.png$`));
+    expect(third.image_path).toMatch(new RegExp(`^${a.id}/linkedin/[0-9a-f-]{36}\\.jpg$`));
     expect(third.image_path).not.toBe(first.image_path);
     expect(third.image_alt).toBe("Descripción nueva");
     expect((await download(a, first.image_path!)).error).not.toBeNull();
     expect((await download(a, third.image_path!)).error).toBeNull();
     expect(new Date(third.published_at!).toISOString()).toBe(publishedAt);
     expect(third.reason).toBe("Motivo original");
+  });
+
+  it("spec 024: con id basta mandar la imagen; el texto, el día y la hora se conservan", async () => {
+    const created = await save(a, { titulo: title("Solo imagen"), texto: BODY, dia: FUTURE, hora: "09:00" });
+    const id = created.id as string;
+    const before = (await row(a, id))!;
+    const imagen = { tipo: "barras", titular: "Un punto vale el doble", barras: [{ etiqueta: "A", valor: 1, texto: "1", tono: "ambar" }, { etiqueta: "B", valor: 2, texto: "2", tono: "celeste" }] };
+    expect(await save(a, { id, imagen, imagen_descripcion: "Dos barras" })).toMatchObject({ id });
+    const after = (await row(a, id))!;
+    expect(after).toMatchObject({ title: before.title, body: before.body, publish_date: before.publish_date, publish_time: before.publish_time, image_alt: "Dos barras" });
+    expect(after.image_path).toMatch(/\.jpg$/);
   });
 
   it("CA-7: editar un post sin imagen para ponerle una la crea", async () => {

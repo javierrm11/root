@@ -52,7 +52,7 @@ export const SvgInput = z
   .describe("Dibujo SVG completo con viewBox. Sin scripts ni imágenes externas. Usa trazos oscuros: el fondo es blanco");
 
 /** Deja el SVG listo para convertir: nuestra fuente en todo el texto y un tamaño grande y nítido. */
-export function prepareSvg(svg: string) {
+export function prepareSvg(svg: string, font = FIGURE_FONT) {
   const box = boxOf(svg);
   if (!box) throw new Error("El SVG necesita viewBox (o width y height)");
   const scale = Math.min(MAX_SIDE / box.width, MAX_SIDE / box.height);
@@ -62,7 +62,7 @@ export function prepareSvg(svg: string) {
     .replace(/font-family\s*:\s*[^;"}<]+;?/gi, "");
   const tag = rootTag(clean);
   const rest = tag.replace(/\s(width|height|viewBox)\s*=\s*("[^"]*"|'[^']*')/gi, "").replace(/^<svg/i, "");
-  return clean.replace(tag, `<svg ${size} font-family="${FIGURE_FONT}"${rest}`);
+  return clean.replace(tag, `<svg ${size} font-family="${font}"${rest}`);
 }
 
 const SCHEME = "figura:";

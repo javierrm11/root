@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   // Figuras (spec 004): el módulo nativo no se empaqueta, y las fuentes viajan con la ruta MCP.
   serverExternalPackages: ["@napi-rs/canvas"],
-  outputFileTracingIncludes: { "/api/mcp/*": ["./assets/fonts/*"] },
+  outputFileTracingIncludes: { "/api/mcp/*": ["./assets/fonts/*", "./assets/linkedin/**/*"] },
   partialPrefetching: true,
   // Datos de cada pantalla ("use cache: private" + cacheLife("pantalla")): 5 min en el navegador.
   // Con stale ≥ 5 min entran en el App Shell que se precarga con los enlaces (barra inferior, tarjetas…),
