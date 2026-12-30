@@ -35,6 +35,16 @@ const PostText = z
   .transform(normalizePostText)
   .pipe(z.string().min(1, "Escribe el texto del post").max(3000, "El post es demasiado largo (máx. 3 000 letras)"));
 
+/** Un cliente con la definición vieja de la herramienta manda la imagen como texto JSON: se lee y se valida igual. */
+function parseImage(value: unknown) {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
 /** Lo que un post nuevo necesita; al editar con `id` solo hace falta lo que cambia. */
 const REQUIRED = { titulo: "Ponle un título al post", texto: "Escribe el texto del post", dia: "Elige el día", hora: "Elige la hora" } as const;
 
@@ -46,7 +56,7 @@ export const LinkedinPostInput = z
     dia: z.string().refine(isRealDay, "El día debe ser una fecha real YYYY-MM-DD").optional().describe("Día recomendado YYYY-MM-DD, hoy o posterior"),
     hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "La hora debe ser HH:MM (24 h)").optional().describe("Hora recomendada HH:MM (24 h)"),
     motivo: z.string().trim().max(300, "El motivo es demasiado largo (máx. 300 letras)").optional().describe("Por qué ese día y esa hora"),
-    imagen: LinkedinImageInput.optional().describe("La imagen del post: elige el tipo que mejor cuente el dato y pon el contenido. El diseño lo pone root"),
+    imagen: z.preprocess(parseImage, LinkedinImageInput.optional()).optional().describe("La imagen del post: elige el tipo que mejor cuente el dato y pon el contenido. El diseño lo pone root"),
     imagen_svg: SvgInput.optional().describe("Solo con imagen de tipo «dibujo»: el SVG con viewBox (unos 920×640) y fondo transparente"),
     imagen_descripcion: z.string().trim().max(300, "La descripción de la imagen es demasiado larga (máx. 300 letras)").optional().describe("Texto alternativo de la imagen. Obligatorio si hay imagen"),
   })

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { loadImage } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { drawLinkedinImage, OWNER_SIGNATURE } from "./linkedin-image";
 import { LinkedinImageInput, PHOTOS } from "./linkedin-image-input";
 import { LinkedinPostInput } from "./linkedin-input";
@@ -48,6 +49,16 @@ describe("imagen del post (spec 024)", () => {
     const image = { imagen: samples[0], imagen_descripcion: "Un cuaderno" };
     expect(LinkedinPostInput.safeParse({ id, ...image }).success).toBe(true);
     expect(LinkedinPostInput.safeParse(image).error?.issues.map((i) => i.path[0])).toEqual(["titulo", "texto", "dia", "hora"]);
+  });
+
+  it("la imagen vale también como texto JSON, con la misma validación, y la herramienta enseña sus tipos", () => {
+    const parse = (imagen: unknown) => LinkedinPostInput.safeParse({ id, imagen_descripcion: "Algo", imagen });
+    expect(parse(JSON.stringify(samples[3])).data?.imagen).toEqual(samples[3]);
+    expect(parse('{"tipo":"collage"}').success).toBe(false);
+    expect(parse("no es json").success).toBe(false);
+    const schema = JSON.stringify(z.toJSONSchema(LinkedinPostInput, { io: "input" }).properties?.imagen);
+    expect(schema).toContain("comparacion");
+    expect(schema).toContain("carretera");
   });
 
   it("el dibujo necesita su SVG, y el SVG solo va con un dibujo; las dos cosas piden descripción", () => {
