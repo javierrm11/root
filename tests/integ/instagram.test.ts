@@ -77,8 +77,10 @@ async function connect(user: TestUser, days: number) {
   if (error) throw error;
 }
 
-const slide = (titular: string) => ({ imagen: { tipo: "foto", titular, foto: "taller" }, descripcion: titular });
-const POST = { titulo: "Citas", servicio: "citas", texto: "Hola\n\n#pymes", diapositivas: [slide("Uno"), slide("Dos")], dia: DAY, hora: "19:00" };
+const slide = (titular: string) => ({ imagen: { tipo: "portada", titular, foto: "taller" }, descripcion: titular });
+const notice = { imagen: { tipo: "aviso", titular: "Dos", foto: "taller", aviso: { titulo: "Nueva cita", lineas: ["Jueves a las 10:00"] } }, descripcion: "Dos" };
+const closing = { imagen: { tipo: "cierre" }, descripcion: "Cierre" };
+const POST = { titulo: "Citas", servicio: "citas", texto: "Hola\n\n#pymes", diapositivas: [slide("Uno"), notice, closing], dia: DAY, hora: "19:00" };
 const save = (user: TestUser, args: Record<string, unknown>) => {
   const tool = MCP_TOOLS.find((t) => t.name === "guardar_post_instagram")!;
   return as(user, async () => tool.run(tool.input.parse(args))) as Promise<{ id: string; error?: string; aviso?: string }>;
@@ -91,8 +93,8 @@ describe("guardar y borrar (CA-1)", () => {
   it("guarda el carrusel, sale en el calendario, sustituye las imágenes al editar y lo borra entero", async () => {
     const { id } = await save(a, POST);
     const saved = await row(a, id);
-    expect(saved).toMatchObject({ title: "Citas", service: "citas", image_alts: ["Uno", "Dos"], published_at: null });
-    expect(await files(a)).toBe(2);
+    expect(saved).toMatchObject({ title: "Citas", service: "citas", image_alts: ["Uno", "Dos", "Cierre"], published_at: null });
+    expect(await files(a)).toBe(3);
     expect((await as(a, () => getCalendarItems(DAY, DAY))).map((i) => i.title)).toContain("Publicar en Instagram «Citas»");
 
     await save(a, { id, diapositivas: [slide("Tres")] });
@@ -118,7 +120,7 @@ describe("publicar (CA-3 y CA-4)", () => {
     await makeDue(id);
     await Promise.all([as(a, () => publishDue()), as(a, () => publishDue())]);
     expect(published).toHaveLength(1);
-    expect(containers.at(-1)).toEqual({ media_type: "CAROUSEL", children: "c1,c2", caption: POST.texto });
+    expect(containers.at(-1)).toEqual({ media_type: "CAROUSEL", children: "c1,c2,c3", caption: POST.texto });
     expect(await row(a, id)).toMatchObject({ permalink: "https://www.instagram.com/p/abc/", scheduled_at: null, claimed_at: null, publish_error: null });
   });
 

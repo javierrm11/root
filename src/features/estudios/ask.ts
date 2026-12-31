@@ -346,8 +346,8 @@ const INSTAGRAM_FOCUS = {
   medida: "Que vendan programas a medida.",
 };
 const INSTAGRAM_FORMAT = {
-  mezcla: "Mezcla carruseles de 4 a 7 diapositivas con alguna imagen suelta.",
-  carrusel: "Todos en carrusel, de 4 a 7 diapositivas.",
+  mezcla: "Mezcla carruseles de 5 a 7 diapositivas con alguna imagen suelta.",
+  carrusel: "Todos en carrusel, de 5 a 7 diapositivas.",
   imagen: "Cada uno con una sola imagen.",
 };
 const INSTAGRAM_RULES =

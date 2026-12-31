@@ -4,35 +4,122 @@ import { join } from "node:path";
 import { loadImage } from "@napi-rs/canvas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exchangeInstagramCode, instagramAuthorizeUrl, InstagramError, isInstagramUrl, publishToInstagram } from "./instagram-api";
-import { drawSlide } from "./instagram-image";
-import { hashtagsIn, InstagramPostInput, SlideInput } from "./instagram-input";
+import { drawSlide, slideTheme } from "./instagram-image";
+import { hashtagsIn, InstagramPostInput, SlideInput, slideOrderError } from "./instagram-input";
 import { OWNER_SIGNATURE } from "./linkedin-image";
 import { expiryWarning } from "./linkedin-publish";
 import { scheduleError } from "./linkedin-publish-logic";
 import { decryptToken, encryptToken } from "./linkedin-token";
 
-const slides = [
-  { tipo: "foto", titular: "¿Cuántas llamadas pierdes al día?", apoyo: "Mientras atiendes a un cliente, otro está llamando.", foto: "cuaderno" },
-  { tipo: "lista", titular: "Lo que hoy haces a mano", filas: [{ texto: "Contestar los mismos mensajes", icono: "message-circle" }, { texto: "Apuntar citas en papel", icono: "calendar" }] },
+// Dos carruseles enteros: entre los dos salen todos los tipos y todas las pantallas del móvil.
+const webs = [
   {
-    tipo: "chat",
-    titular: "Así contesta mientras trabajas",
-    negocio: "Tu taller",
-    mensajes: [
-      { de: "cliente", texto: "Hola, ¿tenéis hueco esta semana para una revisión?", hora: "21:42" },
-      { de: "asistente", texto: "¡Hola! Sí: el jueves a las 10:00 o el viernes a las 16:30. ¿Cuál te viene mejor?", hora: "21:42" },
-      { de: "cliente", texto: "El jueves", hora: "21:43" },
-      { de: "asistente", texto: "Hecho. Te espero el jueves a las 10:00. El miércoles te lo recuerdo por aquí.", hora: "21:43" },
+    tipo: "portada",
+    titular: "Tú cierras. Te siguen buscando.",
+    destacado: "buscando.",
+    etiqueta: "Webs para negocios",
+    pantalla: {
+      vista: "busqueda",
+      hora: "23:04",
+      consulta: "tarta para el sábado",
+      resultados: [
+        { nombre: "Tu pastelería", detalle: "Cerrado · Sin página web", estado: "mal" },
+        { nombre: "Otra pastelería", detalle: "Encarga online", estado: "bien" },
+      ],
+    },
+  },
+  {
+    tipo: "pantalla",
+    titular: "Esto es lo que ve de ti hoy",
+    pantalla: { vista: "ficha", hora: "23:05", negocio: "Tu pastelería", faltan: ["Horario", "Carta", "Web"] },
+    notas: ["¿Abre el sábado?", "¿Hacen tartas por encargo?", "No lo sabe. Y mira otra."],
+    tono: "mal",
+  },
+  {
+    tipo: "pantalla",
+    titular: "Y esto, lo que podría ver",
+    pantalla: { vista: "web", hora: "23:05", foto: "tarta", titulo: "Tartas por encargo", detalle: "Sábados abierto, de 9:00 a 14:00", boton: "Encargar una tarta", fotos: ["bizcocho", "cupcake"], color: "rosa" },
+    notas: ["Qué vendes, con fotos", "Cuándo abres", "Un botón para pedir"],
+  },
+  {
+    tipo: "aviso",
+    titular: "Te pueden encargar mientras duermes",
+    destacado: "duermes",
+    foto: "bizcocho",
+    aviso: { titulo: "Nuevo encargo · 23:06", lineas: ["Bizcocho, 12 raciones", "Recoge el sábado a las 11:00"] },
+    pie: "Por la mañana lo tienes apuntado.",
+  },
+  {
+    tipo: "pasos",
+    titular: "No tienes que saber de tecnología",
+    destacado: "tecnología",
+    pasos: [
+      { texto: "Me cuentas tu día", detalle: "Qué te preguntan siempre", muestra: "¿Abrís el sábado?" },
+      { texto: "Preparo tu web", detalle: "La revisas antes de publicarla", foto: "cafe" },
+      { texto: "Te enseño a usarla", detalle: "Cambias el horario tú", muestra: "9:00 a 14:00" },
     ],
   },
-  { tipo: "pasos", titular: "Cómo trabajo", pasos: [{ texto: "Miro qué haces a mano", detalle: "20 minutos, sin compromiso" }, { texto: "Te doy tres mejoras", detalle: "En una página y sin tecnicismos" }, { texto: "Lo pruebas antes de decidir" }] },
-  { tipo: "cierre", puntos: ["Qué te quita tiempo cada semana", "Tres mejoras concretas para tu negocio", "Cuál haría primero y por qué"] },
+  { tipo: "cierre" },
 ];
+const citas = [
+  { tipo: "portada", titular: "Suena el teléfono y tienes las manos llenas", destacado: "manos llenas", etiqueta: "Citas por WhatsApp", foto: "taller" },
+  {
+    tipo: "lista",
+    titular: "Lo que se queda sin contestar",
+    destacado: "sin contestar",
+    filas: [
+      { texto: "La llamada en plena faena", detalle: "No puedes soltar lo que haces", icono: "smartphone" },
+      { texto: "El mensaje de las diez", detalle: "Lo ves al día siguiente", icono: "message-circle" },
+      { texto: "El cambio de hora", detalle: "Se te olvida apuntarlo", icono: "calendar" },
+    ],
+  },
+  {
+    tipo: "pantalla",
+    titular: "Tu WhatsApp da la cita solo",
+    destacado: "solo",
+    pantalla: {
+      vista: "chat",
+      hora: "21:42",
+      negocio: "Tu taller",
+      mensajes: [
+        { de: "cliente", texto: "Hola, ¿tenéis hueco esta semana para una revisión?" },
+        { de: "asistente", texto: "¡Hola! Sí: jueves a las 10:00 o viernes a las 16:30. ¿Cuál prefieres?" },
+        { de: "cliente", texto: "El jueves" },
+        { de: "asistente", texto: "Hecho, te espero el jueves a las 10:00." },
+      ],
+    },
+    notas: ["Contesta al momento", "Solo ofrece huecos libres"],
+  },
+  {
+    tipo: "comparacion",
+    titular: "Lo mismo, sin parar de trabajar",
+    destacado: "sin parar",
+    antes: { puntos: ["Paras para coger el teléfono", "Apuntas la cita en un papel", "Llamas para recordarla"] },
+    despues: { etiqueta: "Con el asistente", puntos: ["Contesta él por WhatsApp", "La cita queda en tu agenda", "El recordatorio sale solo"] },
+  },
+  {
+    tipo: "pantalla",
+    titular: "Llegas y lo tienes ordenado",
+    pantalla: {
+      vista: "panel",
+      hora: "08:55",
+      titulo: "Citas de hoy",
+      filas: [
+        { texto: "Revisión", detalle: "Confirmada", valor: "10:00", estado: "bien" },
+        { texto: "Cambio de aceite", detalle: "Confirmada", valor: "11:30", estado: "bien" },
+        { texto: "Frenos", detalle: "Ha pedido otro día", valor: "13:00", estado: "mal" },
+      ],
+    },
+    notas: ["Quién viene y a qué", "Quién ha cambiado"],
+  },
+  { tipo: "cierre" },
+];
+const slidesOf = (images: unknown[]) => images.map((imagen) => ({ imagen, descripcion: "Descripción" }));
 const post = (extra = {}) => ({
   titulo: "Llamadas perdidas",
   servicio: "citas",
   texto: "Hola\n\n#pymes #whatsapp",
-  diapositivas: slides.map((imagen) => ({ imagen, descripcion: "Descripción" })),
+  diapositivas: slidesOf(webs),
   dia: "2027-01-04",
   hora: "19:00",
   ...extra,
@@ -50,24 +137,57 @@ describe("lo que se acepta de Claude (CA-1)", () => {
     expect(hashtagsIn("C# mola #a #b_1\n#ñu")).toEqual(["#a", "#b_1", "#ñu"]);
     expect(issue(InstagramPostInput.safeParse(post({ texto: "#a #b #c #d #e #f" })))).toMatch(/Demasiados hashtags/);
     expect(issue(InstagramPostInput.safeParse(post({ texto: "a".repeat(2201) })))).toMatch(/2200/);
-    expect(issue(InstagramPostInput.safeParse(post({ diapositivas: Array(11).fill({ imagen: slides[0], descripcion: "x" }) })))).toMatch(/10 imágenes/);
+    expect(issue(InstagramPostInput.safeParse(post({ diapositivas: slidesOf([webs[0], ...Array(9).fill(webs[1]), webs[5]]) })))).toMatch(/10 imágenes/);
     expect(SlideInput.safeParse({ tipo: "dibujo", titular: "x" }).success).toBe(false);
   });
 
   it("el cierre lleva la oferta del usuario por defecto", () => {
-    expect(SlideInput.parse(slides[4])).toMatchObject({ titular: "Auditoría gratis", accion: "Escríbeme AUDITORÍA" });
+    expect(SlideInput.parse({ tipo: "cierre" })).toMatchObject({ titular: "¿Qué le falta a tu negocio?", palabra: "AUDITORÍA" });
+  });
+
+  it("la portada lleva una pantalla o una foto, y el destacado sale del titular", () => {
+    const cover = { tipo: "portada", titular: "Tú cierras" };
+    expect(issue(SlideInput.safeParse(cover))).toMatch(/una de las dos/);
+    expect(issue(SlideInput.safeParse({ ...cover, foto: "tarta", pantalla: webs[0].pantalla }))).toMatch(/una de las dos/);
+    expect(issue(SlideInput.safeParse({ ...cover, foto: "tarta", destacado: "abres" }))).toMatch(/no está en el titular/);
+    expect(SlideInput.safeParse({ ...cover, foto: "tarta", destacado: "cierras" }).success).toBe(true);
+  });
+});
+
+describe("orden visual (spec 027)", () => {
+  it("empieza por la portada, enseña algo y termina con el cierre", () => {
+    expect(slideOrderError(webs.map((s) => s.tipo as SlideInput["tipo"]))).toBeNull();
+    expect(slideOrderError(citas.map((s) => s.tipo as SlideInput["tipo"]))).toBeNull();
+    expect(slideOrderError(["pantalla", "cierre"])).toMatch(/empieza con la portada/);
+    expect(slideOrderError(["portada", "portada", "cierre"])).toMatch(/empieza con la portada/);
+    expect(slideOrderError(["portada", "pantalla"])).toMatch(/termina con el cierre/);
+    expect(slideOrderError(["portada", "lista", "cierre"])).toMatch(/enseñar algo/);
+    expect(slideOrderError(["portada", "pantalla", "lista", "comparacion", "pasos", "cierre"])).toMatch(/solo con texto/);
+    expect(slideOrderError(["aviso"])).toBeNull();
+    expect(slideOrderError(["lista"])).toMatch(/imagen suelta/);
+    expect(issue(InstagramPostInput.safeParse(post({ diapositivas: slidesOf([webs[1], webs[5]]) })))).toMatch(/empieza con la portada/);
+  });
+
+  it("los fondos se alternan, sin dos iguales seguidos, y el cierre es celeste", () => {
+    for (let total = 2; total <= 10; total++) {
+      const themes = Array.from({ length: total }, (_, i) => slideTheme(i + 1, total));
+      expect(themes[0]).toBe("noche");
+      expect(themes.at(-1)).toBe("celeste");
+      expect(themes.every((t, i) => t !== themes[i - 1])).toBe(true);
+    }
   });
 });
 
 describe("imágenes (CA-2)", () => {
-  it.each(slides.map((slide, i) => ({ slide, i, tipo: slide.tipo })))("dibuja «$tipo» en 1080×1350", async ({ slide, i }) => {
-    const file = await drawSlide(SlideInput.parse(slide), OWNER_SIGNATURE, i + 1, slides.length);
+  const all = Object.entries({ webs, citas }).flatMap(([name, slides]) => slides.map((slide, i) => ({ name, slide, i, total: slides.length, tipo: slide.tipo })));
+  it.each(all)("dibuja $name $i «$tipo» en 1080×1350", async ({ name, slide, i, total }) => {
+    const file = await drawSlide(SlideInput.parse(slide), OWNER_SIGNATURE, i + 1, total);
     const image = await loadImage(file);
     expect([image.width, image.height]).toEqual([1080, 1350]);
     // Para revisarlas a ojo: VER_IMAGENES=<carpeta>.
     if (process.env.VER_IMAGENES) {
       mkdirSync(process.env.VER_IMAGENES, { recursive: true });
-      writeFileSync(join(process.env.VER_IMAGENES, `${i + 1}-${slide.tipo}.jpg`), file);
+      writeFileSync(join(process.env.VER_IMAGENES, `${name}-${i + 1}-${slide.tipo}.jpg`), file);
     }
   });
 });

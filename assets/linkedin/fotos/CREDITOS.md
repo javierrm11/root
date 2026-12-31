@@ -21,3 +21,7 @@ Reducidas a 1350 px de alto como máximo. Las de Wikimedia Commons tienen licenc
 | pizarra | [Rustic Restaurant (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Rustic_Restaurant_(Unsplash).jpg) | Adam Wilson |
 | taller | [Car Restoration Workshop (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Car_Restoration_Workshop_(Unsplash).jpg) | Igor Ovsyannykov |
 | herramientas | [Car mechanic's workbench (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Car_mechanic%27s_workbench_(Unsplash).jpg) | AJ Yorio |
+| tarta | [Colorful Cake (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Colorful_Cake_(Unsplash).jpg) | Annie Spratt |
+| bizcocho | [Coffee cake (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Coffee_cake_(Unsplash).jpg) | Rachael Gorjestani |
+| cupcake | [Carrot Cake Cupcake (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Carrot_Cake_Cupcake_(Unsplash).jpg) | Joseph Gonzalez |
+| cafe | [Coffee and coffee cake (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:Coffee_and_coffee_cake_(Unsplash).jpg) | Stephanie McCabe |

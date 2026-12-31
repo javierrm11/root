@@ -32,3 +32,4 @@ Orden acordado: #2 → #3 → #1 (D-007, D-008).
 | 26 | Imágenes de LinkedIn con plantilla propia (1080×1350, fotos, iconos y firma javierm.dev) | `specs/024-imagenes-linkedin` | hecha | Petición del usuario (2026-12-29). Integración sin ejecutar |
 | 27 | TikTok: 5 ideas la víspera, elección y guion completo con Claude | `specs/025-guion-tiktok` | hecha | Petición del usuario (2026-12-30). Integración sin ejecutar |
 | 28 | Instagram para vender: carruseles escritos por Claude, programados y publicados desde root | `specs/026-instagram` | hecha | Petición del usuario (2026-12-30). Integración sin ejecutar |
+| 29 | Carruseles de Instagram con estilo propio: móvil con el producto, portadas de foto y orden visual fijo | `specs/027-carruseles-instagram` | hecha | Petición del usuario (2026-12-31). Integración sin ejecutar |

@@ -628,10 +628,14 @@ export const MCP_TOOLS: ToolDef[] = [
       "Úsala cuando el usuario te pida posts para vender. Lee antes ver_posts_instagram: su campo oferta dice qué vende, a quién, con qué cierre y qué está prohibido; cúmplelo siempre. " +
       "Un post, un solo problema de un negocio y una sola idea, con palabras que entienda quien no sabe de tecnología. " +
       "texto: gancho en la primera línea, párrafos cortos separados por una línea en blanco, el cierre de la oferta y de 3 a 5 hashtags concretos al final (máx. 5). Sin emojis en las imágenes y como mucho dos en el texto. " +
-      "diapositivas: salen en vertical (1080×1350) con el diseño y la firma de root; tú eliges el tipo y el contenido. Un carrusel de 4 a 7 cuenta: gancho, problema, solución, cómo se trabaja y cierre; también vale una sola imagen. " +
-      "Tipos: foto (portada a sangre), lista (2 a 5 puntos con icono), comparacion, barras, proporcion y cifra (solo con datos ciertos que puedas citar en el texto), " +
-      "chat (conversación de WhatsApp de ejemplo; root le pone «Ejemplo»), pasos (cómo se trabaja, numerado) y cierre (la oferta y qué escribir; termina con ella casi siempre los carruseles). " +
-      "La primera diapositiva tiene que entenderse sola. No repitas la misma foto ni la misma estructura en posts seguidos. " +
+      "diapositivas: root las dibuja en vertical (1080×1350) con su diseño; los fondos, el lado del móvil, la firma y la flecha los pone solo. Tú eliges los tipos y escribes textos muy cortos. " +
+      "Orden obligatorio de un carrusel (de 5 a 7 es lo suyo): portada, lo que pasa hoy, cómo podría ser, el resultado, cómo se trabaja y cierre. Empieza con portada, termina con cierre, enseña algo (pantalla o aviso) y no pone más de dos seguidas solo de texto. " +
+      "Tipos: portada (titular y una pantalla de móvil; una de cada tres veces, una foto en su lugar, y nunca dos posts seguidos con foto), " +
+      "pantalla (un móvil con notas al lado: es lo que más convence, úsala una o dos veces), aviso (foto del negocio y la notificación que le llega al dueño), " +
+      "lista (2 a 4 tarjetas con icono), comparacion (hoy frente a cómo quedaría), pasos (2 o 3, cómo se trabaja) y cierre (basta con { tipo: cierre }: ya lleva la oferta). " +
+      "Vistas del móvil: busqueda (lo que sale al buscar), ficha (un negocio sin datos), web (una página hecha), chat (WhatsApp) y panel (citas, facturas o presupuestos ordenados). root les pone «Ejemplo». " +
+      "Cuenta la misma historia de principio a fin: mismo tipo de negocio, mismas horas y mismos datos en todas. destacado: la palabra clave del titular, en una de cada dos diapositivas. " +
+      "Una imagen suelta solo puede ser portada, pantalla o aviso. Que las fotos sean del negocio del que hablas; si no hay ninguna, no uses foto. No repitas la misma historia en posts seguidos. " +
       `Fotos: ${photoCatalog}. ` +
       "No inventes clientes, testimonios, resultados ni cifras. dia y hora: hoy o posterior (hora de Madrid), sin repetir día con otro pendiente y tres por semana como mucho; motivo: por qué. " +
       "Con id edita: manda solo lo que cambia; las diapositivas nuevas sustituyen a todas. No borra, no programa ni publica: eso lo hace el usuario. Editar un post programado le quita la programación.",

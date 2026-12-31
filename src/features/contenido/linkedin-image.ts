@@ -10,14 +10,14 @@ import { IMAGE_HEIGHT as H, IMAGE_WIDTH as W, type IconName, type LinkedinImageI
 // solo elemento visual y la firma abajo. Aquí sí van colores sueltos: es un PNG, no la interfaz.
 
 const ASSETS = join(process.cwd(), "assets", "linkedin");
-export const MARGIN = 80;
-export const INNER = W - 2 * MARGIN;
+const MARGIN = 80;
+const INNER = W - 2 * MARGIN;
 /** Donde acaba el contenido y empieza la firma. */
-export const BOTTOM = 1170;
+const BOTTOM = 1170;
 
 export const NIGHT = "#06142a";
 export const WHITE = "#ffffff";
-export const SMOKE = "#b9c8de";
+const SMOKE = "#b9c8de";
 const RED = "#ff7a7a";
 export const TONE: Record<Tone, string> = { celeste: "#4fc3ff", ambar: "#ffc857", rojo: RED, verde: "#4fdc94" };
 const TONE_ICON: Record<Tone, IconName> = { celeste: "circle-check", ambar: "circle-question-mark", rojo: "circle-x", verde: "circle-check" };
@@ -46,7 +46,7 @@ function registerFonts() {
 }
 
 export type Ctx = SKRSContext2D;
-const setFont = (x: Ctx, font: Font, size: number) => {
+export const setFont = (x: Ctx, font: Font, size: number) => {
   x.font = FONT[font].replace("$", String(size));
 };
 
@@ -66,7 +66,7 @@ function wrap(x: Ctx, text: string, max: number) {
   return [...lines, current];
 }
 
-type Block = { font: Font; size: number; lines: string[]; leading: number; height: number };
+export type Block = { font: Font; size: number; lines: string[]; leading: number; height: number };
 
 /** El mayor tamaño con el que el texto cabe en ese ancho y ese número de líneas. */
 export function fit(x: Ctx, text: string, font: Font, size: number, max: number, maxLines: number, leading = 1.14): Block {
@@ -109,7 +109,7 @@ export async function drawIcon(x: Ctx, name: IconName, left: number, top: number
   x.drawImage(await loadImage(Buffer.from(svg)), left, top);
 }
 
-export function background(x: Ctx) {
+function background(x: Ctx) {
   x.fillStyle = NIGHT;
   x.fillRect(0, 0, W, H);
   const glow = x.createRadialGradient(W, 0, 0, W, 0, 1150);
@@ -119,11 +119,13 @@ export function background(x: Ctx) {
   x.fillRect(0, 0, W, H);
 }
 
+export const loadPhoto = async (name: PhotoName) => loadImage(await readFile(join(ASSETS, "fotos", `${name}.jpg`)));
+
 /** Foto a todo el ancho que se funde con el azul noche. `fade`: [posición, opacidad del azul]. */
 async function drawPhoto(x: Ctx, name: PhotoName, height: number, fade: Array<[number, number]>) {
   x.fillStyle = NIGHT;
   x.fillRect(0, 0, W, H);
-  const image = await loadImage(await readFile(join(ASSETS, "fotos", `${name}.jpg`)));
+  const image = await loadPhoto(name);
   const scale = Math.max(W / image.width, height / image.height);
   const [width, tall] = [image.width * scale, image.height * scale];
   x.save();
@@ -139,7 +141,7 @@ async function drawPhoto(x: Ctx, name: PhotoName, height: number, fade: Array<[n
 }
 
 /** Titular y frase de apoyo arriba; devuelve dónde acaban. */
-export function heading(x: Ctx, titular: string | undefined, apoyo: string | undefined, top = 92) {
+function heading(x: Ctx, titular: string | undefined, apoyo: string | undefined, top = 92) {
   let y = top;
   if (titular) y = paint(x, fit(x, titular, "title", 88, INNER, 3), WHITE, MARGIN, y);
   if (apoyo) y = paint(x, fit(x, apoyo, "text", 38, INNER, 3, 1.36), SMOKE, MARGIN, y + 22);
@@ -147,7 +149,7 @@ export function heading(x: Ctx, titular: string | undefined, apoyo: string | und
 }
 
 /** Margen superior para centrar algo de alto `height` en el hueco que queda hasta la firma. */
-export const centered = (from: number, height: number) => from + Math.max(40, (BOTTOM - from - height) / 2);
+const centered = (from: number, height: number) => from + Math.max(40, (BOTTOM - from - height) / 2);
 
 type Of<T extends LinkedinImageInput["tipo"]> = Extract<LinkedinImageInput, { tipo: T }>;
 
@@ -362,7 +364,7 @@ async function drawingLayout(x: Ctx, d: Of<"dibujo">, svg: string) {
   x.drawImage(image, (W - width) / 2, from + (room - height) / 2, width, height);
 }
 
-export function sign(x: Ctx, signature: Signature) {
+function sign(x: Ctx, signature: Signature) {
   if (!signature) return;
   x.fillStyle = TONE.celeste;
   x.fillRect(MARGIN, H - 130, 56, 6);
@@ -381,7 +383,7 @@ export function newCanvas() {
 export const toJpeg = (canvas: Canvas) => canvas.toBuffer("image/jpeg", 93);
 
 /** Pinta el contenido según el tipo, sin la firma. */
-export async function paintLayout(x: Ctx, input: LinkedinImageInput, svg?: string) {
+async function paintLayout(x: Ctx, input: LinkedinImageInput, svg?: string) {
   switch (input.tipo) {
     case "foto":
       return photoLayout(x, input);

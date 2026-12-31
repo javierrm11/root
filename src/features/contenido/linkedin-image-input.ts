@@ -25,6 +25,10 @@ export const PHOTOS = {
   pizarra: "pizarra con la carta de un bar y bombillas",
   taller: "mecánico de espaldas arreglando un coche en su taller",
   herramientas: "banco de herramientas de un taller",
+  tarta: "tarta de colores en capas",
+  bizcocho: "bizcocho cortado en un plato",
+  cupcake: "magdalena con crema",
+  cafe: "café con un trozo de bizcocho",
 } as const;
 export type PhotoName = keyof typeof PHOTOS;
 export type IconName = keyof typeof ICONS;
