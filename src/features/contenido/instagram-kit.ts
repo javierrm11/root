@@ -71,30 +71,36 @@ const plain = (text: string) => text.replace(/\u00a0/g, " ");
 
 /** Un titular ya medido, con su parte destacada en otro color (`box`: además, sobre una caja). Devuelve dónde acaba. */
 export function paintTitle(x: Ctx, block: Block, colors: { fg: string; accent: string; box?: string }, destacado: string | undefined, left: number, top: number) {
-  paint(x, block, colors.fg, left, top);
   const from = destacado ? plain(block.lines.join(" ")).indexOf(plain(destacado)) : -1;
-  if (from < 0) return top + block.height;
+  if (from < 0) return paint(x, block, colors.fg, left, top);
   const to = from + destacado!.length;
   const step = block.size * block.leading;
+  // La caja asoma por los lados: el texto de al lado se aparta lo mismo para no quedar pegado.
+  const pad = colors.box ? block.size * 0.09 : 0;
   let offset = 0;
   setFont(x, block.font, block.size);
+  x.textAlign = "left";
+  x.textBaseline = "alphabetic";
   x.letterSpacing = `${(block.track ?? 0) * block.size}px`;
   // El trozo destacado puede quedar partido entre dos líneas.
-  block.lines.forEach((line, i) => {
+  const lines = block.lines.map((line, i) => {
     const [a, b] = [Math.max(0, from - offset), Math.min(line.length, to - offset)];
-    if (b > a) {
-      const start = left + x.measureText(line.slice(0, a)).width;
-      const middle = top + i * step + step / 2;
-      if (colors.box) {
-        // Con una mayúscula acentuada, la caja sube para taparle la tilde.
-        const up = /[ÁÉÍÓÚÜÑ]/.test(line.slice(a, b)) ? 0.53 : 0.44;
-        box(x, start - block.size * 0.06, middle - block.size * up, x.measureText(line.slice(a, b)).width + block.size * 0.12, block.size * (up + 0.44), 0, colors.box);
-      }
-      x.fillStyle = colors.accent;
-      x.fillText(line.slice(a, b), start, middle + block.size * 0.35);
-    }
     offset += line.length + 1;
+    const middle = top + i * step + step / 2;
+    if (b <= a) return { middle, before: line, marked: "", after: "", start: left, end: left };
+    const start = left + x.measureText(line.slice(0, a)).width + (a > 0 ? pad : 0);
+    return { middle, before: line.slice(0, a), marked: line.slice(a, b), after: line.slice(b), start, end: start + x.measureText(line.slice(a, b)).width + pad };
   });
+  // Primero las cajas (ocupan toda la línea, con sus tildes y letras que bajan) y encima las letras.
+  if (colors.box) for (const l of lines) if (l.marked) box(x, l.start - pad, l.middle - step * 0.48, l.end - l.start + pad, step, 0, colors.box);
+  for (const l of lines) {
+    const baseline = l.middle + block.size * 0.35;
+    x.fillStyle = colors.fg;
+    x.fillText(l.before, left, baseline);
+    x.fillText(l.after, l.end, baseline);
+    x.fillStyle = colors.accent;
+    x.fillText(l.marked, l.start, baseline);
+  }
   x.letterSpacing = "0px";
   return top + block.height;
 }

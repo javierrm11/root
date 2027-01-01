@@ -3,7 +3,7 @@ import { box, chip, drawCover, INK, INNER, M, paintTitle, phone, PHONE, type Dra
 import { drawIcon, fit, label, paint, setFont, WHITE, type Ctx } from "./linkedin-image";
 import { IMAGE_HEIGHT as H, IMAGE_WIDTH as W } from "./linkedin-image-input";
 
-// Diseño «revista» (spec 029): papel, titulares con remates, filetes finos en vez de tarjetas y el número de página arriba.
+// Diseño «revista» (spec 029): papel, filetes finos en vez de tarjetas y el número de página arriba.
 
 /** Donde acaba el contenido. */
 const END = H - 84;
@@ -23,7 +23,7 @@ const PALETTES = [
 ] as const;
 type Theme = (typeof PALETTES)[number][number];
 
-const title = (x: Ctx, text: string, size: number, maxLines: number) => fit(x, text, "serif", size, INNER, maxLines, 1.06, -0.012);
+const title = (x: Ctx, text: string, size: number, maxLines: number) => fit(x, text, "title", size, INNER, maxLines, 1.08, -0.03);
 
 function rule(x: Ctx, color: string, top: number, left = M, width = INNER) {
   x.fillStyle = color;
@@ -36,7 +36,7 @@ async function coverLayout(x: Ctx, d: Of<"portada">, theme: Theme) {
     label(x, d.etiqueta, "strong", 34, theme.accent, M, y + 28);
     y += 62;
   }
-  y = paintTitle(x, title(x, d.titular, 140, 4), theme, d.destacado, M, y) + 56;
+  y = paintTitle(x, title(x, d.titular, 112, 4), theme, d.destacado, M, y) + 56;
   if (d.foto) return drawCover(x, d.foto, 0, y, W, H - y);
   box(x, 0, y, W, H - y, 0, theme.panel);
   const left = W - M - PHONE.width;
@@ -46,7 +46,7 @@ async function coverLayout(x: Ctx, d: Of<"portada">, theme: Theme) {
 
 /** El móvil en una franja de color de lado a lado y las notas debajo, en columnas. */
 async function screenLayout(x: Ctx, d: Of<"pantalla">, theme: Theme) {
-  const top = paintTitle(x, title(x, d.titular, 100, 2), theme, d.destacado, M, TOP) + 44;
+  const top = paintTitle(x, title(x, d.titular, 88, 2), theme, d.destacado, M, TOP) + 44;
   const gap = 56;
   const width = (INNER - gap * (d.notas.length - 1)) / d.notas.length;
   const notes = d.notas.map((n) => fit(x, n, "strong", 34, width, 5, 1.26));
@@ -70,7 +70,7 @@ async function screenLayout(x: Ctx, d: Of<"pantalla">, theme: Theme) {
 }
 
 async function noticeLayout(x: Ctx, d: Of<"aviso">, theme: Theme) {
-  const top = paintTitle(x, title(x, d.titular, 108, 3), theme, d.destacado, M, TOP) + 48;
+  const top = paintTitle(x, title(x, d.titular, 92, 3), theme, d.destacado, M, TOP) + 48;
   const foot = d.pie ? fit(x, d.pie, "medium", 38, INNER, 2, 1.3) : null;
   const end = foot ? END - foot.height - 40 : H;
   await drawCover(x, d.foto, 0, top, W, end - top);
@@ -82,7 +82,7 @@ async function noticeLayout(x: Ctx, d: Of<"aviso">, theme: Theme) {
   box(x, left, from, 14, card, 0, theme.stripe);
   await drawIcon(x, d.aviso.icono, left + 54, from + 48, 58, "#1c1c1c", 1.8);
   const room = width - 150 - 40;
-  let y = paint(x, fit(x, d.aviso.titulo, "serif", 50, room, 1, 1.2), "#1c1c1c", left + 150, from + 42) + 8;
+  let y = paint(x, fit(x, d.aviso.titulo, "title", 42, room, 1, 1.3), "#1c1c1c", left + 150, from + 42) + 8;
   for (const line of d.aviso.lineas) y = paint(x, fit(x, line, "medium", 32, room, 1, 1.42), "#555555", left + 150, y);
   if (foot) paint(x, foot, theme.fg, M, end + 40);
 }
@@ -97,32 +97,49 @@ function rows(x: Ctx, theme: Theme, from: number, count: number, max: number) {
   });
 }
 
+type RowText = { texto: string; detalle?: string };
+/** Tamaños del texto de una fila, de más a menos: título, detalle y líneas del detalle. */
+const LEVELS = [[46, 34, 2], [40, 30, 2], [40, 30, 1], [34, 27, 1]] as const;
+
+function rowBlocks(x: Ctx, d: RowText, room: number, level: number) {
+  const [big, small, lines] = LEVELS[level];
+  const text = fit(x, d.texto, "title", big, room, 2, 1.14);
+  const detail = d.detalle ? fit(x, d.detalle, "medium", small, room, lines, 1.3) : null;
+  return { text, detail, height: text.height + (detail ? detail.height + 10 : 0) };
+}
+
+/** El mayor tamaño con el que la fila respira entre sus filetes. */
+function rowLevel(x: Ctx, d: RowText, room: number, height: number) {
+  const level = LEVELS.findIndex((_, i) => rowBlocks(x, d, room, i).height <= height - 40);
+  return level < 0 ? LEVELS.length - 1 : level;
+}
+
 /** Texto y detalle centrados en la altura de su fila. */
-function rowText(x: Ctx, d: { texto: string; detalle?: string }, theme: Theme, left: number, top: number, room: number, height: number) {
-  const low = height < 200;
-  const text = fit(x, d.texto, "serif", low ? 50 : 58, room, 2, 1.08);
-  const detail = d.detalle ? fit(x, d.detalle, "medium", low ? 30 : 34, room, low ? 1 : 2, 1.3) : null;
-  const end = paint(x, text, theme.fg, left, top + (height - text.height - (detail ? detail.height + 10 : 0)) / 2);
-  if (detail) paint(x, detail, theme.soft, left, end + 10);
+function rowText(x: Ctx, d: RowText, theme: Theme, left: number, top: number, room: number, height: number, level = rowLevel(x, d, room, height)) {
+  const row = rowBlocks(x, d, room, level);
+  const end = paint(x, row.text, theme.fg, left, top + (height - row.height) / 2);
+  if (row.detail) paint(x, row.detail, theme.soft, left, end + 10);
 }
 
 async function listLayout(x: Ctx, d: Of<"lista">, theme: Theme) {
-  const from = paintTitle(x, title(x, d.titular, 116, 3), theme, d.destacado, M, TOP) + 50;
-  for (const [i, row] of rows(x, theme, from, d.filas.length, 270).entries()) {
+  const from = paintTitle(x, title(x, d.titular, 92, 3), theme, d.destacado, M, TOP) + 50;
+  const all = rows(x, theme, from, d.filas.length, 270);
+  const level = Math.max(...d.filas.map((f) => rowLevel(x, f, INNER - 140, all[0].height)));
+  for (const [i, row] of all.entries()) {
     await drawIcon(x, d.filas[i].icono, M + 4, row.top + row.height / 2 - 38, 76, theme.accent, 1.5);
-    rowText(x, d.filas[i], theme, M + 140, row.top, INNER - 140, row.height);
+    rowText(x, d.filas[i], theme, M + 140, row.top, INNER - 140, row.height, level);
   }
 }
 
 /** Una tabla de dos columnas: lo de hoy, apagado; lo que quedaría, con fuerza. */
 function compareLayout(x: Ctx, d: Of<"comparacion">, theme: Theme) {
-  const from = paintTitle(x, title(x, d.titular, 116, 3), theme, d.destacado, M, TOP) + 56;
+  const from = paintTitle(x, title(x, d.titular, 92, 3), theme, d.destacado, M, TOP) + 56;
   const width = (INNER - 72) / 2;
   const sides = [
     { ...d.antes, head: theme.soft, ink: theme.soft },
     { ...d.despues, head: theme.accent, ink: theme.fg },
   ];
-  const name = Math.min(...sides.map((s) => fit(x, s.etiqueta, "serif", 60, width, 1).size));
+  const name = Math.min(...sides.map((s) => fit(x, s.etiqueta, "title", 46, width, 1).size));
   const count = Math.max(d.antes.puntos.length, d.despues.puntos.length);
   const height = Math.min(250, (END - from - 110) / count);
   const start = END - 110 - height * count;
@@ -133,7 +150,7 @@ function compareLayout(x: Ctx, d: Of<"comparacion">, theme: Theme) {
   box(x, W / 2 - 1.5, start, 3, END - start, 0, theme.rule);
   for (const [i, side] of sides.entries()) {
     const left = M + i * (width + 72);
-    paint(x, fit(x, side.etiqueta, "serif", name, width, 1, 1.2), side.head, left, start);
+    paint(x, fit(x, side.etiqueta, "title", name, width, 1, 1.5), side.head, left, start);
     side.puntos.forEach((p, j) => {
       const top = start + 110 + j * height;
       rule(x, theme.rule, top, left, width);
@@ -143,31 +160,31 @@ function compareLayout(x: Ctx, d: Of<"comparacion">, theme: Theme) {
 }
 
 async function stepsLayout(x: Ctx, d: Of<"pasos">, theme: Theme) {
-  const from = paintTitle(x, title(x, d.titular, 116, 3), theme, d.destacado, M, TOP) + 50;
+  const from = paintTitle(x, title(x, d.titular, 92, 3), theme, d.destacado, M, TOP) + 50;
   for (const [i, row] of rows(x, theme, from, d.pasos.length, 300).entries()) {
     const step = d.pasos[i];
     const middle = row.top + row.height / 2;
-    label(x, String(i + 1), "serif", 190, theme.accent, M, middle + 66);
+    label(x, String(i + 1), "title", 150, theme.accent, M, middle + 53);
     let room = INNER - 170;
     if (step.foto) {
       const size = Math.min(210, row.height - 50);
       await drawCover(x, step.foto, M + INNER - size, middle - size / 2, size, size);
       room -= size + 36;
     } else if (step.muestra) {
-      const quote = fit(x, `«${step.muestra}»`, "serif", 38, 210, 3, 1.14);
-      setFont(x, "serif", quote.size);
+      const quote = fit(x, `«${step.muestra}»`, "strong", 31, 210, 3, 1.24);
+      setFont(x, "strong", quote.size);
       room -= Math.max(...quote.lines.map((l) => x.measureText(l).width)) + 36;
-      quote.lines.forEach((l, j) => label(x, l, "serif", quote.size, theme.accent, M + INNER, middle - quote.height / 2 + (j + 0.8) * quote.size * quote.leading, "right"));
+      quote.lines.forEach((l, j) => label(x, l, "strong", quote.size, theme.accent, M + INNER, middle - quote.height / 2 + (j + 0.8) * quote.size * quote.leading, "right"));
     }
     rowText(x, step, theme, M + 170, row.top, room, row.height);
   }
 }
 
 function closingLayout(x: Ctx, d: Of<"cierre">, theme: Theme) {
-  let y = paintTitle(x, title(x, d.titular, 150, 3), theme, d.destacado, M, TOP + 10) + 40;
+  let y = paintTitle(x, title(x, d.titular, 116, 3), theme, d.destacado, M, TOP + 10) + 40;
   y = paint(x, fit(x, d.apoyo, "medium", 42, INNER - 60, 4, 1.34), theme.soft, M, y);
   const note = fit(x, d.nota, "strong", 42, INNER, 2, 1.24);
-  const word = fit(x, d.palabra, "serif", 230, INNER, 1, 1.1, -0.01);
+  const word = fit(x, d.palabra, "title", 200, INNER, 1, 1.1, -0.03);
   const end = END - note.height - 44;
   const start = Math.max(y + 40, end - word.height - 130);
   rule(x, theme.rule, start);

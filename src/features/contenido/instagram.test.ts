@@ -1,14 +1,15 @@
 // Publicaciones de Instagram para vender (spec 026): qué se acepta, cómo se dibuja y cómo se publica.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadImage } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exchangeInstagramCode, instagramAuthorizeUrl, InstagramError, isInstagramUrl, publishToInstagram } from "./instagram-api";
 import type { DesignPost } from "./design-rotation";
 import { clashes, designFileName, designOf, INSTAGRAM_DESIGNS, INSTAGRAM_LOOKS, pickDesign } from "./instagram-design";
 import { drawSlide, slideTurn } from "./instagram-image";
+import { paintTitle } from "./instagram-kit";
 import { hashtagsIn, InstagramPostInput, SlideInput, slideOrderError } from "./instagram-input";
-import { OWNER_SIGNATURE } from "./linkedin-image";
+import { fit, label, OWNER_SIGNATURE } from "./linkedin-image";
 import { expiryWarning } from "./linkedin-publish";
 import { scheduleError } from "./linkedin-publish-logic";
 import { decryptToken, encryptToken } from "./linkedin-token";
@@ -216,6 +217,20 @@ describe("imágenes (CA-2)", () => {
       mkdirSync(process.env.VER_IMAGENES, { recursive: true });
       writeFileSync(join(process.env.VER_IMAGENES, `${design}-${name}-${i + 1}-${slide.tipo}.jpg`), file);
     }
+  });
+});
+
+describe("titulares con destacado (spec 029)", () => {
+  // La firma y el número de página se pintan antes, alineados a la derecha: no puede arrastrar al titular.
+  it.each([undefined, "#000000"])("quedan dentro del margen aunque lo anterior fuera a la derecha (caja: %s)", (caja) => {
+    const x = createCanvas(1080, 600).getContext("2d");
+    label(x, "1 / 6", "strong", 32, "#000000", 1000, 40, "right");
+    x.clearRect(0, 0, 1080, 600);
+    paintTitle(x, fit(x, "Lo mismo, sin parar de trabajar", "title", 92, 900, 3, 1.08, -0.03), { fg: "#000000", accent: "#ff0000", box: caja }, "sin parar", 84, 60);
+    const inked = (left: number, width: number) => x.getImageData(left, 0, width, 600).data.some((v, i) => i % 4 === 3 && v > 0);
+    expect(inked(0, 70)).toBe(false);
+    expect(inked(70, 60)).toBe(true);
+    expect(inked(1000, 80)).toBe(false);
   });
 });
 

@@ -45,14 +45,14 @@ function reply(x: Ctx, text: string, theme: Theme, top: number, max: number, siz
 
 /** El titular, en un mensaje que llega. */
 function title(x: Ctx, d: { titular: string; destacado?: string }, theme: Theme, size: number, maxLines: number, top = TOP) {
-  const block = fit(x, d.titular, "strong", size, INNER - 112, maxLines, 1.1, -0.03);
+  const block = fit(x, d.titular, "title", size, INNER - 112, maxLines, 1.1, -0.03);
   bubble(x, theme.its, M, top, INNER, block.height + 84, false, 56);
   paintTitle(x, block, { fg: theme.itsFg, accent: theme.accent }, d.destacado, M + 56, top + 40);
   return top + block.height + 84;
 }
 
 async function coverLayout(x: Ctx, d: Of<"portada">, theme: Theme) {
-  const y = title(x, d, theme, 112, 4) + 34;
+  const y = title(x, d, theme, 104, 4) + 34;
   if (d.foto) {
     // Como una foto enviada, con su marco.
     const [left, height] = [M + 120, END - y];
@@ -182,7 +182,7 @@ async function stepsLayout(x: Ctx, d: Of<"pasos">, theme: Theme) {
 }
 
 async function closingLayout(x: Ctx, d: Of<"cierre">, theme: Theme) {
-  let y = title(x, d, theme, 112, 3) + 28;
+  let y = title(x, d, theme, 106, 3) + 28;
   const support = fit(x, d.apoyo, "medium", 42, INNER - 170, 4, 1.3);
   bubble(x, theme.its, M, y, INNER - 90, support.height + 68, false, 48);
   paint(x, support, theme.itsFg, M + 44, y + 34);
