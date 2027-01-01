@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { LinkedinPostInput, normalizePostText, postDayError, postWhenLabel } from "./linkedin-input";
 
 const ok = { titulo: "Lo que aprendí con Cache Components", texto: "Primera línea.\n\nSegundo párrafo.", dia: "2026-12-20", hora: "09:00" };
-const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 627"><rect width="1200" height="627" fill="#112233"/></svg>';
+const imagen = { tipo: "cambio", archivo: "app.ts", antes: "any", despues: "unknown" };
 const uuid = "0b8e7a0e-3f1c-4d8e-9a55-0b6a1f2c3d4e";
 
 type Parsed = { success: boolean; error?: { issues: Array<{ message: string; path: PropertyKey[] }> } };
@@ -14,7 +14,7 @@ const parse = (fields: Record<string, unknown>) => LinkedinPostInput.safeParse({
 describe("LinkedinPostInput (CA-1)", () => {
   it("CA-1: acepta lo mínimo y también todos los campos opcionales", () => {
     expect(LinkedinPostInput.safeParse(ok).success).toBe(true);
-    const full = { ...ok, id: uuid, motivo: "Martes a primera hora.", imagen_svg: svg, imagen_descripcion: "Una cifra grande sobre fondo azul" };
+    const full = { ...ok, id: uuid, motivo: "Martes a primera hora.", imagen, imagen_descripcion: "Una cifra grande sobre fondo azul" };
     expect(LinkedinPostInput.safeParse(full).success).toBe(true);
   });
 
@@ -55,10 +55,10 @@ describe("LinkedinPostInput (CA-1)", () => {
   });
 
   it("CA-1: la descripción de la imagen de 301 letras se rechaza; la de 300 vale", () => {
-    const long = parse({ imagen_svg: svg, imagen_descripcion: "a".repeat(301) });
+    const long = parse({ imagen, imagen_descripcion: "a".repeat(301) });
     expect(long.success).toBe(false);
     expect(issue(long)).toBe("La descripción de la imagen es demasiado larga (máx. 300 letras)");
-    expect(parse({ imagen_svg: svg, imagen_descripcion: "a".repeat(300) }).success).toBe(true);
+    expect(parse({ imagen, imagen_descripcion: "a".repeat(300) }).success).toBe(true);
   });
 
   it("CA-1: el día debe ser una fecha real con formato YYYY-MM-DD", () => {
@@ -82,24 +82,16 @@ describe("LinkedinPostInput (CA-1)", () => {
     expect(parse({ id: uuid }).success).toBe(true);
   });
 
-  it("CA-1: imagen_svg sin imagen_descripcion se rechaza y señala el campo que falta", () => {
-    const result = parse({ imagen_svg: svg }) as Parsed;
+  it("CA-1: imagen sin imagen_descripcion se rechaza y señala el campo que falta", () => {
+    const result = parse({ imagen }) as Parsed;
     expect(result.success).toBe(false);
     expect(issue(result)).toBe("Describe la imagen (imagen_descripcion)");
     expect(result.error?.issues[0].path).toContain("imagen_descripcion");
-    expect(parse({ imagen_svg: svg, imagen_descripcion: "Una cifra grande" }).success).toBe(true);
+    expect(parse({ imagen, imagen_descripcion: "Una cifra grande" }).success).toBe(true);
   });
 
-  it("CA-1: imagen_descripcion sin imagen_svg se acepta (no hay imagen que describir)", () => {
+  it("CA-1: imagen_descripcion sin imagen se acepta (no hay imagen que describir)", () => {
     expect(parse({ imagen_descripcion: "Sobra" }).success).toBe(true);
-  });
-
-  it("CA-1: el SVG sigue las reglas de seguridad de las figuras (sin scripts ni viewBox ausente)", () => {
-    const withScript = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script></svg>';
-    const noBox = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>';
-    for (const imagen_svg of [withScript, noBox, "no es un svg"]) {
-      expect(parse({ imagen_svg, imagen_descripcion: "Algo" }).success, imagen_svg.slice(0, 30)).toBe(false);
-    }
   });
 
   it("CA-1: recorta los espacios de título y motivo", () => {

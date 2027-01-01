@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { loadImage } from "@napi-rs/canvas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getCalendarItems } from "@/features/calendario/queries";
+import { freeDesigns, type Design, type DesignPost } from "@/features/contenido/linkedin-design";
 import { deleteLinkedinPost, setPostPublished } from "@/features/contenido/linkedin-actions";
 import { getLinkedinPosts, listPostsForClaude } from "@/features/contenido/linkedin";
 import { MCP_TOOLS } from "@/features/mcp/tools";
@@ -56,9 +57,21 @@ const failure = async (user: TestUser, args: Record<string, unknown>) => {
 
 const save = (user: TestUser, args: Record<string, unknown>) => call(user, "guardar_post_linkedin", args);
 
-/** Un dibujo suelto: root lo mete en su plantilla vertical (spec 024). */
-const svg = (text = "42 %", fill = "#0a66c2") =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 627"><rect width="1200" height="627" fill="${fill}"/><text x="600" y="340" font-size="120" fill="#ffffff" text-anchor="middle">${text}</text></svg>`;
+/** Una imagen cualquiera, para lo que tiene que fallar antes de guardarse. */
+const ANY_IMAGE = { tipo: "cambio", archivo: "app.ts", antes: "any", despues: "unknown" };
+const IMAGES: Record<Design, object> = {
+  cambio: ANY_IMAGE,
+  esquema: { tipo: "esquema", titular: "Un esquema", archivo: "a.md", bloques: Array(3).fill({ titulo: "# Uno", lineas: ["Línea"], etiqueta: "Qué es" }) },
+  chats: { tipo: "chats", izquierda: { titulo: "Antes", mensajes: Array(3).fill({ de: "yo", texto: "Hola" }) }, derecha: { titulo: "Ahora", mensajes: Array(2).fill({ de: "ia", texto: "Hecho" }) } },
+  editor: { tipo: "editor", titular: "Un archivo", archivos: ["a.ts", "b.ts", "c.ts"], abierto: "b.ts", lineas: ["# Uno", "a", "b", "", "c", "d"] },
+  mapa: { tipo: "mapa", titular: "Un mapa", centro: { texto: "API" }, destinos: [{ texto: "Uno" }, { texto: "Dos" }] },
+};
+/** La imagen de un post con un diseño que su sitio admite: los diseños se alternan (spec 028). */
+async function picture(user: TestUser, alt: string, hora = "09:00", id: string | null = null) {
+  const { data } = await user.db.from("linkedin_posts").select("id, publish_date, publish_time, image_path").order("publish_date", { ascending: false });
+  const [design] = freeDesigns(data as DesignPost[], { id, day: FUTURE, time: hora });
+  return { imagen: IMAGES[design], imagen_descripcion: alt };
+}
 
 const FUTURE = addDays(todayISO(), 5);
 const title = (prefix = "Post") => `${prefix} ${randomUUID().slice(0, 8)}`;
@@ -98,8 +111,7 @@ describe("guardar_post_linkedin: crear (CA-5)", () => {
       dia: FUTURE,
       hora: "14:30",
       motivo: "Martes a primera hora: es cuando más gente de tu sector abre LinkedIn.",
-      imagen_svg: svg(),
-      imagen_descripcion: "Una cifra grande sobre fondo azul",
+      ...(await picture(a, "Una cifra grande sobre fondo azul", "14:30")),
     });
 
     expect(result).toEqual({ id: expect.any(String), mensaje: SAVED });
@@ -115,7 +127,7 @@ describe("guardar_post_linkedin: crear (CA-5)", () => {
       published_at: null,
     });
     expect(saved!.publish_time).toMatch(/^14:30/);
-    expect(saved!.image_path).toMatch(new RegExp(`^${a.id}/linkedin/[0-9a-f-]{36}\\.jpg$`));
+    expect(saved!.image_path).toMatch(new RegExp(`^${a.id}/linkedin/[a-z]+-[0-2]-[0-9a-f-]{36}\\.jpg$`));
 
     const { error, png } = await download(a, saved!.image_path!);
     expect(error).toBeNull();
@@ -150,18 +162,14 @@ describe("guardar_post_linkedin: errores (CA-6)", () => {
     const before = { rows: await rowCount(a), files: await files(a) };
     const yesterday = addDays(todayISO(), -1);
     expect(await save(a, { ...ok(), dia: yesterday })).toEqual({ error: PAST });
-    expect(await save(a, { ...ok(), dia: yesterday, imagen_svg: svg(), imagen_descripcion: "Algo" })).toEqual({ error: PAST });
+    expect(await save(a, { ...ok(), dia: yesterday, imagen: ANY_IMAGE, imagen_descripcion: "Algo" })).toEqual({ error: PAST });
     expect({ rows: await rowCount(a), files: await files(a) }).toEqual(before);
   });
 
-  it("CA-6: un SVG con <script>, sin viewBox o sin descripción falla y no deja fila ni archivo", async () => {
+  it("CA-6: un diseño que no existe o una imagen sin descripción falla y no deja fila ni archivo", async () => {
     const before = { rows: await rowCount(a), files: await files(a) };
-    const withScript = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 627"><script>alert(1)</script><rect width="10" height="10"/></svg>';
-    const noViewBox = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>';
-
-    expect(await failure(a, { ...ok(), imagen_svg: withScript, imagen_descripcion: "Con script" })).toContain("SVG no válido");
-    expect(await failure(a, { ...ok(), imagen_svg: noViewBox, imagen_descripcion: "Sin viewBox" })).toContain("viewBox");
-    expect(await failure(a, { ...ok(), imagen_svg: svg() })).toContain("Describe la imagen");
+    await failure(a, { ...ok(), imagen: { tipo: "lista", titular: "De la plantilla anterior" }, imagen_descripcion: "Algo" });
+    expect(await failure(a, { ...ok(), imagen: ANY_IMAGE })).toContain("Describe la imagen");
     expect({ rows: await rowCount(a), files: await files(a) }).toEqual(before);
   });
 
@@ -170,31 +178,30 @@ describe("guardar_post_linkedin: errores (CA-6)", () => {
     expect(await failure(a, { ...ok(), titulo: "a".repeat(121) })).toContain("El título es demasiado largo");
     expect(await failure(a, { ...ok(), texto: "a".repeat(3001) })).toContain("El post es demasiado largo");
     expect(await failure(a, { ...ok(), motivo: "a".repeat(301) })).toContain("El motivo es demasiado largo");
-    expect(await failure(a, { ...ok(), imagen_svg: svg(), imagen_descripcion: "a".repeat(301) })).toContain("demasiado larga");
+    expect(await failure(a, { ...ok(), imagen: ANY_IMAGE, imagen_descripcion: "a".repeat(301) })).toContain("demasiado larga");
     expect({ rows: await rowCount(a), files: await files(a) }).toEqual(before);
   });
 
   it("CA-6: un error al editar con id deja el post y su imagen como estaban", async () => {
-    const created = await save(a, { ...ok(), imagen_svg: svg(), imagen_descripcion: "Original" });
+    const created = await save(a, { ...ok(), ...(await picture(a, "Original")) });
     const before = await row(a, created.id as string);
     const filesBefore = await files(a);
 
-    expect(await save(a, { ...ok(), id: created.id, titulo: "Cambiado", dia: addDays(todayISO(), -1), imagen_svg: svg("2", "#ff0000"), imagen_descripcion: "Nueva" })).toEqual({ error: PAST });
+    expect(await save(a, { ...ok(), id: created.id, titulo: "Cambiado", dia: addDays(todayISO(), -1), imagen: ANY_IMAGE, imagen_descripcion: "Nueva" })).toEqual({ error: PAST });
     expect(await row(a, created.id as string)).toEqual(before);
     expect(await files(a)).toEqual(filesBefore);
   });
 });
 
 describe("guardar_post_linkedin: editar con id (CA-7)", () => {
-  it("CA-7: sin imagen_svg cambia texto y hora y conserva la imagen; con imagen_svg la sustituye y borra la vieja", async () => {
+  it("CA-7: sin imagen cambia texto y hora y conserva la imagen; con imagen la sustituye y borra la vieja", async () => {
     const created = await save(a, {
       titulo: title("Editable"),
       texto: BODY,
       dia: FUTURE,
       hora: "09:00",
       motivo: "Motivo original",
-      imagen_svg: svg("1"),
-      imagen_descripcion: "Descripción original",
+      ...(await picture(a, "Descripción original")),
     });
     const id = created.id as string;
     const first = (await row(a, id))!;
@@ -202,7 +209,7 @@ describe("guardar_post_linkedin: editar con id (CA-7)", () => {
     const publishedAt = "2026-12-01T10:00:00.000Z";
     await a.db.from("linkedin_posts").update({ published_at: publishedAt }).eq("id", id);
 
-    // 1) Otro texto y otra hora, sin imagen_svg.
+    // 1) Otro texto y otra hora, sin imagen.
     const rowsBefore = await rowCount(a);
     const newBody = "Texto nuevo.\n\nSegundo párrafo nuevo.";
     const edited = await save(a, { id, titulo: first.title, texto: newBody, dia: FUTURE, hora: "18:15" });
@@ -223,12 +230,11 @@ describe("guardar_post_linkedin: editar con id (CA-7)", () => {
       texto: newBody,
       dia: FUTURE,
       hora: "18:15",
-      imagen_svg: svg("2", "#b24020"),
-      imagen_descripcion: "Descripción nueva",
+      ...(await picture(a, "Descripción nueva", "18:15", id)),
     });
     expect(withNew).toEqual({ id, mensaje: SAVED });
     const third = (await row(a, id))!;
-    expect(third.image_path).toMatch(new RegExp(`^${a.id}/linkedin/[0-9a-f-]{36}\\.jpg$`));
+    expect(third.image_path).toMatch(new RegExp(`^${a.id}/linkedin/[a-z]+-[0-2]-[0-9a-f-]{36}\\.jpg$`));
     expect(third.image_path).not.toBe(first.image_path);
     expect(third.image_alt).toBe("Descripción nueva");
     expect((await download(a, first.image_path!)).error).not.toBeNull();
@@ -241,17 +247,16 @@ describe("guardar_post_linkedin: editar con id (CA-7)", () => {
     const created = await save(a, { titulo: title("Solo imagen"), texto: BODY, dia: FUTURE, hora: "09:00" });
     const id = created.id as string;
     const before = (await row(a, id))!;
-    const imagen = { tipo: "barras", titular: "Un punto vale el doble", barras: [{ etiqueta: "A", valor: 1, texto: "1", tono: "ambar" }, { etiqueta: "B", valor: 2, texto: "2", tono: "celeste" }] };
-    expect(await save(a, { id, imagen, imagen_descripcion: "Dos barras" })).toMatchObject({ id });
+    expect(await save(a, { id, ...(await picture(a, "Un mapa", "09:00", id)) })).toMatchObject({ id });
     const after = (await row(a, id))!;
-    expect(after).toMatchObject({ title: before.title, body: before.body, publish_date: before.publish_date, publish_time: before.publish_time, image_alt: "Dos barras" });
+    expect(after).toMatchObject({ title: before.title, body: before.body, publish_date: before.publish_date, publish_time: before.publish_time, image_alt: "Un mapa" });
     expect(after.image_path).toMatch(/\.jpg$/);
   });
 
   it("CA-7: editar un post sin imagen para ponerle una la crea", async () => {
     const created = await save(a, { titulo: title(), texto: BODY, dia: FUTURE, hora: "09:00" });
     const id = created.id as string;
-    await save(a, { id, titulo: "Con imagen ahora", texto: BODY, dia: FUTURE, hora: "09:00", imagen_svg: svg(), imagen_descripcion: "Ahora sí" });
+    await save(a, { id, titulo: "Con imagen ahora", texto: BODY, dia: FUTURE, hora: "09:00", ...(await picture(a, "Ahora sí")) });
     const saved = (await row(a, id))!;
     expect(saved.image_path).toMatch(new RegExp(`^${a.id}/linkedin/`));
     expect((await download(a, saved.image_path!)).error).toBeNull();
@@ -290,15 +295,37 @@ describe("avisos de día repetido (CA-8)", () => {
   });
 });
 
+describe("los diseños se alternan (spec 028)", () => {
+  it("no deja repetir el diseño de un post cercano, dice cuáles quedan, y avisa si cambiar el día los junta", async () => {
+    const user = await createTestUser("linkedin-alternar");
+    extra.push(user);
+    const post = (n: number, design: Design) =>
+      save(user, { titulo: title(), texto: BODY, dia: addDays(todayISO(), n), hora: "09:00", imagen: IMAGES[design], imagen_descripcion: design });
+    await post(1, "cambio");
+    await post(2, "mapa");
+    expect((await post(3, "cambio")).error).toMatch(/se alternan: usa «esquema» o «chats» o «editor»/);
+    expect(await rowCount(user)).toBe(2);
+    await post(3, "editor");
+    const last = await post(4, "cambio");
+    expect(last).toHaveProperty("id");
+    expect((await row(user, last.id as string))!.image_path).toContain("/cambio-1-");
+
+    const moved = await save(user, { id: last.id, dia: addDays(todayISO(), 1), hora: "10:00" });
+    expect(moved.aviso).toContain("queda junto a otro igual");
+    const seen = (await call(user, "ver_posts_linkedin", {})).posts as Array<{ diseno: string }>;
+    expect(seen.map((p) => p.diseno)).toEqual(["cambio", "cambio", "mapa", "editor"]);
+  });
+});
+
 describe("cuentas separadas (CA-9)", () => {
   it("CA-9: B no puede editar, ver, publicar ni borrar el post de A, y el post y su archivo siguen igual", async () => {
-    const mine = await save(a, { titulo: title("De A"), texto: BODY, dia: FUTURE, hora: "09:00", imagen_svg: svg(), imagen_descripcion: "Imagen de A" });
+    const mine = await save(a, { titulo: title("De A"), texto: BODY, dia: FUTURE, hora: "09:00", ...(await picture(a, "Imagen de A")) });
     const id = mine.id as string;
     const before = (await row(a, id))!;
     const counts = { a: await noticeCount(a), b: await noticeCount(b), rowsB: await rowCount(b), filesB: await files(b) };
 
     expect(await save(b, { id, titulo: "Lo de B", texto: "Texto de B", dia: FUTURE, hora: "08:00" })).toEqual({ error: "Post no encontrado" });
-    expect(await save(b, { id, titulo: "Lo de B", texto: "Texto de B", dia: FUTURE, hora: "08:00", imagen_svg: svg("B"), imagen_descripcion: "De B" })).toEqual({
+    expect(await save(b, { id, titulo: "Lo de B", texto: "Texto de B", dia: FUTURE, hora: "08:00", imagen: ANY_IMAGE, imagen_descripcion: "De B" })).toEqual({
       error: "Post no encontrado",
     });
     expect(await save(b, { id: randomUUID(), titulo: "Inexistente", texto: "Texto", dia: FUTURE, hora: "08:00" })).toEqual({ error: "Post no encontrado" });
@@ -342,7 +369,7 @@ describe("ver_posts_linkedin (CA-10)", () => {
     expect(titles.filter((t) => String(t).startsWith("Publicado")).sort()).toEqual(published.slice(2).sort());
 
     const sample = posts.find((p) => p.titulo === "Pendiente 1")!;
-    expect(Object.keys(sample).sort()).toEqual(["dia", "hora", "id", "motivo", "publicado", "publicado_el", "tiene_imagen", "texto", "titulo"]);
+    expect(Object.keys(sample).sort()).toEqual(["dia", "diseno", "hora", "id", "motivo", "publicado", "publicado_el", "tiene_imagen", "texto", "titulo"]);
     expect(sample).toMatchObject({ texto: BODY, dia: addDays(todayISO(), 3), motivo: "Por la mañana", tiene_imagen: false, publicado: false, publicado_el: null });
     expect(String(sample.texto)).toContain("\n\n");
     expect(String(sample.hora)).toMatch(/^14:30(:00)?$/);
@@ -357,7 +384,7 @@ describe("ver_posts_linkedin (CA-10)", () => {
 
   it("CA-10: dice si el post tiene imagen", async () => {
     const t = title();
-    await save(a, { titulo: t, texto: BODY, dia: FUTURE, hora: "09:00", imagen_svg: svg(), imagen_descripcion: "Con imagen" });
+    await save(a, { titulo: t, texto: BODY, dia: FUTURE, hora: "09:00", ...(await picture(a, "Con imagen")) });
     const out = await call(a, "ver_posts_linkedin", {});
     expect((out.posts as Array<Record<string, unknown>>).find((p) => p.titulo === t)).toMatchObject({ tiene_imagen: true });
   });
@@ -376,7 +403,7 @@ describe("ver_posts_linkedin (CA-10)", () => {
 
 describe("publicar y borrar desde la app (CA-11)", () => {
   it("CA-11: marcar como publicado pone published_at, volver a pendiente lo anula y borrar quita la fila y el PNG", async () => {
-    const created = await save(a, { titulo: title(), texto: BODY, dia: FUTURE, hora: "09:00", imagen_svg: svg(), imagen_descripcion: "Para borrar" });
+    const created = await save(a, { titulo: title(), texto: BODY, dia: FUTURE, hora: "09:00", ...(await picture(a, "Para borrar")) });
     const id = created.id as string;
     const { image_path: path } = (await row(a, id))!;
     expect(path).not.toBeNull();
@@ -452,7 +479,7 @@ describe("lo que pinta la pestaña (CA-15)", () => {
     const user = await createTestUser("linkedin-pantalla");
     extra.push(user);
     const today = todayISO();
-    const near = await save(user, { titulo: title("Cercano"), texto: BODY, dia: addDays(today, 1), hora: "09:00", imagen_svg: svg(), imagen_descripcion: "Con imagen" });
+    const near = await save(user, { titulo: title("Cercano"), texto: BODY, dia: addDays(today, 1), hora: "09:00", ...(await picture(user, "Con imagen")) });
     const far = await seedPost(user, { title: title("Lejano"), publish_date: addDays(today, 9) });
     const lost = await seedPost(user, { title: title("Pasado"), publish_date: addDays(today, -3) });
     const oldDone = await seedPost(user, { title: title("Publicado antiguo"), publish_date: addDays(today, -9), published_at: "2026-11-01T10:00:00Z" });

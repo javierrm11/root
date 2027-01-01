@@ -1,9 +1,27 @@
 // Publicaciones de LinkedIn (spec 015): lo que se acepta al guardar un post, cómo se normaliza el texto,
 // qué días valen y cómo se enseña el momento de publicarlo. Puro (sin servidor).
 import { z } from "zod";
-import { SvgInput } from "@/features/estudios/figure-input";
 import { capitalize, formatDay, formatTime } from "@/lib/dates";
 import { LinkedinImageInput } from "./linkedin-image-input";
+
+/** De qué escribe el dueño en LinkedIn (decidido el 1 ene 2027). Claude lo lee en ver_posts_linkedin antes de escribir. */
+export const LINKEDIN_TOPICS = {
+  enfoque: "IA y programación, contado por alguien que construye cosas: qué ha hecho, qué ha decidido y qué ha aprendido.",
+  para_quien: "Gente que programa o empieza, y empresas que buscan a alguien que sepa usar la IA para construir.",
+  escribe_de: [
+    "herramientas y agentes de IA para programar: qué hacen bien, dónde fallan y cómo usarlos",
+    "sus proyectos (root, CitasWassap): una decisión, un fallo o una función, con el detalle técnico justo",
+    "programación: desarrollo web, bases de datos, tests, automatizar, buenas prácticas",
+    "novedades de IA comprobadas en su fuente, con una opinión propia",
+    "empezar y buscar trabajo en este sector",
+  ],
+  evita: [
+    "ejercicios, fórmulas, notas o exámenes de la carrera: Estadística, Física, jamovi",
+    "su plan de estudio o cómo estudia una asignatura",
+    "convertir una conversación de estudio en un post: solo si la idea principal es de IA o programación y se entiende sin saber la asignatura",
+  ],
+  carrera: "Ser estudiante de Ingeniería Informática puede salir como contexto en una frase, no como tema. Sin #IngenieríaInformática ni #Estadística por costumbre: hashtags de IA y programación.",
+} as const;
 
 export const POST_DAY_PASSED = "El día ya pasó: elige hoy o uno posterior";
 
@@ -56,8 +74,7 @@ export const LinkedinPostInput = z
     dia: z.string().refine(isRealDay, "El día debe ser una fecha real YYYY-MM-DD").optional().describe("Día recomendado YYYY-MM-DD, hoy o posterior"),
     hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "La hora debe ser HH:MM (24 h)").optional().describe("Hora recomendada HH:MM (24 h)"),
     motivo: z.string().trim().max(300, "El motivo es demasiado largo (máx. 300 letras)").optional().describe("Por qué ese día y esa hora"),
-    imagen: z.preprocess(parseImage, LinkedinImageInput.optional()).optional().describe("La imagen del post: elige el tipo que mejor cuente el dato y pon el contenido. El diseño lo pone root"),
-    imagen_svg: SvgInput.optional().describe("Solo con imagen de tipo «dibujo»: el SVG con viewBox (unos 920×640) y fondo transparente"),
+    imagen: z.preprocess(parseImage, LinkedinImageInput.optional()).optional().describe("La imagen del post: uno de los cinco diseños, con su contenido. Los colores y la firma los pone root"),
     imagen_descripcion: z.string().trim().max(300, "La descripción de la imagen es demasiado larga (máx. 300 letras)").optional().describe("Texto alternativo de la imagen. Obligatorio si hay imagen"),
   })
   .superRefine((post, ctx) => {
@@ -66,12 +83,8 @@ export const LinkedinPostInput = z
         if (post[field as keyof typeof REQUIRED] === undefined) ctx.addIssue({ code: "custom", message, path: [field] });
       }
     }
-    if ((post.imagen || post.imagen_svg) && !post.imagen_descripcion) {
+    if (post.imagen && !post.imagen_descripcion) {
       ctx.addIssue({ code: "custom", message: "Describe la imagen (imagen_descripcion)", path: ["imagen_descripcion"] });
-    }
-    if (post.imagen?.tipo === "dibujo" && !post.imagen_svg) ctx.addIssue({ code: "custom", message: "Falta el dibujo (imagen_svg)", path: ["imagen_svg"] });
-    if (post.imagen && post.imagen.tipo !== "dibujo" && post.imagen_svg) {
-      ctx.addIssue({ code: "custom", message: "imagen_svg solo va con una imagen de tipo «dibujo»", path: ["imagen_svg"] });
     }
   });
 

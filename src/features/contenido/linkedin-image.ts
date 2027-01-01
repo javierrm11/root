@@ -2,25 +2,21 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { GlobalFonts, createCanvas, loadImage, type Canvas, type SKRSContext2D } from "@napi-rs/canvas";
-import { prepareSvg } from "@/features/estudios/figure-input";
 import ICONS from "./linkedin-icons.json";
 import { IMAGE_HEIGHT as H, IMAGE_WIDTH as W, type IconName, type LinkedinImageInput, type PhotoName, type Tone } from "./linkedin-image-input";
 
-// Plantilla de las imágenes de LinkedIn (spec 024), con los colores y las letras de javierm.dev. Un titular grande, un
-// solo elemento visual y la firma abajo. Aquí sí van colores sueltos: es un PNG, no la interfaz.
+// Las imágenes de LinkedIn (spec 028): cinco diseños que se alternan, cada uno con tres juegos de colores (`look`).
+// Las ayudas de dibujo las comparte Instagram. Aquí sí van colores sueltos: es una imagen, no la interfaz.
 
 const ASSETS = join(process.cwd(), "assets", "linkedin");
-const MARGIN = 80;
+const MARGIN = 72;
 const INNER = W - 2 * MARGIN;
 /** Donde acaba el contenido y empieza la firma. */
-const BOTTOM = 1170;
+const BOTTOM = 1196;
 
 export const NIGHT = "#06142a";
 export const WHITE = "#ffffff";
-const SMOKE = "#b9c8de";
-const RED = "#ff7a7a";
-export const TONE: Record<Tone, string> = { celeste: "#4fc3ff", ambar: "#ffc857", rojo: RED, verde: "#4fdc94" };
-const TONE_ICON: Record<Tone, IconName> = { celeste: "circle-check", ambar: "circle-question-mark", rojo: "circle-x", verde: "circle-check" };
+export const TONE: Record<Tone, string> = { celeste: "#4fc3ff", ambar: "#ffc857", rojo: "#ff7a7a", verde: "#4fdc94" };
 
 // Poppins no tiene letras griegas ni casi símbolos: los pone Manrope.
 const FONT = {
@@ -28,6 +24,8 @@ const FONT = {
   strong: "600 $px LiStrong, LiSymbols",
   medium: "500 $px LiMedium, LiSymbols",
   text: "400 $px LiText, LiSymbols",
+  code: "800 $px LiCode, LiSymbols",
+  mono: "500 $px LiMono, LiSymbols",
 };
 type Font = keyof typeof FONT;
 
@@ -38,7 +36,7 @@ export const OWNER_SIGNATURE: Signature = { name: "Javier Ruiz Molero", web: "ja
 let fontsReady = false;
 function registerFonts() {
   if (fontsReady) return;
-  const files = { LiTitle: "Poppins-ExtraBold", LiStrong: "Poppins-SemiBold", LiMedium: "Poppins-Medium", LiText: "Karla", LiSymbols: "Manrope" };
+  const files = { LiTitle: "Poppins-ExtraBold", LiStrong: "Poppins-SemiBold", LiMedium: "Poppins-Medium", LiText: "Karla", LiCode: "JetBrainsMono-ExtraBold", LiMono: "JetBrainsMono-Medium", LiSymbols: "Manrope" };
   for (const [family, file] of Object.entries(files)) {
     if (!GlobalFonts.registerFromPath(join(ASSETS, "fuentes", `${file}.ttf`), family)) throw new Error("No se pudo cargar la letra de las imágenes");
   }
@@ -66,13 +64,14 @@ function wrap(x: Ctx, text: string, max: number) {
   return [...lines, current];
 }
 
-export type Block = { font: Font; size: number; lines: string[]; leading: number; height: number };
+export type Block = { font: Font; size: number; lines: string[]; leading: number; height: number; track?: number };
 
-/** El mayor tamaño con el que el texto cabe en ese ancho y ese número de líneas. */
-export function fit(x: Ctx, text: string, font: Font, size: number, max: number, maxLines: number, leading = 1.14): Block {
+/** El mayor tamaño con el que el texto cabe en ese ancho y ese número de líneas. `track`: espacio entre letras, en em. */
+export function fit(x: Ctx, text: string, font: Font, size: number, max: number, maxLines: number, leading = 1.14, track?: number): Block {
   let lines: string[] = [];
   for (; size >= 20; size -= 2) {
     setFont(x, font, size);
+    if (track) x.letterSpacing = `${track * size}px`;
     lines = wrap(x, text, max);
     if (lines.length <= maxLines && lines.every((l) => x.measureText(l).width <= max)) break;
   }
@@ -82,17 +81,20 @@ export function fit(x: Ctx, text: string, font: Font, size: number, max: number,
     if (tighter.length > lines.length || tighter.some((l) => x.measureText(l).width > width)) break;
     lines = tighter;
   }
-  return { font, size, lines, leading, height: lines.length * size * leading };
+  if (track) x.letterSpacing = "0px";
+  return { font, size, lines, leading, height: lines.length * size * leading, track };
 }
 
 /** Pinta el bloque con su borde superior en `top` y devuelve dónde acaba. */
 export function paint(x: Ctx, block: Block, color: string, left: number, top: number) {
   setFont(x, block.font, block.size);
+  if (block.track) x.letterSpacing = `${block.track * block.size}px`;
   x.fillStyle = color;
   x.textAlign = "left";
   x.textBaseline = "alphabetic";
   const step = block.size * block.leading;
   block.lines.forEach((l, i) => x.fillText(l, left, top + i * step + step / 2 + block.size * 0.35));
+  if (block.track) x.letterSpacing = "0px";
   return top + block.height;
 }
 
@@ -109,267 +111,337 @@ export async function drawIcon(x: Ctx, name: IconName, left: number, top: number
   x.drawImage(await loadImage(Buffer.from(svg)), left, top);
 }
 
-function background(x: Ctx) {
-  x.fillStyle = NIGHT;
-  x.fillRect(0, 0, W, H);
-  const glow = x.createRadialGradient(W, 0, 0, W, 0, 1150);
-  glow.addColorStop(0, "rgba(0,102,204,0.5)");
-  glow.addColorStop(1, "rgba(0,102,204,0)");
-  x.fillStyle = glow;
-  x.fillRect(0, 0, W, H);
-}
-
 export const loadPhoto = async (name: PhotoName) => loadImage(await readFile(join(ASSETS, "fotos", `${name}.jpg`)));
 
-/** Foto a todo el ancho que se funde con el azul noche. `fade`: [posición, opacidad del azul]. */
-async function drawPhoto(x: Ctx, name: PhotoName, height: number, fade: Array<[number, number]>) {
-  x.fillStyle = NIGHT;
-  x.fillRect(0, 0, W, H);
-  const image = await loadPhoto(name);
-  const scale = Math.max(W / image.width, height / image.height);
-  const [width, tall] = [image.width * scale, image.height * scale];
+type Of<T extends LinkedinImageInput["tipo"]> = Extract<LinkedinImageInput, { tipo: T }>;
+/** Color de la firma: a la izquierda el nombre y a la derecha la web. */
+type Ink = [name: string, web: string];
+
+function fill(x: Ctx, color: string, left = 0, top = 0, width = W, height = H, radius: number | number[] = 0) {
+  x.fillStyle = color;
+  x.beginPath();
+  x.roundRect(left, top, width, height, radius);
+  x.fill();
+}
+
+/** Caja con borde grueso: el relleno por dentro, para que la esquina no asome. */
+function framed(x: Ctx, color: string, border: string, left: number, top: number, width: number, height: number, radius: number) {
+  fill(x, border, left, top, width, height, radius);
+  fill(x, color, left + 4, top + 4, width - 8, height - 8, radius - 4);
+}
+
+const headline = (x: Ctx, text: string, size: number, maxLines: number, width = INNER) => fit(x, text, "title", size, width, maxLines, 1.05, -0.025);
+
+/** El mayor tamaño que sirve para todos los textos a la vez; null si ni el menor cabe. */
+function together<T>(from: number, to: number, make: (size: number) => T, fits: (made: T, size: number) => boolean): T | null {
+  for (let size = from; size >= to; size -= 2) {
+    const made = make(size);
+    if (fits(made, size)) return made;
+  }
+  return null;
+}
+
+/** Bloques centrados en una caja, uno debajo de otro. */
+function centerText(x: Ctx, blocks: Block[], color: string, middle: number, top: number, height: number) {
+  let y = top + (height - blocks.reduce((total, b) => total + b.height, 0)) / 2;
+  for (const block of blocks) {
+    for (const text of block.lines) {
+      setFont(x, block.font, block.size);
+      y = paint(x, { ...block, lines: [text], height: block.size * block.leading }, color, middle - x.measureText(text).width / 2, y);
+    }
+  }
+}
+
+const CHANGE_LOOKS = [
+  { bg: "#0d1117", ink: "#e6edf3", dim: "#9da7b3", rule: "#2b323b", out: ["#4b1419", "#ffc9c5", "#ff7b72"], in: ["#0f3d20", "#b9f6c5", "#56d364"] },
+  { bg: "#ffffff", ink: "#1f2328", dim: "#59636e", rule: "#d1d9e0", out: ["#ffd1cc", "#7d1a14", "#cf222e"], in: ["#aff0bd", "#0b4a20", "#1a7f37"] },
+  { bg: "#1d1836", ink: "#efeaff", dim: "#a99fd0", rule: "#3a3260", out: ["#61203f", "#ffc4d8", "#ff7fa8"], in: ["#135250", "#aef5e4", "#4fe0c0"] },
+];
+
+/** Un cambio de código gigante: la línea que se quita y la que se pone, en dos franjas. */
+function changeLayout(x: Ctx, d: Of<"cambio">, look: number): Ink {
+  const c = CHANGE_LOOKS[look];
+  fill(x, c.bg);
+  label(x, d.archivo, "mono", 32, c.dim, MARGIN, 76);
+  label(x, "−1", "code", 32, c.out[2], W - MARGIN, 76, "right");
+  label(x, "+1", "code", 32, c.in[2], W - MARGIN - 64, 76, "right");
+  fill(x, c.rule, 0, 124, W, 3);
+  if (d.seccion) label(x, `@@ ${d.seccion} @@`, "mono", 32, c.dim, MARGIN, 196);
+  const top = d.seccion ? 246 : 172;
+  const note = d.nota ? fit(x, d.nota, "medium", 42, INNER - 24, 2, 1.25) : null;
+  const bottom = note ? BOTTOM - note.height - 44 : BOTTOM;
+  const [gap, room] = [14, bottom - top];
+  const rows = together(
+    140,
+    48,
+    (size) => [d.antes, d.despues].map((text) => fit(x, text, "code", size, W - 96 - 48, 9, 1.1, -0.055)),
+    (made, size) => made.every((b) => b.size === size) && made[0].height + made[1].height + gap + 120 <= room,
+  );
+  if (!rows) throw new Error("El cambio no cabe: acorta «antes» o «despues»");
+  // Lo que sobra se reparte entre las dos franjas, sin que queden enormes con dos frases cortas.
+  const pad = Math.min(170, (room - gap - rows[0].height - rows[1].height) / 4);
+  let y = top;
+  for (const [i, row] of rows.entries()) {
+    const [band, ink, mark] = i === 0 ? c.out : c.in;
+    const height = row.height + pad * 2;
+    fill(x, band, 0, y, W, height);
+    label(x, i === 0 ? "−" : "+", "code", row.size, mark, 50, y + pad + row.size * 0.9, "center");
+    paint(x, row, ink, 96, y + pad);
+    y += height + gap;
+  }
+  if (note) paint(x, note, c.ink, 96, y + 26);
+  return [c.ink, c.ink];
+}
+
+const PARTS_LOOKS = [
+  { bg: WHITE, ink: NIGHT, line: NIGHT, parts: ["#cde6ff", "#c6f3d3", "#ffe79a", "#ffcfc7"] },
+  { bg: "#ffd84d", ink: NIGHT, line: NIGHT, parts: [WHITE, "#ffe9e0", "#dff3ff", "#e2f8e6"] },
+  { bg: "#0b3d3a", ink: "#effff8", line: "#effff8", parts: ["#b8f2d9", "#ffe08a", "#ffc2b0", "#cfe3ff"] },
+];
+
+/** Un archivo por dentro: cada trozo de un color, con una línea hasta su explicación. */
+function partsLayout(x: Ctx, d: Of<"esquema">, look: number): Ink {
+  const c = PARTS_LOOKS[look];
+  fill(x, c.bg);
+  const top = paint(x, headline(x, d.titular, 92, 2), c.ink, MARGIN, 66) + 52;
+  const [width, bar, height] = [572, 72, BOTTOM - top];
+  framed(x, c.parts[0], NIGHT, MARGIN, top, width, height, 24);
   x.save();
   x.beginPath();
-  x.rect(0, 0, W, height);
+  x.roundRect(MARGIN + 4, top + 4, width - 8, height - 8, 20);
   x.clip();
-  x.drawImage(image, (W - width) / 2, (height - tall) / 2, width, tall);
-  const veil = x.createLinearGradient(0, 0, 0, height);
-  for (const [at, alpha] of fade) veil.addColorStop(at, `rgba(6,20,42,${alpha})`);
-  x.fillStyle = veil;
-  x.fillRect(0, 0, W, height);
+  fill(x, NIGHT, MARGIN, top, width, bar);
+  paint(x, fit(x, d.archivo, "code", 30, width - 60, 1, 1.4), WHITE, MARGIN + 30, top + (bar - 42) / 2 + 2);
+  const step = (height - bar) / d.bloques.length;
+  const inside = width - 60;
+  const text = together(
+    38,
+    24,
+    (size) => d.bloques.map((b) => [fit(x, b.titulo, "code", size, inside, 1, 1.46), ...b.lineas.map((l) => fit(x, l, "mono", size, inside, 1, 1.46))]),
+    (made, size) => made.flat().every((b) => b.size === size),
+  )!;
+  for (const [i, rows] of text.entries()) {
+    const from = top + bar + i * step;
+    fill(x, c.parts[i], MARGIN, from, width, step + 1);
+    let y = from + (step - rows.reduce((total, b) => total + b.height, 0)) / 2;
+    for (const row of rows) y = paint(x, row, NIGHT, MARGIN + 30, y);
+  }
   x.restore();
-}
-
-/** Titular y frase de apoyo arriba; devuelve dónde acaban. */
-function heading(x: Ctx, titular: string | undefined, apoyo: string | undefined, top = 92) {
-  let y = top;
-  if (titular) y = paint(x, fit(x, titular, "title", 88, INNER, 3), WHITE, MARGIN, y);
-  if (apoyo) y = paint(x, fit(x, apoyo, "text", 38, INNER, 3, 1.36), SMOKE, MARGIN, y + 22);
-  return y;
-}
-
-/** Margen superior para centrar algo de alto `height` en el hueco que queda hasta la firma. */
-const centered = (from: number, height: number) => from + Math.max(40, (BOTTOM - from - height) / 2);
-
-type Of<T extends LinkedinImageInput["tipo"]> = Extract<LinkedinImageInput, { tipo: T }>;
-
-async function photoLayout(x: Ctx, d: Of<"foto">) {
-  await drawPhoto(x, d.foto, H, [[0, 0.05], [0.36, 0.2], [0.64, 0.9], [1, 1]]);
-  const title = fit(x, d.titular, "title", 100, INNER, 4, 1.12);
-  const support = d.apoyo ? fit(x, d.apoyo, "text", 40, INNER, 3, 1.36) : null;
-  const top = BOTTOM - 10 - title.height - (support ? support.height + 26 : 0);
-  const end = paint(x, title, WHITE, MARGIN, top);
-  if (support) paint(x, support, SMOKE, MARGIN, end + 26);
-}
-
-async function listLayout(x: Ctx, d: Of<"lista">) {
-  let y: number;
-  if (d.foto) {
-    await drawPhoto(x, d.foto, 640, [[0, 0.1], [0.5, 0.4], [1, 1]]);
-    const title = fit(x, d.titular, "title", 80, INNER, 3);
-    y = paint(x, title, WHITE, MARGIN, 610 - title.height) + 30;
-  } else {
-    background(x);
-    y = heading(x, d.titular, undefined) + 30;
-  }
-  const step = Math.min(d.filas.some((r) => r.detalle) ? 178 : 138, (BOTTOM - y) / d.filas.length);
-  const box = Math.min(92, step - 26);
-  const top = y + (BOTTOM - y - step * d.filas.length) / 2;
-  for (const [i, row] of d.filas.entries()) {
-    const middle = top + i * step + step / 2;
-    const color = TONE[row.tono ?? "celeste"];
-    x.save();
-    x.globalAlpha = 0.16;
-    x.fillStyle = color;
+  for (const [i, part] of d.bloques.entries()) {
+    const middle = top + bar + i * step + step / 2;
+    x.fillStyle = c.line;
+    x.fillRect(MARGIN + width, middle - 2, 74, 4);
     x.beginPath();
-    x.roundRect(MARGIN, middle - box / 2, box, box, 24);
+    x.arc(MARGIN + width - 4, middle, 10, 0, Math.PI * 2);
+    x.fillStyle = NIGHT;
     x.fill();
-    x.restore();
-    await drawIcon(x, row.icono, MARGIN + box * 0.22, middle - box * 0.28, Math.round(box * 0.56), color);
-    let room = INNER - box - 32;
-    if (row.valor) {
-      const value = fit(x, row.valor, "title", 54, 260, 1);
-      label(x, row.valor, "title", value.size, color, W - MARGIN, middle + value.size * 0.35, "right");
-      room -= x.measureText(row.valor).width + 28;
-    }
-    const text = fit(x, row.texto, "medium", 40, room, row.detalle ? 1 : 2, 1.2);
-    const detail = row.detalle ? fit(x, row.detalle, "text", 32, room, 2, 1.25) : null;
-    const start = middle - (text.height + (detail ? detail.height + 2 : 0)) / 2;
-    const end = paint(x, text, WHITE, MARGIN + box + 32, start);
-    if (detail) paint(x, detail, SMOKE, MARGIN + box + 32, end + 2);
+    const text = fit(x, part.etiqueta, "strong", 38, W - 738 - 44, 4, 1.18);
+    paint(x, text, c.ink, 738, middle - text.height / 2);
   }
+  return [c.ink, c.ink];
 }
 
-async function compareLayout(x: Ctx, d: Of<"comparacion">) {
-  background(x);
-  const from = heading(x, d.titular, d.apoyo);
-  // Las dos cifras al mismo tamaño: se comparan de un vistazo.
-  const notes = d.lados.map((s) => (s.nota ? fit(x, s.nota, "text", 34, INNER - 60, 2, 1.3) : null));
-  const fixed = notes.reduce((total, n) => total + 52 + (n ? n.height + 6 : 0), 0);
-  // Con un titular largo, primero encoge la separación y después las cifras: nunca se pisa la firma.
-  const room = BOTTOM - from - 40 - fixed;
-  const widest = Math.min(...d.lados.map((s) => fit(x, s.cifra, "title", 172, INNER, 1).size));
-  const size = Math.min(widest, (room - 60) / 2.16);
-  const gap = Math.min(56, (room - size * 2.16) / 2);
-  const heights = notes.map((n) => 52 + size * 1.08 + (n ? n.height + 6 : 0));
-  let y = centered(from, heights[0] + heights[1] + gap * 2);
-  for (const [i, side] of d.lados.entries()) {
-    const color = TONE[side.tono];
-    paint(x, fit(x, side.etiqueta, "medium", 38, INNER, 1), WHITE, MARGIN, y);
-    const end = paint(x, { font: "title", size, lines: [side.cifra], leading: 1.08, height: size * 1.08 }, color, MARGIN - size * 0.03, y + 48);
-    const note = notes[i];
-    if (note) {
-      await drawIcon(x, side.icono ?? TONE_ICON[side.tono], MARGIN, end + 10, 42, color, 2.2);
-      paint(x, note, SMOKE, MARGIN + 60, end + 8);
-    }
-    y += heights[i] + gap;
-    if (i === 0) {
-      x.fillStyle = "rgba(185,200,222,0.22)";
-      x.fillRect(MARGIN, y - 2, INNER, 2);
-      y += gap;
+type Bubble = [background: string, ink: string];
+const CHAT_LOOKS: Array<{ sides: Array<{ bg: string; ink: string; yo: Bubble; ia: Bubble }>; accent: string }> = [
+  {
+    sides: [
+      { bg: "#ffd9cf", ink: NIGHT, yo: [WHITE, NIGHT], ia: ["#c8321f", WHITE] },
+      { bg: NIGHT, ink: WHITE, yo: ["#4fc3ff", NIGHT], ia: ["#1a3255", WHITE] },
+    ],
+    accent: "#4fc3ff",
+  },
+  {
+    sides: [
+      { bg: "#dfe3ea", ink: "#1c2230", yo: [WHITE, "#1c2230"], ia: ["#4b5467", WHITE] },
+      { bg: "#5b3df5", ink: WHITE, yo: ["#ffe066", "#1c1250"], ia: ["#7a61ff", WHITE] },
+    ],
+    accent: "#ffe066",
+  },
+  {
+    sides: [
+      { bg: "#ffe08a", ink: "#2b1d00", yo: [WHITE, "#2b1d00"], ia: ["#8a3b12", WHITE] },
+      { bg: "#0b3d2e", ink: WHITE, yo: ["#7cf0b2", "#06281d"], ia: ["#1a5a46", WHITE] },
+    ],
+    accent: "#7cf0b2",
+  },
+];
+
+/** Dos conversaciones con la IA, una en cada mitad: lo que escribes a la derecha y lo que contesta a la izquierda. */
+function chatsLayout(x: Ctx, d: Of<"chats">, look: number): Ink {
+  const c = CHAT_LOOKS[look];
+  const [half, gap, padX, padY] = [W / 2, 20, 28, 22];
+  const chats = [d.izquierda, d.derecha];
+  c.sides.forEach((side, i) => fill(x, side.bg, i * half, 0, half, H));
+  const titles = together(66, 40, (size) => chats.map((chat) => headline(x, chat.titulo, size, 2, half - 100)), (made, size) => made.every((b) => b.size === size))!;
+  titles.forEach((title, i) => paint(x, title, c.sides[i].ink, i * half + 56, 70));
+  const top = 70 + Math.max(...titles.map((t) => t.height)) + 62;
+  const closing = d.remate ? headline(x, d.remate, 56, 2, half - 100) : null;
+  const end = (i: number) => (i === 1 && closing ? BOTTOM - closing.height - 40 : BOTTOM);
+  const talk = together(
+    50,
+    26,
+    (size) => chats.map((chat) => chat.mensajes.map((m) => fit(x, m.texto, "medium", size, 430 - 2 * padX, 5, 1.28))),
+    (made, size) => made.every((list, i) => list.every((b) => b.size === size) && top + list.reduce((total, b) => total + b.height + 2 * padY + gap, -gap) <= end(i)),
+  );
+  if (!talk) throw new Error("Las conversaciones no caben: quita algún mensaje o acórtalos");
+  for (const [i, list] of talk.entries()) {
+    let y = top;
+    for (const [j, text] of list.entries()) {
+      const mine = chats[i].mensajes[j].de === "yo";
+      const [background, ink] = c.sides[i][mine ? "yo" : "ia"];
+      setFont(x, text.font, text.size);
+      const width = Math.max(...text.lines.map((l) => x.measureText(l).width)) + 2 * padX;
+      const height = text.height + 2 * padY;
+      const left = mine ? (i + 1) * half - 40 - width : i * half + 40;
+      fill(x, background, left, y, width, height, mine ? [34, 34, 8, 34] : [34, 34, 34, 8]);
+      paint(x, text, ink, left + padX, y + padY);
+      y += height + gap;
     }
   }
+  if (closing) paint(x, closing, c.accent, half + 56, BOTTOM - closing.height);
+  return [c.sides[0].ink, c.sides[1].ink];
 }
 
-function barsLayout(x: Ctx, d: Of<"barras">) {
-  background(x);
-  const from = heading(x, d.titular, d.apoyo);
-  const max = Math.max(...d.barras.map((b) => b.valor));
-  const step = Math.min(250, (BOTTOM - from - 40) / d.barras.length);
-  const thick = Math.min(92, step - 100);
-  const widest = Math.max(...d.barras.map((b) => {
-    setFont(x, "title", 64);
-    return x.measureText(b.texto).width;
-  }));
-  let y = centered(from, step * d.barras.length);
-  for (const bar of d.barras) {
-    paint(x, fit(x, bar.etiqueta, "medium", 38, INNER, 1), WHITE, MARGIN, y);
-    const width = Math.max(14, (bar.valor / max) * (INNER - widest - 32));
-    x.fillStyle = TONE[bar.tono];
-    x.beginPath();
-    x.roundRect(MARGIN, y + 60, width, thick, Math.min(16, width / 2));
-    x.fill();
-    label(x, bar.texto, "title", 64, TONE[bar.tono], MARGIN + width + 28, y + 60 + thick / 2 + 23);
-    y += step;
-  }
-}
+const EDITOR_LOOKS = [
+  { bg: "#4fc3ff", ink: NIGHT, title: "#4fc3ff", mark: "#ffc857" },
+  { bg: "#ffc857", ink: "#2b1d00", title: "#ffc857", mark: "#7cf0b2" },
+  { bg: "#6d4aff", ink: WHITE, title: "#b9a8ff", mark: "#7cf0b2" },
+];
 
-const number = (value: number) => value.toLocaleString("es-ES", { maximumFractionDigits: 3, useGrouping: false }).replace("-", "−");
-
-async function intervalsLayout(x: Ctx, d: Of<"intervalos">) {
-  background(x);
-  const from = heading(x, d.titular, d.apoyo);
-  const known = d.filas.flatMap((r) => [r.desde, r.referencia, ...(r.hasta === undefined ? [] : [r.hasta]), ...(r.media === undefined ? [] : [r.media])]);
-  const low = Math.min(...known);
-  const span = Math.max(...known) - low || 1;
-  // Con un intervalo infinito se deja sitio a la derecha para la flecha.
-  const high = d.filas.some((r) => r.hasta === undefined) ? low + span * 2.6 : low + span;
-  const px = (value: number) => MARGIN + 60 + ((value - low) / (high - low)) * (INNER - 120);
-  const step = Math.min(340, (BOTTOM - from - 20) / d.filas.length);
-  let y = centered(from, step * d.filas.length - 20);
-  for (const row of d.filas) {
-    const color = TONE[row.tono];
-    const bar = y + 112;
-    paint(x, fit(x, row.nombre, "strong", 40, INNER, 1), WHITE, MARGIN, y);
-    const [start, end, zero] = [px(row.desde), row.hasta === undefined ? W - MARGIN - 20 : px(row.hasta), px(row.referencia)];
-    x.strokeStyle = color;
-    x.lineWidth = 20;
-    x.lineCap = "round";
-    x.beginPath();
-    x.moveTo(start, bar);
-    x.lineTo(end, bar);
-    x.stroke();
-    if (row.hasta === undefined) {
-      x.fillStyle = color;
-      x.beginPath();
-      x.moveTo(end - 6, bar - 30);
-      x.lineTo(end + 34, bar);
-      x.lineTo(end - 6, bar + 30);
-      x.fill();
-    }
-    x.strokeStyle = RED;
-    x.lineWidth = 5;
-    x.lineCap = "butt";
-    x.setLineDash([10, 8]);
-    x.beginPath();
-    x.moveTo(zero, bar - 46);
-    x.lineTo(zero, bar + 10);
-    x.stroke();
-    x.setLineDash([]);
-    if (row.media !== undefined) {
-      x.fillStyle = WHITE;
-      x.beginPath();
-      x.arc(px(row.media), bar, 18, 0, Math.PI * 2);
-      x.fill();
-    }
-    // La referencia va arriba de su línea y los extremos debajo de la barra: así no se pisan aunque estén pegados.
-    label(x, number(row.referencia), "strong", 34, RED, zero + 14, bar - 24);
-    label(x, number(row.desde), "strong", 42, color, start, bar + 78, "center");
-    label(x, row.hasta === undefined ? "∞" : number(row.hasta), "strong", 42, color, end, bar + 78, "center");
-    if (row.veredicto) {
-      await drawIcon(x, TONE_ICON[row.tono], MARGIN, bar + 108, 46, color, 2.2);
-      label(x, row.veredicto, "strong", 36, color, MARGIN + 62, bar + 144);
-    }
-    y += step;
-  }
-}
-
-async function proportionLayout(x: Ctx, d: Of<"proporcion">) {
-  background(x);
-  const from = heading(x, d.titular, d.apoyo);
-  const columns = d.total <= 5 ? d.total : d.total <= 10 ? Math.ceil(d.total / 2) : 5;
-  const rows = Math.ceil(d.total / columns);
-  const cell = Math.min(INNER / columns, (BOTTOM - from - 200) / rows, 230);
-  const legend = 130;
-  const top = centered(from, cell * rows + legend);
-  const size = Math.round(cell * 0.66);
-  for (let i = 0; i < d.total; i++) {
-    const marked = i < d.marcados;
-    const left = MARGIN + (i % columns) * cell;
-    await drawIcon(x, d.icono, left, top + Math.floor(i / columns) * cell, size, marked ? TONE[d.tono] : "#4a5f82", marked ? 2.4 : 1.6);
-  }
-  const base = top + cell * rows + 24;
-  const legendRow = (count: number, text: string, color: string, baseline: number) => {
-    label(x, String(count), "title", 48, color, MARGIN, baseline);
-    const width = x.measureText(String(count)).width;
-    label(x, text, "medium", 36, WHITE, MARGIN + width + 18, baseline);
-  };
-  legendRow(d.marcados, d.leyenda, TONE[d.tono], base + 40);
-  legendRow(d.total - d.marcados, d.resto, "#8fa3c2", base + 104);
-}
-
-async function figureLayout(x: Ctx, d: Of<"cifra">) {
-  if (d.foto) await drawPhoto(x, d.foto, H, [[0, 0.35], [0.4, 0.55], [0.7, 0.92], [1, 1]]);
-  else background(x);
-  const figure = fit(x, d.cifra, "title", 300, INNER, 1, 1.05);
-  const title = fit(x, d.titular, "title", 66, INNER, 4, 1.16);
-  const support = d.apoyo ? fit(x, d.apoyo, "text", 40, INNER, 4, 1.36) : null;
-  const height = figure.height + 20 + title.height + (support ? 26 + support.height : 0);
-  let y = d.foto ? BOTTOM - 10 - height : centered(60, height);
-  y = paint(x, figure, TONE[d.tono ?? "celeste"], MARGIN - figure.size * 0.03, y) + 20;
-  y = paint(x, title, WHITE, MARGIN, y);
-  if (support) paint(x, support, SMOKE, MARGIN, y + 26);
-}
-
-/** Un dibujo de Claude (SVG con fondo transparente) dentro de la plantilla. */
-async function drawingLayout(x: Ctx, d: Of<"dibujo">, svg: string) {
-  background(x);
-  const from = heading(x, d.titular, d.apoyo) + 40;
-  const image = await loadImage(Buffer.from(prepareSvg(svg, "LiMedium, LiSymbols"))).catch(() => {
-    throw new Error("No se pudo dibujar el SVG: revisa que esté bien formado");
+/** Un titular enorme y un archivo abierto en el editor, que se sale por la derecha. */
+function editorLayout(x: Ctx, d: Of<"editor">, look: number): Ink {
+  const c = EDITOR_LOOKS[look];
+  fill(x, c.bg);
+  const top = paint(x, headline(x, d.titular, 104, 4, INNER + 20), c.ink, MARGIN, 70) + 50;
+  const [bar, tree, end] = [78, 300, BOTTOM + 4];
+  x.save();
+  x.beginPath();
+  x.rect(0, 0, W, end);
+  x.clip();
+  x.save();
+  x.shadowColor = "rgba(4,16,38,0.45)";
+  x.shadowBlur = 90;
+  x.shadowOffsetY = 30;
+  fill(x, "#0d1626", MARGIN, top, W, H, 30);
+  x.restore();
+  ["#ff6159", "#ffbd2e", "#28c941"].forEach((color, i) => fill(x, color, MARGIN + 30 + i * 34, top + 29, 20, 20, 10));
+  fill(x, "#22304a", MARGIN, top + bar, W, 2);
+  fill(x, "#22304a", MARGIN + tree, top + bar, 2, H);
+  const names = together(30, 20, (size) => d.archivos.map((name) => fit(x, name, name === d.abierto ? "code" : "mono", size, tree - 56, 1, 1)), (made, size) => made.every((b) => b.size === size))!;
+  names.forEach((name, i) => {
+    const y = top + bar + 28 + i * 60;
+    const open = d.archivos[i] === d.abierto;
+    if (open) fill(x, c.title, MARGIN, y, tree, 60);
+    paint(x, name, open ? NIGHT : "#8fa2c0", MARGIN + 30, y + (60 - name.height) / 2);
   });
-  const room = BOTTOM - from;
-  const scale = Math.min(INNER / image.width, room / image.height);
-  const [width, height] = [image.width * scale, image.height * scale];
-  x.drawImage(image, (W - width) / 2, from + (room - height) / 2, width, height);
+  x.restore();
+
+  const left = MARGIN + tree + 36;
+  const plain = d.lineas.map((text) => text.replaceAll("`", ""));
+  const room = end - top - bar - 56;
+  const size = together(46, 22, (px) => px, (px) => {
+    setFont(x, "code", px);
+    return plain.every((text) => x.measureText(text).width <= W - left - 30) && plain.length * px * 1.64 <= room;
+  })!;
+  const step = Math.min(size * 2, room / plain.length);
+  d.lineas.forEach((text, i) => {
+    const baseline = top + bar + 28 + i * step + step / 2 + size * 0.35;
+    const heading = /^(#|\/\/)/.test(text);
+    let px = left;
+    text.split("`").forEach((piece, j) => {
+      const marked = j % 2 === 1;
+      label(x, piece, heading ? "code" : "mono", size, heading ? c.title : marked ? c.mark : "#d7e3f5", px, baseline);
+      px += x.measureText(piece).width;
+    });
+  });
+  return [c.ink, c.ink];
 }
 
-function sign(x: Ctx, signature: Signature) {
+const MAP_LOOKS = [
+  { bg: "#f3f0ff", ink: NIGHT, center: ["#6d4aff", WHITE], from: WHITE, to: "#c6f3d3", apart: "#ffe79a" },
+  { bg: "#ffe3d8", ink: "#2a0f0a", center: ["#d63a1e", WHITE], from: WHITE, to: "#ffd166", apart: "#cfe6ff" },
+  { bg: NIGHT, ink: WHITE, center: ["#4fc3ff", NIGHT], from: "#dbe6f7", to: "#a9f0c6", apart: "#ffd98a" },
+];
+type Node = Of<"mapa">["centro"];
+
+/** Una pieza en el centro, lo que le llega por arriba y a dónde va por abajo. */
+function mapLayout(x: Ctx, d: Of<"mapa">, look: number): Ink {
+  const c = MAP_LOOKS[look];
+  fill(x, c.bg);
+  const from = paint(x, headline(x, d.titular, 92, 2), c.ink, MARGIN, 66) + 50;
+  const room = BOTTOM - from;
+  // Altos de cada pieza; se estiran o se encogen juntos para ocupar el hueco.
+  const sizes = { inputs: d.entradas ? 140 : 0, wireIn: d.entradas ? 100 : 0, center: 200, wire: 150, targets: 180, caption: d.aparte ? 96 : 0, apart: d.aparte ? 180 : 0 };
+  const scale = Math.min(1.45, room / Object.values(sizes).reduce((a, b) => a + b, 0));
+  let y = from + (room - Object.values(sizes).reduce((a, b) => a + b, 0) * scale) / 2;
+
+  /** El texto y su detalle, al mayor tamaño que quepa dentro de la caja. */
+  const inBox = (node: Node, font: Font, from: number, color: string, left: number, top: number, width: number, height: number) => {
+    const blocks = together(
+      from,
+      22,
+      (size) => [fit(x, node.texto, font, size, width - 36, 2, 1.12), ...(node.detalle ? [fit(x, node.detalle, "medium", Math.min(34, Math.max(22, size * 0.68)), width - 36, 2, 1.2)] : [])],
+      (made) => made.reduce((total, b) => total + b.height, 0) <= height - 24,
+    );
+    if (!blocks) throw new Error("El mapa no cabe: acorta los textos o quita una fila");
+    centerText(x, blocks, color, left + width / 2, top, height);
+  };
+  const box = (node: Node, color: string, left: number, top: number, width: number, height: number) => {
+    framed(x, color, NIGHT, left, top, width, height, 22);
+    inBox(node, "strong", 44, NIGHT, left, top, width, height);
+  };
+  /** Una fila de cajas a todo el ancho; devuelve el centro de cada una. */
+  const row = (nodes: Node[], color: string, top: number, height: number) => {
+    const width = (INNER - 24 * (nodes.length - 1)) / nodes.length;
+    return nodes.map((node, i) => {
+      const left = MARGIN + i * (width + 24);
+      box(node, color, left, top, width, height);
+      return left + width / 2;
+    });
+  };
+  /** Líneas entre los puntos de arriba y los de abajo, unidas por una barra, con la punta de flecha abajo. */
+  const wires = (above: number[], below: number[], top: number, bottom: number) => {
+    const middle = (top + bottom) / 2;
+    const all = [...above, ...below];
+    x.fillStyle = c.ink;
+    for (const px of above) x.fillRect(px - 2.5, top, 5, middle - top + 2.5);
+    for (const px of below) {
+      x.fillRect(px - 2.5, middle - 2.5, 5, bottom - middle - 18);
+      x.beginPath();
+      x.moveTo(px - 15, bottom - 26);
+      x.lineTo(px + 15, bottom - 26);
+      x.lineTo(px, bottom - 3);
+      x.fill();
+    }
+    x.fillRect(Math.min(...all) - 2.5, middle - 2.5, Math.max(...all) - Math.min(...all) + 5, 5);
+  };
+
+  if (d.entradas) {
+    const inputs = row(d.entradas, c.from, y, sizes.inputs * scale);
+    y += sizes.inputs * scale;
+    wires(inputs, [W / 2], y, y + sizes.wireIn * scale);
+    y += sizes.wireIn * scale;
+  }
+  const [width, height] = [620, sizes.center * scale];
+  framed(x, c.center[0], NIGHT, (W - width) / 2, y, width, height, 22);
+  inBox(d.centro, "title", 72, c.center[1], (W - width) / 2, y, width, height);
+  y += height;
+  const wireTop = y;
+  y += sizes.wire * scale;
+  wires([W / 2], row(d.destinos, c.to, y, sizes.targets * scale), wireTop, y);
+  y += sizes.targets * scale;
+  if (d.aparte) {
+    const caption = fit(x, d.aparte.rotulo, "strong", 38, INNER, 1, 1.2);
+    paint(x, caption, c.ink, MARGIN, y + sizes.caption * scale - caption.height - 14);
+    row(d.aparte.destinos, c.apart, y + sizes.caption * scale, sizes.apart * scale);
+  }
+  return [c.ink, c.ink];
+}
+
+function sign(x: Ctx, signature: Signature, [name, web]: Ink) {
   if (!signature) return;
-  x.fillStyle = TONE.celeste;
-  x.fillRect(MARGIN, H - 130, 56, 6);
-  label(x, signature.name, "text", 30, SMOKE, MARGIN, H - 66);
-  label(x, signature.web, "strong", 36, WHITE, W - MARGIN, H - 66, "right");
+  label(x, signature.name, "strong", 30, name, MARGIN, H - 64);
+  label(x, signature.web, "strong", 30, web, W - MARGIN, H - 64, "right");
 }
 
 /** Un lienzo vacío con las letras cargadas. */
@@ -382,33 +454,24 @@ export function newCanvas() {
 /** En JPEG: con fotos, un PNG pesaría diez veces más (e Instagram no admite otra cosa). */
 export const toJpeg = (canvas: Canvas) => canvas.toBuffer("image/jpeg", 93);
 
-/** Pinta el contenido según el tipo, sin la firma. */
-async function paintLayout(x: Ctx, input: LinkedinImageInput, svg?: string) {
+function paintLayout(x: Ctx, input: LinkedinImageInput, look: number): Ink {
   switch (input.tipo) {
-    case "foto":
-      return photoLayout(x, input);
-    case "lista":
-      return listLayout(x, input);
-    case "comparacion":
-      return compareLayout(x, input);
-    case "barras":
-      return barsLayout(x, input);
-    case "intervalos":
-      return intervalsLayout(x, input);
-    case "proporcion":
-      return proportionLayout(x, input);
-    case "cifra":
-      return figureLayout(x, input);
-    case "dibujo":
-      if (!svg) throw new Error("Falta el dibujo (imagen_svg)");
-      return drawingLayout(x, input, svg);
+    case "cambio":
+      return changeLayout(x, input, look);
+    case "esquema":
+      return partsLayout(x, input, look);
+    case "chats":
+      return chatsLayout(x, input, look);
+    case "editor":
+      return editorLayout(x, input, look);
+    case "mapa":
+      return mapLayout(x, input, look);
   }
 }
 
-/** Dibuja la imagen del post de LinkedIn. */
-export async function drawLinkedinImage(input: LinkedinImageInput, signature: Signature, svg?: string): Promise<Buffer> {
+/** Dibuja la imagen del post. `look` (de 0 a 2) son los colores: los elige `nextLook`. */
+export async function drawLinkedinImage(input: LinkedinImageInput, signature: Signature, look = 0): Promise<Buffer> {
   const { canvas, x } = newCanvas();
-  await paintLayout(x, input, svg);
-  sign(x, signature);
+  sign(x, signature, paintLayout(x, input, look));
   return toJpeg(canvas);
 }

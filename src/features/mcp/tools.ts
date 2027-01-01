@@ -11,6 +11,7 @@ import { JOB_UNTRUSTED, NO_INVENT } from "@/features/estudios/ask";
 import { GuideSourceInput, PracticeCorrectionInput, PracticeTitleInput } from "@/features/estudios/practice-input";
 import { daysBetween, todayISO } from "@/lib/dates";
 import { notify } from "@/lib/notify";
+import { isOwnerEmail } from "@/lib/supabase/owner";
 import { requireUser } from "@/lib/supabase/server";
 import { plural } from "@/lib/format";
 import { createAgendaItem, createInboxItem, moveAgendaItem, toggleHabit } from "@/features/hoy/actions";
@@ -60,7 +61,7 @@ import { listInstagramForClaude, saveInstagramPost } from "@/features/contenido/
 import { InstagramPostInput } from "@/features/contenido/instagram-input";
 import { listPostsForClaude, savePost } from "@/features/contenido/linkedin";
 import { photoCatalog } from "@/features/contenido/linkedin-image-input";
-import { LinkedinPostInput } from "@/features/contenido/linkedin-input";
+import { LINKEDIN_TOPICS, LinkedinPostInput } from "@/features/contenido/linkedin-input";
 import { getContentCalendar, getPipeline } from "@/features/contenido/queries";
 import { saveVideoIdeas, saveVideoScript, videoForClaude, videoPlanForClaude } from "@/features/contenido/tiktok";
 import { VideoIdeasInput, VideoScriptInput } from "@/features/contenido/tiktok-input";
@@ -586,17 +587,17 @@ export const MCP_TOOLS: ToolDef[] = [
     description:
       "Deja guardada en root una publicación de LinkedIn completa (pestaña LinkedIn de Contenido): texto, imagen y día y hora recomendados. " +
       "Úsala por iniciativa propia cuando de la conversación salga algo que valga un post (una idea, un aprendizaje, un proyecto, una opinión), sin esperar a que el usuario lo pida, y con moderación. " +
-      "Cuando lo guardes, díselo al usuario en una línea. Mira antes ver_posts_linkedin para no repetir temas ni días. " +
+      "Cuando lo guardes, díselo al usuario en una línea. Lee antes ver_posts_linkedin: no repitas temas ni días y, si trae temas, cúmplelo siempre (de qué se escribe y de qué no); si la idea no encaja ahí, no guardes el post. " +
       "Guarda en silencio: no manda ningún aviso al móvil. " +
       "texto: el post entero y listo para pegar (máx. 3 000 letras), sin explicaciones ni comillas alrededor y en el tono del usuario: gancho en la primera línea, " +
       "párrafos cortos separados por una línea en blanco, cierre con una pregunta o una llamada a la acción y, si procede, los hashtags al final. " +
       "titulo: solo para reconocerlo en la lista (no forma parte del post). " +
-      "imagen: ponla siempre. Sale en vertical (1080×1350) con el diseño, las letras y la firma de root; tú eliges el tipo y pones el contenido. " +
-      "Elige el tipo que enseñe el dato del post: comparacion (dos cifras enfrentadas), barras (tamaños), intervalos (intervalos de confianza), proporcion (N de cada M), " +
-      "cifra (un número o fórmula enorme), lista (2 a 5 puntos con icono), foto (una idea sin datos, a sangre) y dibujo (lo que no cabe en los demás: una gráfica o un esquema tuyo en imagen_svg). " +
-      "Varía de tipo y de foto respecto a los posts de alrededor. titular: el gancho en 3 a 9 palabras, no el título del post copiado. Usa solo datos que estén en el texto, y ningún emoji. " +
-      `Fotos: ${photoCatalog}. ` +
-      "imagen_svg (solo con dibujo): viewBox de unos 920×640, fondo transparente (el fondo es azul muy oscuro: usa trazos claros, #4fc3ff, #ffc857, #ff7a7a, #4fdc94 y blanco), letra de 30 o más, sin scripts ni imágenes externas; el titular no se dibuja, va en imagen. " +
+      "imagen: ponla siempre. Sale en vertical (1080×1350); root pone los colores, las letras y la firma, y tú eliges el diseño y escribes textos muy cortos. Hay cinco: " +
+      "cambio (una línea de código que se quita y otra que se pone: un antes y un después), esquema (un archivo por dentro, con 3 o 4 trozos explicados), " +
+      "chats (dos conversaciones con la IA enfrentadas, para contar un problema con humor), editor (un titular grande y un archivo abierto que se lee) y " +
+      "mapa (una pieza en el centro y flechas a lo que conecta). " +
+      "Los diseños se alternan para que no se vea repetitivo: mira el diseno de cada post en ver_posts_linkedin y usa uno que no lleven ni los dos posts de antes ni los dos de después (si repites, root no lo guarda y te dice cuáles quedan). " +
+      "La imagen cuenta una sola idea con algo concreto del post (un comando, un archivo, una frase real), no el título copiado. Nada que no cuente el texto, sin cifras inventadas, sin nombres de personas en los chats y sin emojis. " +
       "Con imagen, imagen_descripcion es obligatoria (texto alternativo). " +
       "dia y hora: elige con criterio; por defecto de martes a jueves por la mañana, entre las 8:00 y las 10:00, o a mediodía, y sin repetir día con otro post pendiente. " +
       "El día debe ser hoy o posterior (hora de Madrid). motivo: por qué ese día y esa hora. " +
@@ -613,12 +614,12 @@ export const MCP_TOOLS: ToolDef[] = [
     name: "ver_posts_linkedin",
     description:
       "Publicaciones de LinkedIn guardadas en root: todas las pendientes (por día y hora) y las 10 últimas publicadas, con su texto completo (texto), día, hora, motivo, " +
-      "si tienen imagen (tiene_imagen) y si ya se publicaron (publicado, publicado_el). Léelo antes de guardar_post_linkedin para no repetir temas ni días, " +
-      "y para editar un post existente con su id. Solo lectura.",
+      "si tienen imagen (tiene_imagen), con qué diseño (diseno; null en las antiguas) y si ya se publicaron (publicado, publicado_el). Léelo antes de guardar_post_linkedin para no repetir temas ni días, " +
+      "y para editar un post existente con su id. Si trae temas, es de qué quiere escribir el usuario y qué hay que evitar. Solo lectura.",
     input: z.object({}),
     run: async () => {
-      const posts = await listPostsForClaude();
-      return { hoy: todayISO(), posts };
+      const [{ email }, posts] = await Promise.all([requireUser(), listPostsForClaude()]);
+      return { hoy: todayISO(), ...(isOwnerEmail(email) ? { temas: LINKEDIN_TOPICS } : {}), posts };
     },
   }),
   tool({

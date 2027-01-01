@@ -33,3 +33,4 @@ Orden acordado: #2 → #3 → #1 (D-007, D-008).
 | 27 | TikTok: 5 ideas la víspera, elección y guion completo con Claude | `specs/025-guion-tiktok` | hecha | Petición del usuario (2026-12-30). Integración sin ejecutar |
 | 28 | Instagram para vender: carruseles escritos por Claude, programados y publicados desde root | `specs/026-instagram` | hecha | Petición del usuario (2026-12-30). Integración sin ejecutar |
 | 29 | Carruseles de Instagram con estilo propio: móvil con el producto, portadas de foto y orden visual fijo | `specs/027-carruseles-instagram` | hecha | Petición del usuario (2026-12-31). Integración sin ejecutar |
+| 30 | Cinco diseños de imagen para LinkedIn que se alternan, y posts de IA y programación | `specs/028-disenos-linkedin` | hecha | Petición del usuario (2027-01-01). Integración sin ejecutar |

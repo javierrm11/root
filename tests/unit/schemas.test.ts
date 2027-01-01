@@ -1,4 +1,5 @@
 // Esquemas zod y herramientas MCP: módulos con `server-only` (usa el stub de vitest).
+import { DESIGNS } from "@/features/contenido/linkedin-design";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { buildPrompt } from "@/features/estudios/ask";
@@ -393,7 +394,7 @@ describe("fórmulas del tema (spec 014)", () => {
 // lista exacta de «las herramientas que citan los mensajes» no cambia; aquí se comprueba que existen y cómo se describen.
 describe("publicaciones de LinkedIn (spec 015)", () => {
   const uuid = "0b8e7a0e-3f1c-4d8e-9a55-0b6a1f2c3d4e";
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 627"><rect width="1200" height="627" fill="#112233"/></svg>';
+  const imagen = { tipo: "cambio", archivo: "app.ts", antes: "any", despues: "unknown" };
   const base = { titulo: "Un post", texto: "Gancho.\n\nCuerpo.", dia: "2026-12-20", hora: "09:00" };
   const find = (name: string) => {
     const tool = MCP_TOOLS.find((t) => t.name === name);
@@ -415,9 +416,9 @@ describe("publicaciones de LinkedIn (spec 015)", () => {
 
   it("CA-4: guardar_post_linkedin tiene los campos del contrato", () => {
     const input = find("guardar_post_linkedin").input;
-    expect(Object.keys(input.shape).sort()).toEqual(["dia", "hora", "id", "imagen", "imagen_descripcion", "imagen_svg", "motivo", "texto", "titulo"]);
+    expect(Object.keys(input.shape).sort()).toEqual(["dia", "hora", "id", "imagen", "imagen_descripcion", "motivo", "texto", "titulo"]);
     expect(input.safeParse(base).success).toBe(true);
-    expect(input.safeParse({ ...base, id: uuid, motivo: "Martes a primera hora", imagen_svg: svg, imagen_descripcion: "Una cifra" }).success).toBe(true);
+    expect(input.safeParse({ ...base, id: uuid, motivo: "Martes a primera hora", imagen, imagen_descripcion: "Un cambio de código" }).success).toBe(true);
   });
 
   it("CA-4: guardar_post_linkedin aplica las reglas de LinkedinPostInput", () => {
@@ -431,7 +432,8 @@ describe("publicaciones de LinkedIn (spec 015)", () => {
       { dia: "2026-02-30" },
       { hora: "25:00" },
       { id: "123" },
-      { imagen_svg: svg },
+      { imagen },
+      { imagen: { tipo: "lista" }, imagen_descripcion: "Diseño que no existe" },
     ];
     for (const fields of bad) expect(input.safeParse({ ...base, ...fields }).success, JSON.stringify(fields).slice(0, 40)).toBe(false);
   });
@@ -442,9 +444,10 @@ describe("publicaciones de LinkedIn (spec 015)", () => {
     expect(description).toContain("ver_posts_linkedin");
     expect(description).toMatch(/l[ií]nea en blanco/i);
     expect(description).toContain("hoy o posterior");
-    // Spec 024: la imagen sale de la plantilla y de su catálogo de fotos.
+    // Spec 028: cinco diseños que se alternan.
     expect(description).toContain("1080×1350");
-    expect(description).toContain("carretera (");
+    for (const design of DESIGNS) expect(description).toContain(`${design} (`);
+    expect(description).toContain("se alternan");
   });
 
   it("CA-4: ver_posts_linkedin tiene descripción", () => {
