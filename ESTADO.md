@@ -31,6 +31,7 @@ Orden: 002 → 003 → 001 (D-008).
 | 026 | Instagram para vender: carruseles escritos por Claude, con «Programar» y conexión en Ajustes; LinkedIn pasa al mismo motor de publicar | en `main`; lint, tipos, unit y build en verde; integración escrita sin ejecutar (D-020); migración `20270102000000_instagram.sql` aplicada en Supabase (comprobado) | App de Meta creada: poner `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` e `INSTAGRAM_CONFIG_ID` en Vercel, ejecutar `supabase/manual/instagram_cron.sql`, conectar en Ajustes y probar con un post real |
 | 027 | Carruseles de Instagram con estilo propio: el producto en un móvil, portadas de foto a veces y orden visual fijo | en `main`; lint, tipos, unit y build en verde; integración adaptada sin ejecutar (D-020); sin migraciones | Reconectar el conector en claude.ai y rehacer el post pendiente con el diseño nuevo |
 | 028 | LinkedIn: cinco diseños de imagen que se alternan solos y posts de IA y programación | en `main`; lint, tipos, unit y build en verde; integración adaptada sin ejecutar (D-020); sin migraciones | Reconectar el conector en claude.ai y rehacer los posts pendientes de la carrera |
+| 029 | Instagram: cuatro diseños de carrusel que se alternan solos | en `main`; lint, tipos y unit en verde; integración adaptada sin ejecutar (D-020); sin migraciones | Desplegar y volver a guardar los posts del 6 y del 8 de enero |
 
 ## Fixes
 

@@ -95,6 +95,11 @@ describe("guardar y borrar (CA-1)", () => {
     const saved = await row(a, id);
     expect(saved).toMatchObject({ title: "Citas", service: "citas", image_alts: ["Uno", "Dos", "Cierre"], published_at: null });
     expect(await files(a)).toBe(3);
+    // Spec 029: el diseño lo pone root, va en el nombre del archivo y el siguiente post lleva otro.
+    const design = (r: { image_paths: string[] }) => r.image_paths[0].split("/").at(-1)!.split("-")[0];
+    const next = await save(a, { ...POST, titulo: "Otro", dia: addDays(DAY, 2) });
+    expect(design(await row(a, next.id))).not.toBe(design(saved));
+    await as(a, () => deleteInstagramPost(next.id));
     expect((await as(a, () => getCalendarItems(DAY, DAY))).map((i) => i.title)).toContain("Publicar en Instagram «Citas»");
 
     await save(a, { id, diapositivas: [slide("Tres")] });

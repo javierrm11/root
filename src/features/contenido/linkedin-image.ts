@@ -26,6 +26,10 @@ const FONT = {
   text: "400 $px LiText, LiSymbols",
   code: "800 $px LiCode, LiSymbols",
   mono: "500 $px LiMono, LiSymbols",
+  // Solo Instagram (spec 029): la de revista y las dos de cartel.
+  serif: "400 $px LiSerif, LiSymbols",
+  poster: "800 $px LiPoster, LiSymbols",
+  posterText: "600 $px LiPosterText, LiSymbols",
 };
 type Font = keyof typeof FONT;
 
@@ -36,7 +40,7 @@ export const OWNER_SIGNATURE: Signature = { name: "Javier Ruiz Molero", web: "ja
 let fontsReady = false;
 function registerFonts() {
   if (fontsReady) return;
-  const files = { LiTitle: "Poppins-ExtraBold", LiStrong: "Poppins-SemiBold", LiMedium: "Poppins-Medium", LiText: "Karla", LiCode: "JetBrainsMono-ExtraBold", LiMono: "JetBrainsMono-Medium", LiSymbols: "Manrope" };
+  const files = { LiTitle: "Poppins-ExtraBold", LiStrong: "Poppins-SemiBold", LiMedium: "Poppins-Medium", LiText: "Karla", LiCode: "JetBrainsMono-ExtraBold", LiMono: "JetBrainsMono-Medium", LiSymbols: "Manrope", LiSerif: "DMSerifDisplay-Regular", LiPoster: "BarlowCondensed-ExtraBold", LiPosterText: "BarlowCondensed-SemiBold" };
   for (const [family, file] of Object.entries(files)) {
     if (!GlobalFonts.registerFromPath(join(ASSETS, "fuentes", `${file}.ttf`), family)) throw new Error("No se pudo cargar la letra de las imágenes");
   }

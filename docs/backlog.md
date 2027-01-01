@@ -34,3 +34,4 @@ Orden acordado: #2 → #3 → #1 (D-007, D-008).
 | 28 | Instagram para vender: carruseles escritos por Claude, programados y publicados desde root | `specs/026-instagram` | hecha | Petición del usuario (2026-12-30). Integración sin ejecutar |
 | 29 | Carruseles de Instagram con estilo propio: móvil con el producto, portadas de foto y orden visual fijo | `specs/027-carruseles-instagram` | hecha | Petición del usuario (2026-12-31). Integración sin ejecutar |
 | 30 | Cinco diseños de imagen para LinkedIn que se alternan, y posts de IA y programación | `specs/028-disenos-linkedin` | hecha | Petición del usuario (2027-01-01). Integración sin ejecutar |
+| 31 | Cuatro diseños de carrusel para Instagram que se alternan | `specs/029-disenos-instagram` | hecha | Petición del usuario (2027-01-01). Integración sin ejecutar |

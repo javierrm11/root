@@ -527,7 +527,7 @@ export function buildPrompt(kind: AskKind, context: AskContext, values: AskValue
         INSTAGRAM_FORMAT[v.formato as keyof typeof INSTAGRAM_FORMAT],
         "Cada post parte de un problema concreto de un negocio, explica cómo se resuelve con palabras que entienda cualquiera y acaba invitando a pedir la auditoría gratis. Tono profesional, cercano y tranquilo.",
         INSTAGRAM_RULES,
-        "Repártelos en días distintos, tres por semana como mucho, y guárdalos con guardar_post_instagram. No los programes: los reviso yo.",
+        "Repártelos en días distintos, uno cada dos días como mucho, y guárdalos con guardar_post_instagram. No los programes: los reviso yo.",
       ].join(" "),
     instagram_edit: () =>
       `Con root: cambia mi post de Instagram «${plainOffer(c.postTitle ?? "")}» (id ${c.postId}). Míralo con ver_posts_instagram, haz solo lo que te pido abajo y guárdalo con guardar_post_instagram y ese id, mandando solo lo que cambia (si cambias una imagen, manda todas las diapositivas). ${INSTAGRAM_RULES}`,

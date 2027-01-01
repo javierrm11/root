@@ -629,7 +629,7 @@ export const MCP_TOOLS: ToolDef[] = [
       "Úsala cuando el usuario te pida posts para vender. Lee antes ver_posts_instagram: su campo oferta dice qué vende, a quién, con qué cierre y qué está prohibido; cúmplelo siempre. " +
       "Un post, un solo problema de un negocio y una sola idea, con palabras que entienda quien no sabe de tecnología. " +
       "texto: gancho en la primera línea, párrafos cortos separados por una línea en blanco, el cierre de la oferta y de 3 a 5 hashtags concretos al final (máx. 5). Sin emojis en las imágenes y como mucho dos en el texto. " +
-      "diapositivas: root las dibuja en vertical (1080×1350) con su diseño; los fondos, el lado del móvil, la firma y la flecha los pone solo. Tú eliges los tipos y escribes textos muy cortos. " +
+      "diapositivas: root las dibuja en vertical (1080×1350) y alterna solo cuatro diseños de un post a otro (movil, revista, cartel y chat), con sus colores, la firma y la flecha. Tú eliges los tipos y escribes textos muy cortos. Varía también la estructura: que el orden y los tipos no sean los mismos que en los dos posts anteriores. " +
       "Orden obligatorio de un carrusel (de 5 a 7 es lo suyo): portada, lo que pasa hoy, cómo podría ser, el resultado, cómo se trabaja y cierre. Empieza con portada, termina con cierre, enseña algo (pantalla o aviso) y no pone más de dos seguidas solo de texto. " +
       "Tipos: portada (titular y una pantalla de móvil; una de cada tres veces, una foto en su lugar, y nunca dos posts seguidos con foto), " +
       "pantalla (un móvil con notas al lado: es lo que más convence, úsala una o dos veces), aviso (foto del negocio y la notificación que le llega al dueño), " +
@@ -638,7 +638,7 @@ export const MCP_TOOLS: ToolDef[] = [
       "Cuenta la misma historia de principio a fin: mismo tipo de negocio, mismas horas y mismos datos en todas. destacado: la palabra clave del titular, en una de cada dos diapositivas. " +
       "Una imagen suelta solo puede ser portada, pantalla o aviso. Que las fotos sean del negocio del que hablas; si no hay ninguna, no uses foto. No repitas la misma historia en posts seguidos. " +
       `Fotos: ${photoCatalog}. ` +
-      "No inventes clientes, testimonios, resultados ni cifras. dia y hora: hoy o posterior (hora de Madrid), sin repetir día con otro pendiente y tres por semana como mucho; motivo: por qué. " +
+      "No inventes clientes, testimonios, resultados ni cifras. dia y hora: hoy o posterior (hora de Madrid), sin repetir día con otro pendiente y uno cada dos días como mucho; motivo: por qué. " +
       "Con id edita: manda solo lo que cambia; las diapositivas nuevas sustituyen a todas. No borra, no programa ni publica: eso lo hace el usuario. Editar un post programado le quita la programación.",
     input: InstagramPostInput,
     run: async (post) => {
@@ -650,7 +650,7 @@ export const MCP_TOOLS: ToolDef[] = [
   tool({
     name: "ver_posts_instagram",
     description:
-      "La oferta del usuario (qué vende, a quién, cierre, pruebas reales y lo prohibido) y sus publicaciones de Instagram: todas las pendientes y las 15 últimas publicadas, con su texto y la descripción de cada diapositiva. " +
+      "La oferta del usuario (qué vende, a quién, cierre, pruebas reales y lo prohibido) y sus publicaciones de Instagram: todas las pendientes y las 15 últimas publicadas, con su texto, la descripción de cada diapositiva y su diseño. " +
       "Léelo siempre antes de guardar_post_instagram. Solo lectura.",
     input: z.object({}),
     run: () => listInstagramForClaude(),

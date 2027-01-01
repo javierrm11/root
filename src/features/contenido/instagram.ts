@@ -6,6 +6,7 @@ import { removePaths, signPaths } from "@/lib/storage";
 import { isOwnerEmail } from "@/lib/supabase/owner";
 import { must, requireUser, type Db } from "@/lib/supabase/server";
 import type { InstagramPost } from "@/lib/types";
+import { clashes, designFileName, designOf, pickDesign } from "./instagram-design";
 import { drawSlide } from "./instagram-image";
 import { InstagramPostInput, SALES_BRIEF } from "./instagram-input";
 import { OWNER_SIGNATURE } from "./linkedin-image";
@@ -17,6 +18,7 @@ import { failureReason, postState, publishAction, publishInstant, type LinkedinP
 const FOLDER = "instagram";
 /** Publicados que se le enseñan a Claude: los más recientes. */
 const PUBLISHED_FOR_CLAUDE = 15;
+type DesignRow = Pick<InstagramPost, "id" | "publish_date" | "publish_time" | "image_paths">;
 const NOT_FOUND = "Post no encontrado";
 
 /**
@@ -39,13 +41,16 @@ export async function saveInstagramPost(input: InstagramPostInput): Promise<{ er
     if (postState(existing) === "publicando") return { error: "Se está publicando ahora mismo: espera un momento" };
   }
 
+  const around = await supabase.from("instagram_posts").select("id, publish_date, publish_time, image_paths").then(must<DesignRow[]>);
+  const slot = { id: editId ?? null, day: dia ?? existing!.publish_date, time: hora ?? existing!.publish_time };
   let paths: string[] = [];
   if (diapositivas) {
+    const { design, look } = pickDesign(around, slot);
     const signature = isOwnerEmail(email) ? OWNER_SIGNATURE : null;
     // De una en una: cada imagen ocupa bastante memoria mientras se dibuja.
     const files: Buffer[] = [];
-    for (const [i, slide] of diapositivas.entries()) files.push(await drawSlide(slide.imagen, signature, i + 1, diapositivas.length));
-    paths = files.map(() => `${userId}/${FOLDER}/${randomUUID()}.jpg`);
+    for (const [i, slide] of diapositivas.entries()) files.push(await drawSlide(slide.imagen, signature, { design, look, index: i + 1, total: diapositivas.length }));
+    paths = files.map(() => `${userId}/${FOLDER}/${designFileName(design, look, randomUUID())}`);
     const uploads = await Promise.all(files.map((file, i) => supabase.storage.from(FILES_BUCKET).upload(paths[i], file, { contentType: "image/jpeg" })));
     const failed = uploads.find((u) => u.error);
     if (failed?.error) {
@@ -81,6 +86,7 @@ export async function saveInstagramPost(input: InstagramPostInput): Promise<{ er
   const avisos = [
     existing?.scheduled_at ? "Estaba programado y ya no lo está: el usuario tiene que volver a pulsar «Programar»" : null,
     other ? `Ya hay otro post de Instagram pendiente ese día: «${other.title}»` : null,
+    !diapositivas && clashes(around, slot) ? "Queda junto a otro post con el mismo diseño: manda otra vez sus diapositivas y root le pondrá uno distinto" : null,
   ].filter(Boolean);
   return avisos.length ? { id, aviso: avisos.join(". ") } : { id };
 }
@@ -112,6 +118,7 @@ export async function listInstagramForClaude() {
       servicio: p.service,
       texto: p.body,
       diapositivas: p.image_alts,
+      diseno: designOf(p.image_paths[0] ?? null)?.design ?? null,
       dia: p.publish_date,
       hora: formatTime(p.publish_time),
       motivo: p.reason,

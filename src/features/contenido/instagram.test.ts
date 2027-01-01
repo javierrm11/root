@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { loadImage } from "@napi-rs/canvas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exchangeInstagramCode, instagramAuthorizeUrl, InstagramError, isInstagramUrl, publishToInstagram } from "./instagram-api";
-import { drawSlide, slideTheme } from "./instagram-image";
+import type { DesignPost } from "./design-rotation";
+import { clashes, designFileName, designOf, INSTAGRAM_DESIGNS, INSTAGRAM_LOOKS, pickDesign } from "./instagram-design";
+import { drawSlide, slideTurn } from "./instagram-image";
 import { hashtagsIn, InstagramPostInput, SlideInput, slideOrderError } from "./instagram-input";
 import { OWNER_SIGNATURE } from "./linkedin-image";
 import { expiryWarning } from "./linkedin-publish";
@@ -114,6 +116,26 @@ const citas = [
   },
   { tipo: "cierre" },
 ];
+/** Los textos más largos que se aceptan: nada puede salirse. */
+const long = (n: number) => "Preparamos presupuestos automáticos mientras trabajas tranquilamente cada mañana con tus clientes habituales".slice(0, n).trim();
+const largo = [
+  { tipo: "portada", titular: long(60), destacado: "automáticos", etiqueta: long(28), pantalla: { vista: "panel", titulo: long(26), filas: Array(4).fill({ texto: long(22), detalle: long(26), valor: "Pendiente", estado: "mal" }) } },
+  { tipo: "lista", titular: long(60), filas: Array(4).fill({ texto: long(40), detalle: long(48), icono: "clock" }) },
+  { tipo: "pantalla", titular: long(60), tono: "mal", pantalla: { vista: "chat", negocio: long(24), mensajes: Array(4).fill({ de: "asistente", texto: long(90) }) }, notas: Array(3).fill(long(44)) },
+  { tipo: "comparacion", titular: long(60), antes: { puntos: Array(3).fill(long(44)) }, despues: { etiqueta: long(18), puntos: Array(3).fill(long(44)) } },
+  { tipo: "aviso", titular: long(60), foto: "mesa", aviso: { titulo: long(34), lineas: [long(42), long(42)] }, pie: long(70) },
+  { tipo: "pasos", titular: long(60), pasos: Array(3).fill({ texto: long(30), detalle: long(44), muestra: long(18) }) },
+  { tipo: "cierre", titular: long(60), apoyo: long(104), palabra: "PRESUPUESTOSYA", nota: long(60) },
+];
+const corto = [
+  { tipo: "portada", titular: "¿Abres hoy?", foto: "pizarra" },
+  { tipo: "pantalla", titular: "Lo busca así", pantalla: { vista: "busqueda", consulta: "bar cerca", resultados: [{ nombre: "Tu bar", detalle: "Sin web" }, { nombre: "Otro bar", detalle: "Con carta" }] }, notas: ["Y no te ve"] },
+  { tipo: "comparacion", titular: "Hoy y mañana", antes: { puntos: ["Papel", "Prisas"] }, despues: { etiqueta: "Después", puntos: ["Orden", "Calma"] } },
+  { tipo: "aviso", titular: "Te avisa", foto: "cafe", aviso: { titulo: "Nueva reserva", lineas: ["Mesa para dos"] } },
+  { tipo: "lista", titular: "Dos cosas", filas: [{ texto: "La carta", icono: "file-text" }, { texto: "El horario", icono: "clock" }] },
+  { tipo: "pasos", titular: "Dos pasos", pasos: [{ texto: "Hablamos" }, { texto: "Lo pruebas", foto: "mesa" }] },
+  { tipo: "cierre" },
+];
 const slidesOf = (images: unknown[]) => images.map((imagen) => ({ imagen, descripcion: "Descripción" }));
 const post = (extra = {}) => ({
   titulo: "Llamadas perdidas",
@@ -168,27 +190,72 @@ describe("orden visual (spec 027)", () => {
     expect(issue(InstagramPostInput.safeParse(post({ diapositivas: slidesOf([webs[1], webs[5]]) })))).toMatch(/empieza con la portada/);
   });
 
-  it("los fondos se alternan, sin dos iguales seguidos, y el cierre es celeste", () => {
+  it("los fondos se alternan, sin dos iguales seguidos, y el cierre siempre lleva el suyo", () => {
     for (let total = 2; total <= 10; total++) {
-      const themes = Array.from({ length: total }, (_, i) => slideTheme(i + 1, total));
-      expect(themes[0]).toBe("noche");
-      expect(themes.at(-1)).toBe("celeste");
-      expect(themes.every((t, i) => t !== themes[i - 1])).toBe(true);
+      const turns = Array.from({ length: total }, (_, i) => slideTurn(i + 1, total));
+      expect(turns[0]).toBe(0);
+      expect(turns.at(-1)).toBe(2);
+      expect(turns.every((t, i) => t !== turns[i - 1])).toBe(true);
     }
   });
 });
 
 describe("imágenes (CA-2)", () => {
-  const all = Object.entries({ webs, citas }).flatMap(([name, slides]) => slides.map((slide, i) => ({ name, slide, i, total: slides.length, tipo: slide.tipo })));
-  it.each(all)("dibuja $name $i «$tipo» en 1080×1350", async ({ name, slide, i, total }) => {
-    const file = await drawSlide(SlideInput.parse(slide), OWNER_SIGNATURE, i + 1, total);
+  // Cada diseño con sus dos juegos de colores; para no dibujarlo todo dos veces, cada carrusel va en uno.
+  const all = INSTAGRAM_DESIGNS.flatMap((design) =>
+    Object.entries({ webs, citas, largo, corto }).flatMap(([name, slides], n) =>
+      slides.map((slide, i) => ({ design, look: n % INSTAGRAM_LOOKS, name, slide, i, total: slides.length, tipo: slide.tipo })),
+    ),
+  );
+  it.each(all)("dibuja $design $name $i «$tipo» en 1080×1350", async ({ design, look, name, slide, i, total }) => {
+    const file = await drawSlide(SlideInput.parse(slide), OWNER_SIGNATURE, { design, look, index: i + 1, total });
     const image = await loadImage(file);
     expect([image.width, image.height]).toEqual([1080, 1350]);
     // Para revisarlas a ojo: VER_IMAGENES=<carpeta>.
     if (process.env.VER_IMAGENES) {
       mkdirSync(process.env.VER_IMAGENES, { recursive: true });
-      writeFileSync(join(process.env.VER_IMAGENES, `${name}-${i + 1}-${slide.tipo}.jpg`), file);
+      writeFileSync(join(process.env.VER_IMAGENES, `${design}-${name}-${i + 1}-${slide.tipo}.jpg`), file);
     }
+  });
+});
+
+describe("los diseños se alternan (spec 029)", () => {
+  type Post = Omit<DesignPost, "image_path"> & { image_paths: string[] };
+  const day = (n: number) => `2027-01-${String(n).padStart(2, "0")}`;
+  const made = (n: number, file: string): Post => ({ id: `p${n}`, publish_date: day(n), publish_time: "20:00:00", image_paths: [`u/instagram/${file}`] });
+  const slot = (n: number, id: string | null = null) => ({ id, day: day(n), time: "20:00" });
+
+  it("los posts anteriores cuentan como «movil»", () => {
+    expect(designOf("u/instagram/0b8e7a0e.jpg")).toEqual({ design: "movil", look: 0 });
+    expect(designOf(null)).toBeNull();
+  });
+
+  it("los tres primeros posts, que eran iguales, quedan distintos sin tocar el programado", () => {
+    const posts = [made(4, "a.jpg"), made(6, "b.jpg"), made(8, "c.jpg")];
+    const second = pickDesign(posts, slot(6, "p6"));
+    posts[1] = made(6, designFileName(second.design, second.look, "x"));
+    const third = pickDesign(posts, slot(8, "p8"));
+    expect(new Set(["movil", second.design, third.design]).size).toBe(3);
+  });
+
+  it("una tanda no repite diseño en tres posts seguidos ni colores al volver a salir, y los usa todos", () => {
+    const posts: Post[] = [];
+    const used: Array<{ design: string; look: number }> = [];
+    for (let n = 1; n <= 24; n++) {
+      const next = pickDesign(posts, slot(n));
+      expect(used.slice(-2).map((u) => u.design)).not.toContain(next.design);
+      expect(used.findLast((u) => u.design === next.design)?.look).not.toBe(next.look);
+      used.push(next);
+      posts.push(made(n, designFileName(next.design, next.look, "x")));
+    }
+    expect(new Set(used.slice(0, 4).map((u) => u.design)).size).toBe(4);
+  });
+
+  it("al redibujar un post conserva su diseño, y al cambiarlo de día avisa si queda junto a otro igual", () => {
+    const posts = [made(1, "revista-0-x.jpg"), made(3, "cartel-1-x.jpg"), made(5, "chat-0-x.jpg"), made(7, "revista-1-x.jpg")];
+    expect(pickDesign(posts, slot(3, "p3"))).toEqual({ design: "cartel", look: 1 });
+    expect(clashes(posts, slot(7, "p7"))).toBe(false);
+    expect(clashes(posts, slot(2, "p7"))).toBe(true);
   });
 });
 
